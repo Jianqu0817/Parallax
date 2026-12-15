@@ -26,7 +26,7 @@ import { ResearchPanel } from './components/ResearchPanel.tsx';
 import { RoadmapPanel } from './components/RoadmapPanel.tsx';
 import { Sidebar } from './components/Sidebar.tsx';
 import { TopBar } from './components/TopBar.tsx';
-import { XiaoZCompanion } from './components/XiaoZCompanion.tsx';
+import { XiaoZCompanion, type XiaoZResolvedForm } from './components/XiaoZCompanion.tsx';
 import { useWorkbenchStore } from './state/WorkbenchContext.tsx';
 import type { WorkspaceTab } from './state/workbenchStore.ts';
 import { MotionShell } from './theme/MotionShell.tsx';
@@ -47,8 +47,10 @@ export function App() {
   const splashMode = useWorkbenchStore((s) => s.splashMode);
   const sidebarCollapsed = useWorkbenchStore((s) => s.sidebarCollapsed);
   const splitRatio = useWorkbenchStore((s) => s.splitRatio);
+  const layoutPreset = useWorkbenchStore((s) => s.layoutPreset);
   const workspaceTab = useWorkbenchStore((s) => s.workspaceTab);
   const source = useWorkbenchStore((s) => s.source);
+  const secondarySource = useWorkbenchStore((s) => s.secondarySource);
   const turns = useWorkbenchStore((s) => s.turns);
   const boundSources = useWorkbenchStore((s) => s.boundSources);
   const boardOrder = useWorkbenchStore((s) => s.boardOrder);
@@ -68,6 +70,7 @@ export function App() {
   const openKnownSource = useWorkbenchStore((s) => s.openKnownSource);
 
   const [xiaoZFloating, setXiaoZFloating] = useState(false);
+  const [xiaoZForm, setXiaoZForm] = useState<XiaoZResolvedForm>('full');
 
   // Auto-collapse sidebar on narrow viewports (<= 960px, including 1366x768 @ 125% scaling)
   useEffect(() => {
@@ -125,6 +128,11 @@ export function App() {
     !!searchResult ||
     effectiveWorkspaceTab !== 'reader';
 
+  const isReadingDense =
+    effectiveWorkspaceTab === 'notes' ||
+    layoutPreset === 'reading' ||
+    (effectiveWorkspaceTab === 'reader' && (!!source || !!secondarySource));
+
   const isCenteredHome = turns.length === 0 && !showWorkspacePane;
   const resumeDoc = boundSources[0] ?? libraryDocs.find((d) => d.stage !== 'failed') ?? null;
 
@@ -160,9 +168,10 @@ export function App() {
         <div
           className="px-shell"
           data-display-mode={displayMode}
+          data-xiaoz-form={displayMode === 'research' ? 'hidden' : xiaoZForm}
           data-sidebar-collapsed={sidebarCollapsed ? 'true' : undefined}
         >
-          <Sidebar />
+          <Sidebar xiaoZForm={xiaoZForm} isReadingDense={isReadingDense} />
           {!sidebarCollapsed && (
             <div
               className="px-sidebar-scrim"
@@ -170,7 +179,7 @@ export function App() {
               onClick={() => setSidebarCollapsed(true)}
             />
           )}
-          <TopBar />
+          <TopBar xiaoZForm={xiaoZForm} isReadingDense={isReadingDense} />
 
           <main className="px-main-island">
             {(accessNotice || openError) && (
@@ -275,7 +284,9 @@ export function App() {
 
           <XiaoZCompanion
             showWorkspacePane={showWorkspacePane}
+            isReadingDense={isReadingDense}
             onFloatingChange={setXiaoZFloating}
+            onFormChange={setXiaoZForm}
           />
         </div>
       )}

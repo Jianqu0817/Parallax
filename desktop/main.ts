@@ -76,8 +76,7 @@ async function start() {
   const entry = "./host.mjs";
   const { createHost }: HostModule = await import(entry);
   const renderer=join(app.getAppPath(),"renderer");
-  const brand=join(renderer,"parallax.png");
-  const icon=existsSync(brand)?brand:join(renderer,"xiaoz-icon.png");
+  const icon=join(renderer,"brand","parallax.ico");
   const mica=process.platform==="win32" && Number(release().split(".")[2])>=22621;
   const workbench = new BrowserWindow({
     width: 1280, height: 820, minWidth: 900, minHeight: 580,
@@ -150,7 +149,7 @@ async function start() {
     });
     if(choice===1) return app.quit();
     if(choice===0){
-      tray = new Tray(icon);
+      tray = new Tray(existsSync(icon) ? icon : process.execPath);
       tray.setToolTip("视差 · 后台研究");
       tray.setContextMenu(Menu.buildFromTemplate([
         {label:"打开工作台",click:restoreWindow},

@@ -4,7 +4,10 @@ export type PaletteId = 'clair' | 'ether' | 'celadon' | 'twilight';
 export type ThemeMode = 'light' | 'dark';
 export type FontScaleId = 'sm' | 'md' | 'lg';
 export type XiaoZMode = 'floating' | 'docked' | 'hidden';
+export type ImmersiveFraming = 'half' | 'full';
 export type LayoutPreset = 'balanced' | 'reading' | 'discussion' | 'experiment';
+
+export const IMMERSIVE_FRAMING_VERSION = 4;
 
 export interface StoredPreferences {
   theme: ThemeMode;
@@ -17,6 +20,8 @@ export interface StoredPreferences {
   xiaoZMode: XiaoZMode;
   xiaoZPos: { x: number; y: number } | null;
   xiaoZScale: number;
+  immersiveFraming: ImmersiveFraming;
+  immersiveFramingVersion: number;
   layoutPresetsByWorkspace: Record<string, LayoutPreset>;
   customSpaces: Scope[];
 }
@@ -60,6 +65,8 @@ export function defaultPreferences(): StoredPreferences {
     xiaoZMode: 'floating',
     xiaoZPos: null,
     xiaoZScale: 1,
+    immersiveFraming: 'half',
+    immersiveFramingVersion: IMMERSIVE_FRAMING_VERSION,
     layoutPresetsByWorkspace: {},
     customSpaces: [],
   };
@@ -123,6 +130,16 @@ export function loadPreferences(): StoredPreferences {
       ? Math.max(0.75, Math.min(1.4, source.xiaoZScale))
       : 1;
 
+  // RC4 defaults immersive classroom to 'half' body and intentionally overrides
+  // legacy saves lacking immersiveFramingVersion >= IMMERSIVE_FRAMING_VERSION.
+  const savedFramingVersion =
+    typeof source.immersiveFramingVersion === 'number' ? source.immersiveFramingVersion : 0;
+  const immersiveFraming: ImmersiveFraming =
+    savedFramingVersion >= IMMERSIVE_FRAMING_VERSION &&
+    (source.immersiveFraming === 'full' || source.immersiveFraming === 'half')
+      ? source.immersiveFraming
+      : 'half';
+
   const layoutPresetsByWorkspace: Record<string, LayoutPreset> = {};
   if (source.layoutPresetsByWorkspace && typeof source.layoutPresetsByWorkspace === 'object') {
     for (const [k, v] of Object.entries(source.layoutPresetsByWorkspace as Record<string, unknown>)) {
@@ -156,6 +173,8 @@ export function loadPreferences(): StoredPreferences {
     xiaoZMode,
     xiaoZPos,
     xiaoZScale,
+    immersiveFraming,
+    immersiveFramingVersion: IMMERSIVE_FRAMING_VERSION,
     layoutPresetsByWorkspace,
     customSpaces,
   };

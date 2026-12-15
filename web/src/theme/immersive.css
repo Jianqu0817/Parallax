@@ -104,6 +104,26 @@
   flex: none;
 }
 
+.vn-hud__segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--clair-chrome-hover);
+  border: 1px solid var(--color-border);
+}
+
+.vn-hud__segmented .vn-hud__button {
+  min-block-size: 26px;
+  padding: 0 7px;
+}
+
+.vn-hud__segmented .vn-hud__button[aria-pressed="true"] {
+  background: var(--color-surface);
+  box-shadow: var(--shadow-xs);
+}
+
 .vn-hud__button {
   position: relative;
   display: inline-flex;
@@ -277,17 +297,30 @@
   transform: translateX(-50%);
 }
 
-/* Frame the full figure between the HUD and the clear dialogue dock.
-   Leave the model's transparent head/foot margins outside the middle row. */
+/* Frame the full or waist-up figure cleanly between the HUD and dialogue dock. */
 .vn-stage:not([data-solo]) .vn-stage__cast {
   grid-row: 2 / 3;
   top: -10%;
   height: 111%;
+  transition: top 260ms var(--ease-standard), height 260ms var(--ease-standard);
 }
 
+.vn-stage:not([data-solo]) .vn-stage__cast[data-framing="half"],
 .vn-stage:not([data-solo]) .vn-stage__cast:has([data-closeup]) {
-  top: 0;
-  height: calc(100% + var(--vn-gap));
+  top: 2%;
+  height: calc(98% + var(--vn-gap));
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 84%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 84%, transparent 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vn-stage:not([data-solo]) .vn-stage__cast {
+    transition: none;
+  }
+}
+
+[data-reduced-motion="true"] .vn-stage:not([data-solo]) .vn-stage__cast {
+  transition: none;
 }
 
 .vn-stage[data-scene="clean_white"] .vn-stage__cast::before {
@@ -323,6 +356,14 @@
   align-items: center;
   gap: 7px;
   white-space: nowrap;
+}
+
+.vn-dock__avatar {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  overflow: hidden;
 }
 
 .vn-dock__speaker {
@@ -387,7 +428,7 @@
   background: transparent;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 960px), (max-height: 660px) {
   .vn-stage {
     --vn-edge: 8px;
     --vn-paper-width: calc(100% - 2 * var(--vn-edge));

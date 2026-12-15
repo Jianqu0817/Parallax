@@ -2,16 +2,19 @@
 
 一款以独立思考为中心的本地学习与研究工作台。可以自己静静读到第 3 页，点一下问小Z；也可以先写出自己的判断，再打开 **Dialectica · 辨析**，核对证据，辨别分歧。
 
-**v1.0.0-rc.3 · Windows x64 私有预发布。** [下载桌面包与查看版本说明](https://github.com/Jianqu0817/Parallax/releases/tag/v1.0.0-rc.3)。升级前从托盘完全退出旧版，备份整个 `%LOCALAPPDATA%\Parallax`。下载附件中的 Windows ZIP，不是 GitHub 自动生成的源码包。
+**v1.0.0-rc.4 · Windows x64 预发布。** [下载安装程序](https://github.com/Jianqu0817/Parallax/releases/download/v1.0.0-rc.4/Parallax-1.0.0-rc.4-win-x64-Setup.exe) · [版本说明](docs/11-release-1.0.0-rc.4.md)。更新前从托盘完全退出旧版，备份整个 `%LOCALAPPDATA%\Parallax`。
+
+![沉浸课堂：小Z 半身讲解与板书同屏](docs/rc4-classroom.png)
 
 ## 先试一下
 
-- 桌面：完整解压后运行 `Parallax.exe`，保留整个目录。可直接打开 PDF、Markdown 或 TXT 静读。未配置模型时提问会提示缺少配置，不会自动改用演示回答。
+- 双击安装程序，安装到当前 Windows 账户，从开始菜单或桌面打开 Parallax。可直接打开 PDF、Markdown 或 TXT 静读。未配置模型时提问会提示缺少配置，不会自动改用演示回答。
+- 小Z 在普通工作台默认全身，在沉浸课堂默认半身。用课堂顶部的「半身 / 全身」按钮切换镜头。阅读或窗口较窄时收为头像，纯研究视图隐藏角色。
 - 免密钥桌面演示：在项目根目录运行 `npm run demo:desktop`。点「打开学习资料」，粘贴终端打印的合成论文路径，按提示选段提问和辨析。关闭后清除演示数据。只看终端流程可运行 `npm run demo:pi`。Pi、文件服务和持久化实际运行；上游答复由本机测试脚本提供。
 - 在“外观与偏好 → 模型配置”设置 Anthropic Messages 或 OpenAI 兼容 Chat Completions。提交问题会将相关上下文发给指定模型。用 `/L2 ` 限制本轮最多追问一个条件，`/回顾 ` 查已保存的历史判断。
 - 选择 GLM-5.3-Flash 后可手动启用[学习与研究 · 500K](docs/09-context-500k.md)。500,000 总窗口和 65,536 生成上限是本地请求配置，既有设置不会自动切换。真实端点容量、双文回答与延迟仍待实测。
 
-本仓库与完整角色包仅供本人私用。保留 [LangCore 来源与许可说明](web/public/assets/langcore-notices/README.md)，不要公开转发。文档中指向 `artifacts/`、`web/evidence/`、`dist/` 的历史验收材料只在本地保留。
+角色与渲染代码的授权范围不同，请参阅 [LangCore 来源与许可说明](web/public/assets/langcore-notices/README.md)。文档中指向 `artifacts/`、`web/evidence/`、`dist/` 的历史验收材料只在本地保留。
 
 ## 开始协作
 
@@ -54,6 +57,8 @@ npm run check:package -- --release
 npm run check:workbench -- --release
 node checks/context-desktop.mjs --release
 ~~~
+
+生成中文安装程序还需要 NSIS。见 [Windows 打包与验证](desktop/HANDOFF.md)。
 
 首次安装需要获取依赖。检查本身无需个人 API 密钥。根检查包含契约、Pi 隔离、250 张教学卡和索引、20 段标注数据结构、Classic 前端单元、宿主与资料/验算服务、Electron 桥接。单项可运行 `npm run check:runtime` 或 `npm run check:desktop`。工作台接入后另跑 `npm run check:workbench -- --release`，使用组装包的隔离副本，不操作个人数据。
 

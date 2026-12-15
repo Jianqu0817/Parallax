@@ -20,6 +20,7 @@ import {
 import type { Scope } from '../../../contracts/v0.ts';
 import { useWorkbenchStore } from '../state/WorkbenchContext.tsx';
 import { XiaoZAvatar } from './XiaoZAvatar.tsx';
+import type { XiaoZResolvedForm } from './XiaoZCompanion.tsx';
 
 function scopeKey(scope: Scope): string {
   return scope.kind === 'free' ? 'free' : `${scope.kind}:${scope.id}`;
@@ -38,7 +39,12 @@ function scopeTag(scope: Scope): string {
   }
 }
 
-export function Sidebar() {
+export interface SidebarProps {
+  xiaoZForm?: XiaoZResolvedForm;
+  isReadingDense?: boolean;
+}
+
+export function Sidebar({ xiaoZForm = 'full', isReadingDense = false }: SidebarProps = {}) {
   const host = useWorkbenchStore((s) => s.host);
   const isDemoMode = useWorkbenchStore((s) => s.isDemoMode);
   const displayMode = useWorkbenchStore((s) => s.displayMode);
@@ -70,6 +76,8 @@ export function Sidebar() {
   const mutateSpace = useWorkbenchStore((s) => s.mutateSpace);
   const refreshSpaces = useWorkbenchStore((s) => s.refreshSpaces);
   const setXiaoZMode = useWorkbenchStore((s) => s.setXiaoZMode);
+  const readingCompanionForm = useWorkbenchStore((s) => s.readingCompanionForm);
+  const setReadingCompanionForm = useWorkbenchStore((s) => s.setReadingCompanionForm);
 
   const [creatingSpace, setCreatingSpace] = useState(false);
   const [newSpaceKind, setNewSpaceKind] = useState<'domain' | 'project' | 'course'>('project');
@@ -565,16 +573,40 @@ export function Sidebar() {
           <button
             type="button"
             className="px-sidebar__footer"
-            onClick={() => setXiaoZMode(xiaoZMode === 'docked' ? 'floating' : 'docked')}
-            title={xiaoZMode === 'docked' ? '展开小Z 动态伴读' : '收起小Z 至侧栏头像'}
+            onClick={() => {
+              if (isReadingDense) {
+                setReadingCompanionForm(readingCompanionForm === 'half' ? 'avatar' : 'half');
+              } else {
+                setXiaoZMode(xiaoZMode === 'docked' ? 'floating' : 'docked');
+              }
+            }}
+            title={
+              isReadingDense
+                ? readingCompanionForm === 'half'
+                  ? '收起小Z 至静读头像'
+                  : '在宽屏下展开小Z 紧凑半身'
+                : xiaoZMode === 'docked'
+                  ? '展开小Z 动态伴读'
+                  : '收起小Z 至侧栏头像'
+            }
             style={{ textAlign: 'left', width: '100%' }}
           >
             <div className="px-sidebar__avatar">
-              <XiaoZAvatar compact emotion="neutral" />
+              <XiaoZAvatar framing="avatar" emotion="neutral" />
             </div>
             <div className="px-sidebar__partner">
               <strong>小Z</strong>
-              <span>{xiaoZMode === 'docked' ? '静读头像 · 点击展开' : '伴读中 · 点击收起'}</span>
+              <span>
+                {xiaoZForm === 'half'
+                  ? '紧凑半身 · 点击收起'
+                  : xiaoZForm === 'avatar'
+                    ? isReadingDense
+                      ? '静读头像 · 阅读优先'
+                      : xiaoZMode === 'docked'
+                        ? '头像模式 · 点击展开'
+                        : '窄窗头像 · 自适应'
+                    : '全身伴读中 · 点击收起'}
+              </span>
             </div>
           </button>
         )

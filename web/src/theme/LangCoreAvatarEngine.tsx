@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { type RenderOptions } from './langcore-upstream/types/live2d.ts';
 import { subscribeStageFocus } from './live2dBridge';
 import {
   classroomGaze,
@@ -81,6 +82,7 @@ export default function LangCoreAvatarEngine({
     let painted = false;
     let frame = 0;
     let previous = 0;
+    const cameraState = { initialized: false, zoom: LANGCORE_VIEW.zoom, panY: LANGCORE_VIEW.panY };
 
     const fail = (error: unknown) => {
       if (controller.signal.aborted) return;
@@ -106,10 +108,24 @@ export default function LangCoreAvatarEngine({
       const dt = Math.min(elapsed, 0.05);
       const rect = canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
-      const camera =
+      const targetCamera =
         cue.current.closeup && cast
           ? closeupView(rect.width, rect.height, cast.clientHeight, driver.pullback)
           : LANGCORE_VIEW;
+      if (!cameraState.initialized || reduced) {
+        cameraState.zoom = targetCamera.zoom;
+        cameraState.panY = targetCamera.panY;
+        cameraState.initialized = true;
+      } else {
+        const blend = 1 - Math.exp(-9 * dt);
+        cameraState.zoom += (targetCamera.zoom - cameraState.zoom) * blend;
+        cameraState.panY += (targetCamera.panY - cameraState.panY) * blend;
+      }
+      const camera: RenderOptions = {
+        ...targetCamera,
+        zoom: cameraState.zoom,
+        panY: cameraState.panY,
+      };
       const pointer = target ?? (now - mouseTime < 1800 ? mouse : null);
       const gaze = pointer ? classroomGaze(pointer.x, pointer.y, rect, camera) : { x: 0, y: 0 };
       const params = driver.step(dt, { ...cue.current, ...gaze, mouth }, reduced);

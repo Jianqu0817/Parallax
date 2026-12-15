@@ -26,13 +26,15 @@ export const LANGCORE_VIEW: RenderOptions = {
   backgroundStyle: 'transparent', zoom: 0.88, panX: 0, panY: -0.06,
 };
 // Nemuri's ears span x=523..1203 at rest. Reserve 60px on each side for turning
-// around the neck, and fit the entire jacket (bottom y=876) above the dialogue.
+// around the neck, and frame from headdress + ears to waist cleanly above dialogue.
 export function closeupView(width: number, height: number, availableHeight: number, pullback = 0): RenderOptions {
   const scale = Math.min((width - 12) / 804, availableHeight / 950) * (1 - pullback * 0.10);
   const fitted = Math.min(width / 1728, height / 2304);
   const top = Math.max(12 * scale, Math.min(availableHeight * 0.13, (availableHeight - scale * 1040) * 0.32));
   return { ...LANGCORE_VIEW, zoom: scale / fitted, panY: 1 - (scale * 2304 + 2 * top) / height };
 }
+
+export const halfBodyView = closeupView;
 
 export function classroomGaze(x: number, y: number, rect: DOMRect, camera: RenderOptions) {
   const modelHeight = Math.min(rect.height, rect.width / 0.75) * camera.zoom;

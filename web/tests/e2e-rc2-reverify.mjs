@@ -293,6 +293,17 @@ async function run() {
     // 2c. 1920x1080 Floating Gutter Clear + LangCore Canvas Active
     // ------------------------------------------------------------------
     await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.waitForSelector('.px-shell[data-xiaoz-form="avatar"]', { timeout: 8000 });
+    assert.equal(
+      await page.locator('.px-xiaoz-float').count(),
+      0,
+      'RC4 reader mode at 1920x1080 must default to quiet avatar form without auto-floating XiaoZ',
+    );
+    const topBarAvatarBtn = page.locator('.px-topbar').getByRole('button', { name: /静读头像/ });
+    await topBarAvatarBtn.waitFor({ state: 'visible', timeout: 6000 });
+    await topBarAvatarBtn.click();
+
+    await page.waitForSelector('.px-xiaoz-float[data-xiaoz-form="half"]', { timeout: 8000 });
     await page.waitForSelector('.px-xiaoz-float [data-persona="zhipu_xiaoz"][data-rig="langcore"]', {
       timeout: 15000,
     });

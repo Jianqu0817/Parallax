@@ -4,6 +4,7 @@ import {
   Check,
   Columns2,
   Eye,
+  EyeOff,
   FlaskConical,
   Info,
   LayoutGrid,
@@ -16,7 +17,6 @@ import {
   ShieldCheck,
   Sparkles,
   Sun,
-  UserRound,
   Volume2,
   VolumeX,
   X,
@@ -34,6 +34,8 @@ import type {
   PaletteId,
 } from '../state/workbenchStore.ts';
 import { SelectionPill } from '../theme/MotionShell.tsx';
+import { XiaoZAvatar } from './XiaoZAvatar.tsx';
+import type { XiaoZResolvedForm } from './XiaoZCompanion.tsx';
 
 function formatScope(scope: Scope, spaces: Space[]): string {
   if (scope.kind === 'free') return '自由对话';
@@ -68,7 +70,12 @@ const LAYOUT_PRESETS: { id: LayoutPreset; label: string }[] = [
   { id: 'discussion', label: '侧重讨论' },
 ];
 
-export function TopBar() {
+export interface TopBarProps {
+  xiaoZForm?: XiaoZResolvedForm;
+  isReadingDense?: boolean;
+}
+
+export function TopBar({ xiaoZForm = 'full', isReadingDense = false }: TopBarProps = {}) {
   const sidebarCollapsed = useWorkbenchStore((s) => s.sidebarCollapsed);
   const toggleSidebar = useWorkbenchStore((s) => s.toggleSidebar);
   const scope = useWorkbenchStore((s) => s.scope);
@@ -102,6 +109,8 @@ export function TopBar() {
   const applyLayoutPreset = useWorkbenchStore((s) => s.applyLayoutPreset);
   const xiaoZMode = useWorkbenchStore((s) => s.xiaoZMode);
   const setXiaoZMode = useWorkbenchStore((s) => s.setXiaoZMode);
+  const readingCompanionForm = useWorkbenchStore((s) => s.readingCompanionForm);
+  const setReadingCompanionForm = useWorkbenchStore((s) => s.setReadingCompanionForm);
   const returnBookmark = useWorkbenchStore((s) => s.returnBookmark);
   const returnToBookmark = useWorkbenchStore((s) => s.returnToBookmark);
   const host = useWorkbenchStore((s) => s.host);
@@ -139,6 +148,25 @@ export function TopBar() {
   ];
 
   const cycleXiaoZ = () => {
+    if (xiaoZMode === 'hidden') {
+      setXiaoZMode('floating');
+      return;
+    }
+    if (isReadingDense) {
+      if (xiaoZForm === 'half') {
+        setReadingCompanionForm('avatar');
+      } else {
+        const canFloatHalf =
+          typeof window !== 'undefined' && window.innerWidth > 1080 && window.innerHeight > 660;
+        if (canFloatHalf && readingCompanionForm === 'avatar') {
+          if (xiaoZMode === 'docked') setXiaoZMode('floating');
+          setReadingCompanionForm('half');
+        } else {
+          setXiaoZMode('hidden');
+        }
+      }
+      return;
+    }
     if (xiaoZMode === 'floating') setXiaoZMode('docked');
     else if (xiaoZMode === 'docked') setXiaoZMode('hidden');
     else setXiaoZMode('floating');
@@ -239,7 +267,9 @@ export function TopBar() {
               title="调整工作区与讨论分栏比例"
             >
               <Columns2 size={14} />
-              <span>{LAYOUT_PRESETS.find((p) => p.id === layoutPreset)?.label ?? '布局'}</span>
+              <span className="px-topbar__btn-label">
+                {LAYOUT_PRESETS.find((p) => p.id === layoutPreset)?.label ?? '布局'}
+              </span>
             </button>
 
             {layoutOpen && (
@@ -270,19 +300,48 @@ export function TopBar() {
           <button
             type="button"
             className="px-icon-btn"
-            aria-pressed={xiaoZMode === 'floating'}
+            aria-pressed={xiaoZForm === 'full' || xiaoZForm === 'half'}
+            aria-label={
+              xiaoZMode === 'hidden'
+                ? '小Z 已隐'
+                : xiaoZForm === 'half'
+                  ? '小Z 半身'
+                  : xiaoZForm === 'avatar'
+                    ? isReadingDense
+                      ? '静读头像'
+                      : '头像模式'
+                    : '小Z'
+            }
             onClick={cycleXiaoZ}
             title={
-              xiaoZMode === 'floating'
-                ? '小Z 伴读中（点击收起到侧栏）'
-                : xiaoZMode === 'docked'
-                  ? '小Z 已收起至侧栏（点击隐藏）'
-                  : '小Z 已隐藏（点击恢复伴读）'
+              xiaoZMode === 'hidden'
+                ? '小Z 已隐藏（点击恢复）'
+                : xiaoZForm === 'half'
+                  ? '小Z 紧凑半身伴读中（点击收起为头像）'
+                  : xiaoZForm === 'avatar'
+                    ? isReadingDense
+                      ? '阅读场景已优先收起为头像（宽屏下可点击展开紧凑半身）'
+                      : '小Z 头像模式（点击切换形态或隐藏）'
+                    : '小Z 全身伴读中（点击收起至侧栏头像）'
             }
           >
-            <UserRound size={15} />
-            <span>
-              {xiaoZMode === 'floating' ? '小Z' : xiaoZMode === 'docked' ? '静读收起' : '小Z 已隐'}
+            {xiaoZMode === 'hidden' ? (
+              <EyeOff size={14} />
+            ) : (
+              <span className="px-topbar__avatar">
+                <XiaoZAvatar framing="avatar" emotion="neutral" />
+              </span>
+            )}
+            <span className="px-topbar__btn-label">
+              {xiaoZMode === 'hidden'
+                ? '小Z 已隐'
+                : xiaoZForm === 'half'
+                  ? '小Z 半身'
+                  : xiaoZForm === 'avatar'
+                    ? isReadingDense
+                      ? '静读头像'
+                      : '头像模式'
+                    : '小Z'}
             </span>
           </button>
         )}

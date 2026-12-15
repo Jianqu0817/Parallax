@@ -67,7 +67,10 @@ export function ImmersiveStage() {
   const theme = useWorkbenchStore((s) => s.theme);
   const palette = useWorkbenchStore((s) => s.palette);
   const access = useWorkbenchStore((s) => s.access);
-  const closeup = useWorkbenchStore((s) => s.closeup);
+  const immersiveFraming = useWorkbenchStore((s) => s.immersiveFraming);
+  const setImmersiveFraming = useWorkbenchStore((s) => s.setImmersiveFraming);
+  const xiaoZMode = useWorkbenchStore((s) => s.xiaoZMode);
+  const setXiaoZMode = useWorkbenchStore((s) => s.setXiaoZMode);
   const soloCleanView = useWorkbenchStore((s) => s.soloCleanView);
   const draftText = useWorkbenchStore((s) => s.draftText);
   const selectedAnchor = useWorkbenchStore((s) => s.selectedAnchor);
@@ -78,7 +81,6 @@ export function ImmersiveStage() {
   const setScene = useWorkbenchStore((s) => s.setScene);
   const setTheme = useWorkbenchStore((s) => s.setTheme);
   const setPalette = useWorkbenchStore((s) => s.setPalette);
-  const setCloseup = useWorkbenchStore((s) => s.setCloseup);
   const setSoloCleanView = useWorkbenchStore((s) => s.setSoloCleanView);
   const setDraftText = useWorkbenchStore((s) => s.setDraftText);
   const submitTurn = useWorkbenchStore((s) => s.submitTurn);
@@ -87,11 +89,26 @@ export function ImmersiveStage() {
   const requestAccess = useWorkbenchStore((s) => s.requestAccess);
 
   const [deskWidthPct, setDeskWidthPct] = useState(64);
-  const [castHidden, setCastHidden] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [compactViewport, setCompactViewport] = useState(() =>
+    typeof window !== 'undefined'
+      ? window.innerWidth <= 960 || window.innerHeight <= 660
+      : false,
+  );
 
+  const userHidden = xiaoZMode === 'hidden';
+  const showCast = !userHidden && !compactViewport;
   const latestTurn = turns[turns.length - 1] ?? null;
   const compacting = latestTurn?.compacting && activeTurnId === latestTurn.turn.turnId;
+
+  useEffect(() => {
+    const syncViewport = () => {
+      setCompactViewport(window.innerWidth <= 960 || window.innerHeight <= 660);
+    };
+    syncViewport();
+    window.addEventListener('resize', syncViewport);
+    return () => window.removeEventListener('resize', syncViewport);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -131,17 +148,6 @@ export function ImmersiveStage() {
     window.addEventListener('pointerup', onUp);
   };
 
-  const avatarEmotion =
-    latestTurn?.status === 'failed' || latestTurn?.status === 'cancelled'
-      ? 'empathetic'
-      : latestTurn?.status === 'awaiting_approval'
-        ? 'focused'
-        : latestTurn?.turn.action === 'compare'
-          ? 'curious'
-          : latestTurn?.status === 'streaming'
-            ? 'explaining'
-            : 'neutral';
-
   const tabs: { id: ImmersiveTab; label: string; icon: typeof Presentation }[] = [
     { id: 'board', label: '板书', icon: Presentation },
     { id: 'reader', label: '原文', icon: BookOpen },
@@ -157,6 +163,22 @@ export function ImmersiveStage() {
     ? immersiveTab
     : 'board';
 
+  const isQuietReading = effectiveImmersiveTab === 'reader' && !!source && !activeTurnId;
+  const avatarEmotion =
+    isQuietReading
+      ? 'neutral'
+      : latestTurn?.status === 'failed' || latestTurn?.status === 'cancelled'
+        ? 'empathetic'
+        : latestTurn?.status === 'awaiting_approval'
+          ? 'focused'
+          : latestTurn?.turn.action === 'compare'
+            ? 'curious'
+            : latestTurn?.status === 'streaming'
+              ? 'explaining'
+              : 'neutral';
+  const avatarPointing =
+    !isQuietReading && boardOrder.length > 0 && effectiveImmersiveTab === 'board';
+
   const backdropUrl =
     scene === 'seminar_day'
       ? './assets/scenes/seminar_day.webp'
@@ -170,7 +192,8 @@ export function ImmersiveStage() {
       data-scene={scene}
       data-scene-tone={scene === 'study_warm' ? 'evening' : 'daylight'}
       data-setting={scene === 'clean_white' ? 'clean' : 'illustrated'}
-      data-cast={castHidden ? 'false' : 'true'}
+      data-cast={showCast ? 'true' : 'false'}
+      data-framing={showCast ? immersiveFraming : userHidden ? 'hidden' : 'avatar'}
       data-solo={soloCleanView ? 'true' : undefined}
       style={{ '--vn-user-width': `${deskWidthPct}vw` } as CSSProperties}
       aria-label="沉浸式课堂"
@@ -245,26 +268,40 @@ export function ImmersiveStage() {
               </span>
             </button>
 
-            <button
-              type="button"
-              className="vn-hud__button"
-              aria-pressed={closeup}
-              onClick={() => setCloseup(!closeup)}
-              title="切换近景 / 站姿镜头"
-            >
-              {closeup ? <ZoomOut size={14} /> : <ZoomIn size={14} />}
-              <span>{closeup ? '远景' : '近景'}</span>
-            </button>
+            {showCast && (
+              <div className="vn-hud__segmented" role="group" aria-label="小Z 形象视角">
+                <button
+                  type="button"
+                  className="vn-hud__button"
+                  aria-pressed={immersiveFraming === 'half'}
+                  onClick={() => setImmersiveFraming('half')}
+                  title="半身动态立绘（默认，突出表情与上半身手势）"
+                >
+                  <ZoomIn size={13} />
+                  <span>半身</span>
+                </button>
+                <button
+                  type="button"
+                  className="vn-hud__button"
+                  aria-pressed={immersiveFraming === 'full'}
+                  onClick={() => setImmersiveFraming('full')}
+                  title="全身动态立绘"
+                >
+                  <ZoomOut size={13} />
+                  <span>全身</span>
+                </button>
+              </div>
+            )}
 
             <button
               type="button"
               className="vn-hud__button"
-              aria-pressed={castHidden}
-              onClick={() => setCastHidden((v) => !v)}
-              title={castHidden ? '显示小Z' : '隐藏小Z'}
+              aria-pressed={userHidden}
+              onClick={() => setXiaoZMode(userHidden ? 'floating' : 'hidden')}
+              title={userHidden ? '显示小Z' : '隐藏小Z'}
             >
-              {castHidden ? <Eye size={14} /> : <EyeOff size={14} />}
-              <span>{castHidden ? '显示小Z' : '隐藏小Z'}</span>
+              {userHidden ? <Eye size={14} /> : <EyeOff size={14} />}
+              <span>{userHidden ? '显示小Z' : '隐藏小Z'}</span>
             </button>
 
             <button
@@ -379,7 +416,7 @@ export function ImmersiveStage() {
             {effectiveImmersiveTab === 'transcript' && <ConversationPanel />}
           </div>
 
-          {!castHidden && (
+          {showCast && (
             <div
               className="stage-desk__resize"
               role="separator"
@@ -392,15 +429,16 @@ export function ImmersiveStage() {
       )}
 
       {/* Right Standing Xiao Z */}
-      {!castHidden && (
-        <div className="vn-stage__cast">
+      {showCast && (
+        <div className="vn-stage__cast" data-framing={immersiveFraming}>
           <XiaoZAvatar
+            framing={immersiveFraming}
             emotion={avatarEmotion}
-            pose={boardOrder.length > 0 && immersiveTab === 'board' ? 'point' : 'idle'}
-            pointing={boardOrder.length > 0 && immersiveTab === 'board'}
-            closeup={closeup}
-            speaking={!!activeTurnId}
-            question={latestTurn?.turn.action === 'compare'}
+            pose={avatarPointing ? 'point' : 'idle'}
+            pointing={avatarPointing}
+            closeup={immersiveFraming === 'half'}
+            speaking={!isQuietReading && !!activeTurnId}
+            question={!isQuietReading && latestTurn?.turn.action === 'compare'}
           />
         </div>
       )}
@@ -410,6 +448,11 @@ export function ImmersiveStage() {
         <div className="vn-stage__dock">
           <div className="vn-dock__line-row">
             <div className="vn-dock__meta">
+              {!showCast && !userHidden && (
+                <div className="vn-dock__avatar">
+                  <XiaoZAvatar framing="avatar" emotion={avatarEmotion} />
+                </div>
+              )}
               <span className="vn-dock__speaker">◆ 小Z</span>
               <span className="vn-dock__emotion">
                 {activeTurnId

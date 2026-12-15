@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { EyeOff, PanelBottomClose, RotateCcw } from 'lucide-react';
+import { EyeOff, Maximize2, Minimize2, PanelBottomClose, RotateCcw } from 'lucide-react';
 import { useWorkbenchStore } from '../state/WorkbenchContext.tsx';
 import { XiaoZAvatar } from './XiaoZAvatar.tsx';
 
-const BASE_WIDTH = 148;
-const BASE_HEIGHT = 208;
+export type XiaoZResolvedForm = 'full' | 'half' | 'avatar' | 'hidden';
+
+const FULL_WIDTH = 148;
+const FULL_HEIGHT = 208;
+const HALF_WIDTH = 136;
+const HALF_HEIGHT = 172;
 const MARGIN = 14;
 
 function clampPosition(
@@ -12,9 +16,9 @@ function clampPosition(
   y: number,
   width: number,
   height: number,
+  vw: number,
+  vh: number,
 ): { x: number; y: number } {
-  const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
-  const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
   const maxX = Math.max(MARGIN, vw - width - MARGIN);
   const maxY = Math.max(54, vh - height - MARGIN);
   return {
@@ -23,25 +27,33 @@ function clampPosition(
   };
 }
 
-function defaultPosition(width: number, height: number): { x: number; y: number } {
-  const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
-  const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
-  return clampPosition(vw - width - 22, vh - height - 156, width, height);
+function defaultPosition(
+  width: number,
+  height: number,
+  vw: number,
+  vh: number,
+): { x: number; y: number } {
+  return clampPosition(vw - width - 22, vh - height - 156, width, height, vw, vh);
 }
 
 interface XiaoZCompanionProps {
   showWorkspacePane?: boolean;
+  isReadingDense?: boolean;
   onFloatingChange?: (floating: boolean) => void;
+  onFormChange?: (form: XiaoZResolvedForm) => void;
 }
 
 export function XiaoZCompanion({
   showWorkspacePane = false,
+  isReadingDense = false,
   onFloatingChange,
+  onFormChange,
 }: XiaoZCompanionProps) {
   const displayMode = useWorkbenchStore((s) => s.displayMode);
   const xiaoZMode = useWorkbenchStore((s) => s.xiaoZMode);
   const xiaoZPos = useWorkbenchStore((s) => s.xiaoZPos);
   const xiaoZScale = useWorkbenchStore((s) => s.xiaoZScale);
+  const readingCompanionForm = useWorkbenchStore((s) => s.readingCompanionForm);
   const turns = useWorkbenchStore((s) => s.turns);
   const activeTurnId = useWorkbenchStore((s) => s.activeTurnId);
   const workspaceTab = useWorkbenchStore((s) => s.workspaceTab);
@@ -50,12 +62,19 @@ export function XiaoZCompanion({
   const setXiaoZMode = useWorkbenchStore((s) => s.setXiaoZMode);
   const setXiaoZPos = useWorkbenchStore((s) => s.setXiaoZPos);
   const setXiaoZScale = useWorkbenchStore((s) => s.setXiaoZScale);
+  const setReadingCompanionForm = useWorkbenchStore((s) => s.setReadingCompanionForm);
   const resetXiaoZLayout = useWorkbenchStore((s) => s.resetXiaoZLayout);
 
   const [dragging, setDragging] = useState(false);
+  const [manualFullOverride, setManualFullOverride] = useState(false);
+  const [viewport, setViewport] = useState(() =>
+    typeof window !== 'undefined'
+      ? { vw: window.innerWidth, vh: window.innerHeight }
+      : { vw: 1280, vh: 768 },
+  );
   const [tightSpace, setTightSpace] = useState(() =>
     typeof window !== 'undefined'
-      ? window.innerWidth <= 1180 || window.innerHeight <= 680
+      ? window.innerWidth <= 1080 || window.innerHeight <= 660
       : false,
   );
   const dragOriginRef = useRef<{
@@ -69,17 +88,30 @@ export function XiaoZCompanion({
     origScale: number;
   } | null>(null);
 
-  const width = Math.round(BASE_WIDTH * xiaoZScale);
-  const height = Math.round(BASE_HEIGHT * xiaoZScale);
+  const resolvedForm: XiaoZResolvedForm =
+    displayMode === 'research' || xiaoZMode === 'hidden'
+      ? 'hidden'
+      : tightSpace || xiaoZMode === 'docked'
+        ? 'avatar'
+        : isReadingDense
+          ? readingCompanionForm
+          : manualFullOverride
+            ? 'half'
+            : 'full';
+
+  const baseW = resolvedForm === 'half' ? HALF_WIDTH : FULL_WIDTH;
+  const baseH = resolvedForm === 'half' ? HALF_HEIGHT : FULL_HEIGHT;
+  const width = Math.round(baseW * xiaoZScale);
+  const height = Math.round(baseH * xiaoZScale);
   const pos = xiaoZPos
-    ? clampPosition(xiaoZPos.x, xiaoZPos.y, width, height)
-    : defaultPosition(width, height);
+    ? clampPosition(xiaoZPos.x, xiaoZPos.y, width, height, viewport.vw, viewport.vh)
+    : defaultPosition(width, height, viewport.vw, viewport.vh);
 
   useEffect(() => {
     const computeTightSpace = () => {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      if (vw <= 1180 || vh <= 680) {
+      if (vw <= 1080 || vh <= 660) {
         setTightSpace(true);
         return;
       }
@@ -96,9 +128,12 @@ export function XiaoZCompanion({
     };
 
     const onResize = () => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      setViewport((prev) => (prev.vw === vw && prev.vh === vh ? prev : { vw, vh }));
       computeTightSpace();
       if (xiaoZPos) {
-        const clamped = clampPosition(xiaoZPos.x, xiaoZPos.y, width, height);
+        const clamped = clampPosition(xiaoZPos.x, xiaoZPos.y, width, height, vw, vh);
         if (clamped.x !== xiaoZPos.x || clamped.y !== xiaoZPos.y) {
           setXiaoZPos(clamped);
         }
@@ -123,14 +158,15 @@ export function XiaoZCompanion({
     };
   }, [height, setXiaoZPos, showWorkspacePane, turns.length, width, xiaoZPos]);
 
-  const actuallyFloating = displayMode === 'focus' && xiaoZMode === 'floating' && !tightSpace;
+  const actuallyFloating = resolvedForm === 'full' || resolvedForm === 'half';
 
   useEffect(() => {
     onFloatingChange?.(actuallyFloating);
+    onFormChange?.(resolvedForm);
     return () => {
       onFloatingChange?.(false);
     };
-  }, [actuallyFloating, onFloatingChange]);
+  }, [actuallyFloating, onFloatingChange, onFormChange, resolvedForm]);
 
   const startDrag = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
@@ -159,10 +195,12 @@ export function XiaoZCompanion({
           dragOriginRef.current.origY + dy,
           width,
           height,
+          viewport.vw,
+          viewport.vh,
         ),
       );
     },
-    [height, setXiaoZPos, width],
+    [height, setXiaoZPos, viewport.vh, viewport.vw, width],
   );
 
   const endDrag = useCallback(() => {
@@ -196,8 +234,10 @@ export function XiaoZCompanion({
   }
 
   const latestTurn = turns[turns.length - 1] ?? null;
-  const emotion =
-    latestTurn?.status === 'failed' || latestTurn?.status === 'cancelled'
+  const quietReading = isReadingDense && !activeTurnId;
+  const emotion = quietReading
+    ? 'neutral'
+    : latestTurn?.status === 'failed' || latestTurn?.status === 'cancelled'
       ? 'empathetic'
       : latestTurn?.status === 'awaiting_approval'
         ? 'focused'
@@ -206,21 +246,41 @@ export function XiaoZCompanion({
           : latestTurn?.status === 'streaming'
             ? 'explaining'
             : 'neutral';
+  const isHalf = resolvedForm === 'half';
+  const pointing = !quietReading && boardOrder.length > 0 && workspaceTab === 'board';
 
   return (
     <aside
       className="px-xiaoz-float"
       data-dragging={dragging ? 'true' : undefined}
+      data-xiaoz-form={resolvedForm}
       style={{ left: pos.x, top: pos.y, width, height }}
-      aria-label="小Z 伴读伙伴"
+      aria-label={isHalf ? '小Z 紧凑半身伴读' : '小Z 全身伴读伙伴'}
     >
       <div className="px-xiaoz-float__toolbar">
+        {!isReadingDense && (
+          <button
+            type="button"
+            className="px-xiaoz-float__tool"
+            title={isHalf ? '切换全身立绘' : '切换半身立绘'}
+            aria-label={isHalf ? '切换全身立绘' : '切换半身立绘'}
+            onClick={() => setManualFullOverride((v) => !v)}
+          >
+            {isHalf ? <Maximize2 size={13} /> : <Minimize2 size={13} />}
+          </button>
+        )}
         <button
           type="button"
           className="px-xiaoz-float__tool"
-          title="收起到侧栏头像（专注阅读）"
+          title="收起为头像（专注阅读）"
           aria-label="收起到侧栏"
-          onClick={() => setXiaoZMode('docked')}
+          onClick={() => {
+            if (isReadingDense) {
+              setReadingCompanionForm('avatar');
+            } else {
+              setXiaoZMode('docked');
+            }
+          }}
         >
           <PanelBottomClose size={13} />
         </button>
@@ -253,11 +313,13 @@ export function XiaoZCompanion({
         title="拖动调整小Z 位置"
       >
         <XiaoZAvatar
+          framing={isHalf ? 'half' : 'full'}
+          closeup={isHalf}
           emotion={emotion}
-          pose={boardOrder.length > 0 && workspaceTab === 'board' ? 'point' : 'idle'}
-          pointing={boardOrder.length > 0 && workspaceTab === 'board'}
-          speaking={!!activeTurnId}
-          question={latestTurn?.turn.action === 'compare'}
+          pose={pointing ? 'point' : 'idle'}
+          pointing={pointing}
+          speaking={!quietReading && !!activeTurnId}
+          question={!quietReading && latestTurn?.turn.action === 'compare'}
         />
       </div>
 

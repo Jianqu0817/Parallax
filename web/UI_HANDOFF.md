@@ -1,4 +1,57 @@
-# Parallax 1.0 RC2 · Clair 澄明前端交付说明 (`web/UI_HANDOFF.md`)
+# Parallax 1.0 · Clair 澄明前端交付说明 (`web/UI_HANDOFF.md`)
+
+## RC4 视觉与角色体验升级（2026-12-15）
+
+> **状态与边界说明**：本轮仅修改 `D:\Parallax\web\`，已完成小Z 场景化三形态重设计、B 方案多尺寸应用图标生成接口及浏览器/WebGL2 多分辨率实测（全部通过）；**Windows 桌面端集成（主窗/托盘图标、`.exe`/快捷方式/安装与卸载程序图标）、`npm run build:rc2` / `build:release`、桌面真宿主验收及 GitHub Release** 待 Codex 接入处理。
+
+### 1. 任务一：小Z 场景化形象系统升级（保留 LangCore/WebGL2 与全量状态）
+
+| 场景 / 模块 | 修改文件 (`web/`) | 核心实现与视觉行为 |
+| :--- | :--- | :--- |
+| **偏好迁移与三态状态** | `src/state/preferences.ts`、`src/state/workbenchStore.ts` | 新增 `ImmersiveFraming = 'half' \| 'full'` 与版本标记 `IMMERSIVE_FRAMING_VERSION = 4`：旧版本存档（即使含 `closeup: false`）加载时强制迁移至 **RC4 新默认值 `'half'`**，同时完整保留 `theme`、`palette`、`fontScale`、`reducedMotion`、`xiaoZMode`、`xiaoZPos`、`xiaoZScale` 等既有偏好；新增 `readingCompanionForm`（`'avatar' \| 'half'`）支持阅读场景会话内临时切换且绝不重建 `conversationId` 或丢失页码/草稿/权限/笔记。 |
+| **平滑镜头插值与语义重构** | `src/theme/langcoreAvatar.ts`、`src/theme/LangCoreAvatarEngine.tsx`、`src/components/XiaoZAvatar.tsx` | `LangCoreAvatarEngine` 在渲染帧内按指数趋近平滑过渡 `zoom` 与 `panY`（`half` ↔ `full` 切换**不卸载 WebGL 上下文、不重载贴图、零闪烁**，`reducedMotion` 下直接落位）；`XiaoZAvatar` 新增 `framing?: 'full' \| 'half' \| 'avatar'` 并输出 `data-framing`、`data-closeup`、`data-rig="langcore" \| "sprite"`；`avatar` 形态仅渲染轻量头像。 |
+| **沉浸课堂默认半身** | `src/components/ImmersiveStage.tsx`、`src/theme/immersive.css` | 1）默认启用**半身动态立绘**，顶部 HUD 将原「近景/远景」升级为显式 `半身` / `全身` 分段切换组（`role="group" aria-label="小Z 形象视角"`）；<br>2）`.vn-stage__cast[data-framing="half"]` 配合底部柔化渐变遮罩在腰际自然过渡，完整保留头顶、耳朵、发饰轮廓与上身手势且不遮挡对白框；<br>3）尊重工作台 `xiaoZMode === 'hidden'` 偏好，并在窄屏（`<= 960px` 或 `<= 660px`，含 `900×620`）自动隐藏立绘并切换底部对白栏精致头像（`.vn-dock__avatar`）。 |
+| **普通工作台 / 静读 / 窄屏 / 纯研究** | `src/components/XiaoZCompanion.tsx`、`src/App.tsx`、`src/components/TopBar.tsx`、`src/components/Sidebar.tsx` | 1）**普通工作台**（`1920×1080`、`1366×768` 等宽屏）：默认**全身动态立绘**，支持自由拖动、缩放、切换半身/全身、收起为头像、位置复位及隐藏，且修复窗口缩放（如 `1920×1080` → `1366×768`）时默认坐标未重算的定位问题；<br>2）**论文阅读 / 双文对照 / 笔记高密度场景**：默认自动收起为精致**头像**，静读零打扰；宽屏下可通过顶栏/侧栏一键切出**紧凑半身**（`136×172`），仍保留右侧安全留白；<br>3）**窄屏（`900×620`）**：自动切为头像，顶栏次要文本响应式收敛（`<= 1060px`），输入/翻页/引用控件与顶栏零碰撞；严格尊重手动隐藏偏好，放大窗口不擅自重现；<br>4）**纯研究视图**：完全卸载小Z，释放渲染资源。 |
+| **统一消息头像规范** | `src/components/ConversationPanel.tsx`、`src/theme/avatar.css`、`src/theme/workbench.css` | 对话消息头像（`.px-msg-ai__avatar`，`28×28`）、空阅读头像（`40×40`）、侧栏头像（`34×34`）、顶栏及窄屏对白头像（`20–26`）统一为 Clair 青蓝渐变底与明暗主题自适应边框环，构图聚焦眉眼与双耳（`object-position: center 22%`）。 |
+
+### 2. 任务二：统一 Parallax B 方案应用图标与生成接口
+
+- **Web 品牌入口与 Favicon**：已核查全站品牌入口（`index.html`、`Sidebar`、`TopBar`、`ImmersiveStage`、`ConversationPanel`、`BrandSplash`、`BrandSpinner`）100% 统一为 `B.svg` / `B-horizontal.svg` / `B-signature.svg`，**零处使用小Z头像作软件品牌图标**；`web/index.html` 已补充 `parallax.png`（`256×256`）与 `parallax.ico` 图标声明。
+- **可复用图标生成器（`web/brand-icon.mjs`）**：仅依赖 Node 内置模块与根目录已有 `@napi-rs/canvas`，导出：
+  ```js
+  export const ICON_SIZES = [16, 24, 32, 48, 64, 128, 256];
+  export async function writeBrandIcons(outDir): Promise<{ pngPath: string; icoPath: string }>
+  ```
+  - 同时支持 CLI：`node web/brand-icon.mjs <outDir>`，已生成预览静态副本至 `web/public/brand/parallax.ico` 与 `web/public/brand/parallax.png`。
+  - 严格保留 `B.svg` 透明背景、中心 `D` 形视差开孔及 `#47D6C8` / `#1987CF` / `#084E84` 配色；`16/24/32px` 采用像素网格对齐以保持任务栏锐利度，`48/64/128/256px` 采用矢量等比绘制；`parallax.ico` 封装 `16..128px` 32-bit BGRA `BITMAPINFOHEADER` DIB（含 4 字节对齐 AND 掩码）+ `256px` PNG 帧。
+
+### 3. RC4 验证结果与证据（浏览器 / Node，区别于桌面实包）
+
+| 检查项 | 运行命令 | 最新结果与核心产出 |
+| :--- | :--- | :--- |
+| 类型检查 | `npm run typecheck` | 通过（0 错误） |
+| 单元测试全集 | `npm test` (`node --test tests/*.test.mjs`) | **40/40 通过**（含新增 `tests/brand-icon.test.mjs`、`tests/rc4-persona.test.mjs`） |
+| 生产构建 | `npm run build` (`tsc --noEmit && vite build`) | 通过（`dist/` 构建耗时 3.00s） |
+| RC4 综合浏览器验证 | `node tests/e2e-rc4.mjs` (`5174`) | `E2E_RC4_PASSED`（`xiaozHttpErrors: 0`、`pageErrors: 0`、`consoleErrors: 0`），10 项截图/预览已写入 `web/evidence/clair/rc4/`（`01`–`10`） |
+| LangCore 动态渲染回归 | `node tests/e2e-langcore.mjs` (`5174`) | `E2E_LANGCORE_PASSED`（`xiaozRequests: 104`、`xiaozHttpErrors: 0`、`pageErrors: 0`、`consoleErrors: 0`） |
+| RC2 二次复验回归 | `node tests/e2e-rc2-reverify.mjs` (`5174`) | `E2E_RC2_REVERIFY_PASSED`（`personaHttpErrors: 0`、`pageErrors: 0`、`consoleErrors: 0`） |
+| Clair 全流程回归 | `node tests/e2e-clair.mjs` (`5174`) | `E2E_CLAIR_PASSED`（8 + 5 截图 + 启动录屏，`xiaozHttpErrors: 0`、`pageErrors: 0`、`consoleErrors: []`） |
+
+`web/evidence/clair/rc4/` 关键验收截图：
+- `01-workbench-fullbody-1920.png` / `02-workbench-fullbody-1366.png`（工作台全身立绘、拖动/缩放/复位与视口重算）
+- `03-immersive-halfbody-default-1920.png` / `04-immersive-halfbody-1366.png` / `05-immersive-fullbody-toggle-1920.png`（沉浸课堂旧偏好覆盖迁移后默认半身、全身切换与状态保留）
+- `06-paper-reading-avatar-1280x820.png`（阅读收起头像、消息头像与引用无遮挡）
+- `07-narrow-900x620-workbench.png` / `08-narrow-900x620-immersive.png`（900×620 窄屏自适应头像、顶栏与输入/引用无遮挡）
+- `09-research-hidden-dark-1366.png`（纯研究隐藏、深海夜色主题与减少动效偏好恢复）
+- `10-brand-icon-preview.png`（实测解码 `parallax.ico` 全部 7 尺寸及 `parallax.png` 在纯白/澄明浅/深海暗/Win11 明暗任务栏与 4x 放大下的清晰度预览）
+
+### 4. 待 Codex 接管的桌面集成与发布事项
+
+1. **构建链路接入 `writeBrandIcons`**：在 `desktop/build.mjs` 构建阶段调用 `import { writeBrandIcons } from '../web/brand-icon.mjs'`（`await writeBrandIcons(outDir)`），直接生成 `parallax.ico` 与 `parallax.png` 至桌面 renderer 及打包资源目录（替代仅单分辨率画布转 `parallax.png` 的旧逻辑，并移除 `main.ts` 退路对 `xiaoz-icon.png` 的软件图标引用）。
+2. **Windows 原生图标封装**：将 `parallax.ico` 应用至 Electron `BrowserWindow` / `Tray`、Windows 主 `.exe` 资源、桌面/开始菜单快捷方式以及安装包（NSIS / Electron-Builder / 安装与卸载程序图标）。
+3. **测试、实包构建与发布**：更新桌面端若存在依赖旧 `近景`/`远景` 按钮文案的检查脚本（改为 `半身` / `全身`），完成实包构建、Windows 实机桌面端复验与 GitHub Release 发布。
+
+---
 
 ## RC2 二次复验（2026-12-15）
 

@@ -195,6 +195,9 @@ async function run() {
     await input.fill('为什么缩放点积注意力要除以 √d_k？');
     await page.getByRole('button', { name: '发送' }).click();
     await page.waitForSelector('.px-msg-ai[data-turn-status="completed"]', { timeout: 10000 });
+    await page.waitForSelector('.px-xiaoz-float [data-persona="zhipu_xiaoz"][data-rig="langcore"]', {
+      timeout: 15000,
+    });
 
     // ------------------------------------------------------------------
     // 2. Restored / active workbench with paper + floating XiaoZ (1920x1080)
@@ -207,6 +210,17 @@ async function run() {
       () => document.querySelector('.px-pager__input')?.value === '3',
       { timeout: 6000 },
     );
+    await page.waitForSelector('.px-shell[data-xiaoz-form="avatar"]', { timeout: 8000 });
+    assert.equal(
+      await page.locator('.px-xiaoz-float').count(),
+      0,
+      'RC4 reader mode must default to quiet avatar form before expanding',
+    );
+    const topBarQuietBtn = page.locator('.px-topbar').getByRole('button', { name: /静读头像/ });
+    await topBarQuietBtn.waitFor({ state: 'visible', timeout: 6000 });
+    await topBarQuietBtn.click();
+
+    await page.waitForSelector('.px-xiaoz-float[data-xiaoz-form="half"]', { timeout: 8000 });
     await page.waitForSelector('.px-xiaoz-float [data-persona="zhipu_xiaoz"][data-rig="langcore"]', {
       timeout: 15000,
     });
@@ -225,6 +239,8 @@ async function run() {
     await page.waitForTimeout(500);
     await assertNoHorizontalOverflow(page, 'workbench-restored-1920');
     await page.screenshot({ path: path.join(CLAIR_DIR, '02-workbench-restored-1920.png') });
+    await page.locator('.px-topbar').getByRole('button', { name: /小Z 半身/ }).click();
+    await page.waitForSelector('.px-shell[data-xiaoz-form="avatar"]', { timeout: 5000 });
 
     // ------------------------------------------------------------------
     // 3. Same-window PDF reading, Ctrl+F honest search, selection, highlight & notes (1366x768)
@@ -285,6 +301,10 @@ async function run() {
     await page.waitForSelector('.vn-stage__cast [data-persona="zhipu_xiaoz"][data-rig="langcore"]', {
       timeout: 15000,
     });
+    await page.waitForSelector(
+      '.vn-stage__cast [data-framing="half"][data-closeup="true"][data-rig="langcore"]',
+      { timeout: 10000 },
+    );
     const castCanvas = page.locator('.vn-stage__cast canvas.lesson-avatar__inochi');
     assert.equal(await castCanvas.count(), 1, 'Expected LangCore canvas in .vn-stage__cast');
     assert.notEqual(

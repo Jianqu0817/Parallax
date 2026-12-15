@@ -1,6 +1,6 @@
-# Windows x64 桌面 · 1.0.0 RC1
+# Windows x64 桌面与安装程序
 
-按根 README 安装锁定依赖和 Electron，确保 web 的独立依赖已就绪。用户只需打开本机 dist/v1.0.0/Parallax.exe。开发时在仓库根目录执行：
+按根 README 安装锁定依赖和 Electron，确保 web 的独立依赖已就绪。开发时在仓库根目录执行：
 
 ~~~powershell
 npm run build:math
@@ -9,8 +9,28 @@ npm run build:release
 npm run check:package -- --release
 npm run check:workbench -- --release
 foreach ($scenario in 'v0.2','v0.3','v0.4','v0.5') { node checks/version.mjs $scenario --release }
-.\dist\v1.0.0\Parallax.exe
+node checks/context-desktop.mjs --release
+node checks/rc2-project.mjs --release
 ~~~
+
+## Windows 安装程序
+
+发布构建将 `web/brand-icon.mjs` 的多分辨率图标打入 Parallax.exe，窗口、托盘、安装与卸载程序共用这套资源。项目桌面用例使用本机 QA 论文目录下的 PolyKV 与 CSR 原件（文件名见 `checks/rc2-project.mjs`）。安装后也可用 `node checks/rc2-project.mjs "--installed=完整的Parallax.exe路径"` 对安装副本做隔离检查。
+
+编译器使用 [electron-builder 的 NSIS 3.13 Windows 包](https://github.com/electron-userland/electron-builder-binaries/releases/tag/nsis%402.0.4)。首次准备，在 PowerShell 7 从项目根执行，确认 GitHub 发布证明验证通过后再解包：
+
+~~~powershell
+$tools = "artifacts/nsis"
+New-Item -ItemType Directory -Force $tools | Out-Null
+gh release download nsis@2.0.4 -R electron-userland/electron-builder-binaries --pattern nsis-bundle-3.13.tar.gz --dir $tools
+gh release verify-asset nsis@2.0.4 "$tools/nsis-bundle-3.13.tar.gz" -R electron-userland/electron-builder-binaries
+if ($LASTEXITCODE) { throw "NSIS 包来源验证失败" }
+tar -xf "$tools/nsis-bundle-3.13.tar.gz" -C $tools nsis-bundle/windows
+$env:NSISDIR = (Resolve-Path "$tools/nsis-bundle/windows").Path
+npm run build:installer
+~~~
+
+后续使用同一工具目录，只需设置 NSISDIR，先运行 build:release，再运行 build:installer。安装程序位于 `dist/Parallax-<版本>-win-x64-Setup.exe`，程序安装在当前账户的 `%LOCALAPPDATA%\Programs\Parallax\app`，工作区在独立位置，卸载不清除学习数据。
 
 - **打包范围。** 工作台依赖就绪后加 `--web`，以 `web/src/mount.tsx` 为入口并复制 `web/public/`。教学策略与独立评估提示由运行时直接引用，不需要额外开关。省去 `--web` 只做宿主验证，启动时提示工作台未接入。构建先写入临时目录，已有包保留为 `dist/desktop-*.previous`。
 - **启动和存储。** 整个 `dist/v1.0.0/` 一起使用，含 `math-worker/` 和运行依赖。默认数据目录 `%LOCALAPPDATA%\Parallax`，可用 `PARALLAX_DATA_DIR` 隔离测试。模型由[宿主](../runtime/HANDOFF.md)配置；页面仅得到 WorkbenchHost。工作台按原会话 ID 恢复，浏览器数据在独立的 `browser/` 中。重复启动激活原窗口。研究运行中关闭窗口可留在托盘；明确退出取消前台回合，并保存研究检查点。

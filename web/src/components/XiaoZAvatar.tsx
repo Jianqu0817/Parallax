@@ -25,12 +25,15 @@ function loadXiaoZ(): Promise<CharacterPackage> {
   return cachedCharacter;
 }
 
+export type XiaoZFraming = 'full' | 'half' | 'avatar';
+
 export interface XiaoZAvatarProps {
   emotion?: string;
   pose?: string;
   pointing?: boolean;
   compact?: boolean;
   closeup?: boolean;
+  framing?: XiaoZFraming;
   speaking?: boolean;
   beat?: number;
   question?: boolean;
@@ -54,6 +57,7 @@ export function XiaoZAvatar({
   pointing = false,
   compact = false,
   closeup = false,
+  framing,
   speaking = false,
   beat,
   question = false,
@@ -81,7 +85,12 @@ export function XiaoZAvatar({
   const onLoading = useCallback(() => setLiveStatus('loading'), []);
   const onFallback = useCallback(() => setLiveStatus('failed'), []);
 
-  const candidates = compact
+  const resolvedFraming: XiaoZFraming =
+    framing ?? (compact ? 'avatar' : closeup ? 'half' : 'full');
+  const isAvatar = resolvedFraming === 'avatar';
+  const useHalfCamera = resolvedFraming === 'half' || (!framing && closeup);
+
+  const candidates = isAvatar
     ? [
         `${CHARACTER_DIR}${pkg?.portrait ?? 'langcore/characters/nemuri/avatar.png'}`,
         './xiaoz-icon.png',
@@ -94,19 +103,22 @@ export function XiaoZAvatar({
       ];
 
   const imgSrc = candidates[Math.min(fallbackIndex, candidates.length - 1)];
-  const liveReady = !compact && liveStatus === 'ready';
-  const langcoreModel = !compact && liveStatus !== 'failed' ? pkg?.langcore : undefined;
+  const liveReady = !isAvatar && liveStatus === 'ready';
+  const langcoreModel = !isAvatar && liveStatus !== 'failed' ? pkg?.langcore : undefined;
 
   return (
     <span
-      className={['lesson-avatar', compact && 'lesson-avatar--compact', className].filter(Boolean).join(' ')}
-      data-closeup={(closeup && !!langcoreModel) || undefined}
+      className={['lesson-avatar', isAvatar && 'lesson-avatar--compact', className]
+        .filter(Boolean)
+        .join(' ')}
+      data-framing={resolvedFraming}
+      data-closeup={(useHalfCamera && !!langcoreModel) || undefined}
       data-rig={langcoreModel && liveReady ? 'langcore' : 'sprite'}
       data-persona="zhipu_xiaoz"
       data-emotion={emotion}
       data-pose={pointing ? 'point' : pose}
     >
-      {(compact || !liveReady) && (
+      {(isAvatar || !liveReady) && (
         <span className="lesson-avatar__layers" style={{ gridArea: '1 / 1' }}>
           <img
             className="lesson-avatar__image"
@@ -125,7 +137,7 @@ export function XiaoZAvatar({
             expression={emotion}
             pose={pose}
             pointing={pointing}
-            closeup={closeup}
+            closeup={useHalfCamera}
             speaking={speaking}
             beat={beat}
             question={question}

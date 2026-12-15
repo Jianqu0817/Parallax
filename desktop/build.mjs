@@ -1,7 +1,8 @@
 import { build } from "esbuild";
 import { setTimeout as pause } from "node:timers/promises";
 import electron from "electron";
-import { createCanvas,loadImage } from "@napi-rs/canvas";
+import { Data, NtExecutable, NtExecutableResource, Resource } from "resedit";
+import { writeBrandIcons } from "../web/brand-icon.mjs";
 import {
   cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync,
 } from "node:fs";
@@ -25,13 +26,7 @@ export async function buildRenderer(outDir, workbench) {
   if (workbench) {
     const publicDir = join(root, "web", "public");
     if (existsSync(publicDir)) cpSync(publicDir, outDir, { recursive: true });
-    const symbol=join(publicDir,"brand","B.svg");
-    if(existsSync(symbol)){
-      const canvas=createCanvas(256,256);
-      const image=await loadImage(readFileSync(symbol));
-      canvas.getContext("2d").drawImage(image,0,0,256,256);
-      writeFileSync(join(outDir,"parallax.png"),canvas.toBuffer("image/png"));
-    }
+    await writeBrandIcons(join(outDir, "brand"));
     const contents = [
       'import { mount } from "./desktop/renderer.ts";',
       'import * as workbench from "workbench-entry";',
@@ -78,6 +73,26 @@ export async function buildApp(outDir, { workbench } = {}) {
   await buildRenderer(join(outDir, "renderer"), workbench);
 }
 
+// Windows Explorer and pinned shortcuts use PE resources, not the window icon.
+function brandExecutable(path, iconPath) {
+  const exe = NtExecutable.from(readFileSync(path));
+  const res = NtExecutableResource.from(exe);
+  const icons = Data.IconFile.from(readFileSync(iconPath)).icons.map(item => item.data);
+  const [group] = Resource.IconGroupEntry.fromEntries(res.entries);
+  Resource.IconGroupEntry.replaceIconsForResource(res.entries, group.id, group.lang, icons);
+  const [info] = Resource.VersionInfo.fromEntries(res.entries);
+  const numeric = productVersion.replace(/-rc\.?/, ".");
+  info.setFileVersion(numeric, group.lang);
+  info.setProductVersion(numeric, group.lang);
+  info.setStringValues({ lang: group.lang, codepage: 1200 }, {
+    CompanyName: "Jianqu0817", ProductName: "Parallax", FileDescription: "Parallax · 视差",
+    InternalName: "Parallax", OriginalFilename: "Parallax.exe", ProductVersion: productVersion,
+  });
+  info.outputToResourceEntries(res.entries);
+  res.outputResource(exe);
+  writeFileSync(path, Buffer.from(exe.generate()));
+}
+
 function copyRuntime(outDir) {
   cpSync(dirname(electron), outDir, {
     recursive: true, filter: source => basename(source) !== "default_app.asar",
@@ -108,6 +123,8 @@ if (import.meta.main) {
   try {
     await buildApp(join(stage, "resources", "app"), { workbench });
     copyRuntime(stage);
+    if (workbench) brandExecutable(join(stage, "Parallax.exe"),
+      join(stage, "resources", "app", "renderer", "brand", "parallax.ico"));
     if (release) {
       cpSync(join(root, "desktop", "quickstart.txt"), join(stage, "使用说明.txt"));
       cpSync(join(root, "desktop", "model.example.json"), join(stage, "model.example.json"));

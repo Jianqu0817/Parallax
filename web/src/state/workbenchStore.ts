@@ -53,9 +53,11 @@ import type {
 } from '../../../contracts/rc2.ts';
 import { playTaskDoneSound } from '../brand/soundEngine.ts';
 import {
+  IMMERSIVE_FRAMING_VERSION,
   loadPreferences,
   updateStoredPreferences,
   type FontScaleId,
+  type ImmersiveFraming,
   type LayoutPreset,
   type PaletteId,
   type ThemeMode,
@@ -63,7 +65,7 @@ import {
 } from './preferences.ts';
 
 export type DisplayMode = 'focus' | 'immersive' | 'research';
-export type { FontScaleId, LayoutPreset, PaletteId, ThemeMode, XiaoZMode };
+export type { FontScaleId, ImmersiveFraming, LayoutPreset, PaletteId, ThemeMode, XiaoZMode };
 export type SceneId = 'clean_white' | 'seminar_day' | 'study_warm';
 export type WorkspaceTab = 'library' | 'reader' | 'roadmap' | 'research' | 'memory' | 'board' | 'dialectica' | 'notes';
 export type ImmersiveTab = 'board' | 'reader' | 'library' | 'roadmap' | 'research' | 'memory' | 'dialectica' | 'transcript';
@@ -280,6 +282,7 @@ export interface WorkbenchState {
   layoutPreset: LayoutPreset;
   workspaceTab: WorkspaceTab;
   immersiveTab: ImmersiveTab;
+  immersiveFraming: ImmersiveFraming;
   closeup: boolean;
   soloCleanView: boolean;
   customSpaces: Scope[];
@@ -288,6 +291,7 @@ export interface WorkbenchState {
   xiaoZMode: XiaoZMode;
   xiaoZPos: { x: number; y: number } | null;
   xiaoZScale: number;
+  readingCompanionForm: 'avatar' | 'half';
 
   // Session & host state
   conversationId: string;
@@ -404,6 +408,7 @@ export interface WorkbenchState {
   applyLayoutPreset: (preset: LayoutPreset) => void;
   setWorkspaceTab: (tab: WorkspaceTab) => void;
   setImmersiveTab: (tab: ImmersiveTab) => void;
+  setImmersiveFraming: (framing: ImmersiveFraming) => void;
   setCloseup: (closeup: boolean) => void;
   setSoloCleanView: (solo: boolean) => void;
   addCustomSpace: (scope: Scope) => Promise<void>;
@@ -417,6 +422,7 @@ export interface WorkbenchState {
   setXiaoZMode: (mode: XiaoZMode) => void;
   setXiaoZPos: (pos: { x: number; y: number } | null) => void;
   setXiaoZScale: (scale: number) => void;
+  setReadingCompanionForm: (form: 'avatar' | 'half') => void;
   resetXiaoZLayout: () => void;
 
   setDraftText: (text: string) => void;
@@ -753,13 +759,15 @@ export function createWorkbenchStore(
     layoutPreset: initialPreset,
     workspaceTab: 'reader',
     immersiveTab: 'board',
-    closeup: false,
+    immersiveFraming: prefs.immersiveFraming,
+    closeup: prefs.immersiveFraming === 'half',
     soloCleanView: false,
     customSpaces: prefs.customSpaces,
 
     xiaoZMode: prefs.xiaoZMode,
     xiaoZPos: prefs.xiaoZPos,
     xiaoZScale: prefs.xiaoZScale,
+    readingCompanionForm: 'avatar',
 
     conversationId: initialId,
     scope: initialScope,
@@ -912,7 +920,21 @@ export function createWorkbenchStore(
       markWorkspaceDirty(['workspaceTab'], true);
     },
     setImmersiveTab: (immersiveTab) => set({ immersiveTab }),
-    setCloseup: (closeup) => set({ closeup }),
+    setImmersiveFraming: (immersiveFraming) => {
+      updateStoredPreferences({
+        immersiveFraming,
+        immersiveFramingVersion: IMMERSIVE_FRAMING_VERSION,
+      });
+      set({ immersiveFraming, closeup: immersiveFraming === 'half' });
+    },
+    setCloseup: (closeup) => {
+      const immersiveFraming: ImmersiveFraming = closeup ? 'half' : 'full';
+      updateStoredPreferences({
+        immersiveFraming,
+        immersiveFramingVersion: IMMERSIVE_FRAMING_VERSION,
+      });
+      set({ immersiveFraming, closeup });
+    },
     setSoloCleanView: (soloCleanView) => set({ soloCleanView }),
     setModelSettingsOpen: (modelSettingsOpen) => set({ modelSettingsOpen }),
     setDisableAutoRetrieval: (disableAutoRetrieval) => {
@@ -1079,6 +1101,7 @@ export function createWorkbenchStore(
       updateStoredPreferences({ xiaoZScale });
       set({ xiaoZScale });
     },
+    setReadingCompanionForm: (readingCompanionForm) => set({ readingCompanionForm }),
     resetXiaoZLayout: () => {
       updateStoredPreferences({ xiaoZPos: null, xiaoZScale: 1, xiaoZMode: 'floating' });
       set({ xiaoZPos: null, xiaoZScale: 1, xiaoZMode: 'floating' });

@@ -9,12 +9,14 @@ import { startEndpoint } from "./endpoint.mjs";
 const version = process.argv.includes("--release")
   ? JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version
   : "1.0.0-rc2.2";
-const executablePath=resolve("dist", "v" + version, "Parallax.exe");
+const installed = process.argv.find(arg=>arg.startsWith("--installed="));
+const executablePath = installed ? resolve(installed.slice("--installed=".length)) : resolve("dist", "v" + version, "Parallax.exe");
+const checkFraming = !!installed || process.argv.includes("--release");
 const papers=resolve("artifacts/release-qa/rc1-20261214/papers");
 const files=["2604.24971_PolyKV_A_Shared_Asymmetrically-Compressed_KV_Cac.pdf",
   "2412.11741_CSR_Achieving_1_Bit_Key-Value_Cache_via_Sparse_R.pdf"].map(name=>join(papers,name));
 const data=mkdtempSync(join(tmpdir(),"parallax-rc2-project-"));
-const evidence=resolve("artifacts/rc2-second");
+const evidence=resolve("artifacts",checkFraming ? "v"+version : "rc2-second");
 mkdirSync(evidence,{recursive:true});
 const output=mkdtempSync(join(evidence,"desktop-"));
 console.log(output);
@@ -83,6 +85,13 @@ try{
   await page.locator(".px-lib-item").filter({hasText:"PolyKV"}).getByText("打开阅读").click();
   await page.locator(".px-pager__input").waitFor();
   await button("收起导航栏").click();
+  if (checkFraming) {
+    await page.locator('.px-shell[data-xiaoz-form="avatar"]').waitFor();
+    await shot("reading-avatar");
+    await button("沉浸课堂").click();
+    await page.locator('.vn-stage__cast [data-framing="half"][data-rig="langcore"] canvas').waitFor();
+    assert.equal(await button("半身").getAttribute("aria-pressed"),"true");
+  }
   const rig=page.locator('[data-rig="langcore"] canvas:visible').first();
   await rig.waitFor();
   const first=await rig.screenshot();
@@ -90,6 +99,16 @@ try{
   await page.waitForTimeout(700);
   state.animated=!first.equals(await rig.screenshot());
   assert.ok(state.animated);
+  if (checkFraming) {
+    await shot("half");
+    await button("全身").click();
+    await page.locator('.vn-stage__cast [data-framing="full"][data-rig="langcore"] canvas').waitFor();
+    await page.waitForTimeout(650);
+    await shot("full");
+    await button("半身").click();
+    await button("专注工作台").click();
+    await page.locator('.px-shell[data-xiaoz-form="avatar"]').waitFor();
+  }
   await input().fill("比较 PolyKV 和 CSR 两篇论文的 KV Cache 压缩方案，能按精度损失直接排名吗？");
   await button("发送",page.locator(".px-composer")).click();
   const citations=page.locator('[data-turn-status="completed"] .px-cite-btn');

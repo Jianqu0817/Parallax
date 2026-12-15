@@ -105,8 +105,8 @@ export function ConversationPanel() {
         <div className="px-empty-state">
           <div className="px-empty-state__head">
             {!hideAvatar && (
-              <div style={{ width: 38, height: 38, flex: 'none' }}>
-                <XiaoZAvatar compact emotion="neutral" />
+              <div className="px-empty-state__avatar">
+                <XiaoZAvatar framing="avatar" emotion="neutral" />
               </div>
             )}
             <div>
@@ -291,9 +291,9 @@ export function ConversationPanel() {
               <div className="px-msg-ai__head">
                 <div className="px-msg-ai__who">
                   {!hideAvatar && (
-                    <div style={{ width: 22, height: 22 }}>
+                    <div className="px-msg-ai__avatar">
                       <XiaoZAvatar
-                        compact
+                        framing="avatar"
                         emotion={
                           status === 'failed' || status === 'cancelled'
                             ? 'empathetic'

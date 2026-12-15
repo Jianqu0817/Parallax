@@ -230,6 +230,22 @@ async function run() {
       castScope,
       'Test 2 Immersive Classroom',
     );
+    await page.waitForSelector(
+      '.vn-stage__cast [data-framing="half"][data-closeup="true"][data-rig="langcore"]',
+      { timeout: 10000 },
+    );
+    const framingGroup = page.getByRole('group', { name: '小Z 形象视角' });
+    await framingGroup.waitFor({ state: 'visible', timeout: 5000 });
+    assert.equal(
+      await framingGroup.getByRole('button', { name: '半身' }).getAttribute('aria-pressed'),
+      'true',
+      'Test 2: expected 半身 toggle pressed by default under RC4',
+    );
+    assert.equal(
+      await framingGroup.getByRole('button', { name: '全身' }).getAttribute('aria-pressed'),
+      'false',
+      'Test 2: expected 全身 toggle unpressed by default under RC4',
+    );
 
     // Ensure starting on 原文 (idle) then switch to 板书 (pointing) across ~3.6s sampling
     await page.getByRole('tab', { name: '原文' }).click();
@@ -288,29 +304,17 @@ async function run() {
     );
 
     await page.waitForTimeout(450);
-    const immersiveFullPath = path.join(ROUND2_DIR, '07-langcore-immersive-full.png');
-    const immersiveFullPng = await page.screenshot({ path: immersiveFullPath });
-    await assertNonBlankPng(page, immersiveFullPng, '07-langcore-immersive-full.png');
-    const fullBodyCanvasBuf = await castCanvas.screenshot();
-
-    // Closeup toggle
-    await page.getByRole('button', { name: '近景' }).click();
-    await page.waitForSelector('.vn-stage__cast [data-closeup="true"]', { timeout: 5000 });
-    await page.waitForTimeout(350);
-    const closeupCanvasBuf = await castCanvas.screenshot();
-    await assertNonBlankPng(page, closeupCanvasBuf, 'Test 2 closeup canvas');
-    assert.notEqual(
-      Buffer.compare(fullBodyCanvasBuf, closeupCanvasBuf),
-      0,
-      'Test 2: expected closeup canvas buffer to differ from full-body canvas buffer',
-    );
-
+    const halfBodyCanvasBuf = await castCanvas.screenshot();
+    await assertNonBlankPng(page, halfBodyCanvasBuf, 'Test 2 half-body canvas');
     const immersiveCloseupPath = path.join(ROUND2_DIR, '08-langcore-immersive-closeup.png');
     const immersiveCloseupPng = await page.screenshot({ path: immersiveCloseupPath });
     await assertNonBlankPng(page, immersiveCloseupPng, '08-langcore-immersive-closeup.png');
 
-    // Back to full-body (远景)
-    await page.getByRole('button', { name: '远景' }).click();
+    // Switch to full-body (全身)
+    await framingGroup.getByRole('button', { name: '全身' }).click();
+    await page.waitForSelector('.vn-stage__cast [data-framing="full"][data-rig="langcore"]', {
+      timeout: 5000,
+    });
     await page.waitForSelector('.vn-stage__cast [data-closeup="true"]', {
       state: 'detached',
       timeout: 5000,
@@ -318,12 +322,36 @@ async function run() {
     assert.equal(
       await castAvatar.getAttribute('data-closeup'),
       null,
-      'Test 2: data-closeup attribute must be removed after clicking 远景',
+      'Test 2: data-closeup attribute must be removed after clicking 全身',
+    );
+    await page.waitForTimeout(350);
+    const fullBodyCanvasBuf = await castCanvas.screenshot();
+    await assertNonBlankPng(page, fullBodyCanvasBuf, 'Test 2 full-body canvas');
+    assert.notEqual(
+      Buffer.compare(halfBodyCanvasBuf, fullBodyCanvasBuf),
+      0,
+      'Test 2: expected full-body canvas buffer to differ from half-body canvas buffer',
+    );
+
+    const immersiveFullPath = path.join(ROUND2_DIR, '07-langcore-immersive-full.png');
+    const immersiveFullPng = await page.screenshot({ path: immersiveFullPath });
+    await assertNonBlankPng(page, immersiveFullPng, '07-langcore-immersive-full.png');
+
+    // Back to default half-body (半身)
+    await framingGroup.getByRole('button', { name: '半身' }).click();
+    await page.waitForSelector(
+      '.vn-stage__cast [data-framing="half"][data-closeup="true"][data-rig="langcore"]',
+      { timeout: 5000 },
+    );
+    assert.equal(
+      await castAvatar.getAttribute('data-closeup'),
+      'true',
+      'Test 2: data-closeup="true" must restore after clicking 半身',
     );
     assert.equal(
       await castAvatar.getAttribute('data-rig'),
       'langcore',
-      'Test 2: data-rig="langcore" must remain active after returning to 远景',
+      'Test 2: data-rig="langcore" must remain active after returning to 半身',
     );
 
     assert.equal(

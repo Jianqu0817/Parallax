@@ -1,6 +1,6 @@
 {
   "name": "parallax",
-  "version": "1.0.0-rc.3",
+  "version": "1.0.0-rc.4",
   "private": true,
   "description": "Parallax · 视差 — 本地优先的学习与研究工作台",
   "type": "module",
@@ -15,6 +15,7 @@
     "check:contracts": "tsc -p contracts",
     "build:desktop": "node desktop/build.mjs",
     "build:release": "node desktop/build.mjs --web --release",
+    "build:installer": "node desktop/installer.mjs",
     "build:rc2": "node desktop/build.mjs --web --rc2",
     "check:desktop": "tsc -p desktop && node --test checks/desktop.test.mjs",
     "check:runtime": "tsc -p . && node --test checks/runtime.test.mjs checks/workspace.test.mjs checks/math.test.mjs checks/search.test.mjs checks/library.test.mjs checks/learning.test.mjs checks/praxis*.test.mjs checks/memory.test.mjs checks/rc2*.test.mjs checks/context-*.test.mjs checks/discussion.test.mjs checks/learning-summary.test.mjs checks/source-context.test.mjs",
@@ -36,6 +37,7 @@
     "@types/node": "24.19.5",
     "electron": "45.7.0",
     "esbuild": "0.28.2",
+    "resedit": "3.1.1",
     "typescript": "5.9.3"
   }
 }

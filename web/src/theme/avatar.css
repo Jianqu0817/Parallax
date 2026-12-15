@@ -122,12 +122,26 @@
 .lesson-avatar--compact {
   overflow: hidden;
   border-radius: 50%;
-  background: var(--color-canvas);
+  background: radial-gradient(circle at 50% 24%, #F2FBFE 0%, #D9EFF7 100%);
+  border: 1px solid rgba(20, 154, 179, 0.28);
+  box-shadow: 0 1px 4px rgba(17, 68, 88, 0.08);
+}
+
+[data-theme="dark"] .lesson-avatar--compact {
+  background: radial-gradient(circle at 50% 24%, #1C3E54 0%, #102433 100%);
+  border-color: rgba(114, 224, 232, 0.32);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.36);
+}
+
+.lesson-avatar--compact .lesson-avatar__layers {
+  place-items: center;
 }
 
 .lesson-avatar--compact .lesson-avatar__image {
   object-fit: cover;
-  object-position: center 28%;
+  object-position: center 22%;
+  transform: scale(1.06);
+  transform-origin: center 28%;
 }
 
 @media (prefers-reduced-motion: reduce) {
