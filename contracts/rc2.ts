@@ -2,8 +2,15 @@ import type { Activity, Anchor, Help, Scope, SourceInfo, Turn } from "./v0.ts";
 import type { SourceRef } from "./v02.ts";
 
 export type SpaceScope = Exclude<Scope,{kind:"free"}>;
-export interface Space extends SpaceScope { name:string; archived:boolean; parentId?:string }
-export type SpaceEdit = {type:"create";kind:SpaceScope["kind"];name:string;parentId?:string}
+export interface Space extends SpaceScope { name:string; archived:boolean; parentId?:string; domainIds?:string[]; deleted?:boolean }
+export interface ConversationItem {
+  conversationId:string; scope:Scope; preview:string; deleted?:boolean;
+  notes:{id:string;text:string}[]; documents:SourceInfo[];
+}
+export type ConversationEdit = {type:"move";conversationId:string;scope:Scope}
+  | {type:"trash"|"recover";conversationId:string};
+export type SpaceEdit = {type:"create";kind:SpaceScope["kind"];name:string;parentId?:string;domainIds?:string[]}
+  | {type:"domains";id:string;domainIds:string[]} | {type:"trash"|"recover";id:string}
   | {type:"rename";id:string;name:string} | {type:"archive"|"restore";id:string};
 export interface LocalNote {
   id:string; text:string; createdAt:number; resourceId?:string; revision?:string;
@@ -56,6 +63,8 @@ export interface RC2Host {
   getDiscussion(id:string): Promise<DiscussionState>;
   correctDiscussion(id:string, correction:string): Promise<DiscussionState>;
   listSpaces():Promise<Space[]>;
+  listConversations():Promise<ConversationItem[]>;
+  changeConversation(edit:ConversationEdit):Promise<void>;
   changeSpace(edit:SpaceEdit):Promise<Space>;
   loadWorkspace(id:string):Promise<WorkspaceState>; // {} when new
   saveWorkspace(id:string,patch:WorkspaceState):Promise<{savedAt:string}>;

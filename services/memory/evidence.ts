@@ -20,19 +20,20 @@ export function projectionReader(store: HistoryStore, id: string, allowSource?: 
     ? db.prepare("SELECT refs,memory_ids FROM context_turns WHERE turn=?") : undefined;
   const cited = db.prepare("SELECT body->'anchor' AS anchor FROM events WHERE turn=? AND body->>'type'='source'");
   const revoked = db.prepare("SELECT 1 FROM revoked_sources WHERE resource=?");
-  // The old context() API has no request-specific filter. Older workspaces
-  // may contain private bound snapshots without a library index.
-  const editions = !allowSource && db.prepare("PRAGMA table_info(editions)").get()
+  // A turn may narrow access, never widen it. Resolve the live scope too:
+  // the user may have unlinked a domain since the turn started.
+  const editions = db.prepare("PRAGMA table_info(editions)").get()
     ? db.prepare("SELECT conversation,revision,current FROM editions WHERE resource=?")
     : undefined;
-  const project = editions && store.projectLibrary(id);
   function permitted(owner: string, ref: SourceRef) {
     if (revoked.get(ref.resourceId)) return false;
-    if (allowSource) return allowSource({ resourceId: ref.resourceId, revision: ref.revision });
+    if (allowSource && !allowSource({ resourceId: ref.resourceId, revision: ref.revision })) return false;
     const rows = editions?.all(ref.resourceId);
+    // Legacy snapshots without a library index are private to their owner.
     if (!rows?.length) return owner === id;
     return rows.some(row => row.current && row.revision === ref.revision &&
-      (row.conversation === id || row.conversation === project));
+      (row.conversation === id || row.conversation === store.projectLibrary(id) ||
+        store.domainLibraries(id).includes(String(row.conversation))));
   }
 
   function dependenciesOf(item: MemoryItem, turn: Turn | undefined, refs: SourceRef[]) {

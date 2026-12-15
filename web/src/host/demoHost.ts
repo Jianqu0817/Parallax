@@ -379,11 +379,12 @@ export function createDemoHost(options?: { chunkDelayMs?: number }): WorkbenchHo
     ['course-queue-01', { kind: 'course', id: '排队论先修' }],
   ]);
 
+  const trashedConversations = new Set<string>();
   let spaceCounter = 0;
   const spaces: Space[] = [
-    { kind: 'project', id: '多路调度', name: '多路调度', archived: false },
+    { kind: 'project', id: '多路调度', name: '多路调度', domainIds:['流式推理'], archived: false },
     { kind: 'domain', id: '流式推理', name: '流式推理', archived: false },
-    { kind: 'course', id: '排队论先修', name: '排队论先修', archived: false },
+    { kind: 'course', id: '排队论先修', name: '排队论先修', domainIds:['流式推理'], archived: false },
   ];
 
   const workspaceByConv = new Map<string, WorkspaceState>();
@@ -472,8 +473,10 @@ export function createDemoHost(options?: { chunkDelayMs?: number }): WorkbenchHo
     }
     const base = libraryByConv.get(convId)!;
     const sc = scopeByConv.get(convId);
-    if (sc && sc.kind === 'project') {
-      const shared = projectSharedDocs.get(sc.id) ?? [];
+    if (sc && sc.kind !== 'free') {
+      const space = spaces.find(item => item.id === sc.id);
+      const domains = (space?.domainIds ?? []).filter(id => spaces.some(d => d.id === id && !d.deleted && !d.archived));
+      const shared = [sc.id,...domains].flatMap(id => projectSharedDocs.get(id) ?? []);
       const merged = [...base];
       for (const sDoc of shared) {
         if (!merged.some((d) => d.resourceId === sDoc.resourceId && d.revision === sDoc.revision)) {
@@ -1094,6 +1097,23 @@ export function createDemoHost(options?: { chunkDelayMs?: number }): WorkbenchHo
       return structuredClone(spaces);
     },
 
+    async listConversations() {
+      return [...scopeByConv].reverse().map(([conversationId,scope]) => {
+        const workspace=workspaceByConv.get(conversationId);
+        const last=historyByConv.get(conversationId)?.at(-1)?.turn.text;
+        const sample=DEMO_CONVERSATIONS.find(item=>item.conversationId===conversationId);
+        const preview=last || workspace?.draftText || sample?.preview || '新对话';
+        return {conversationId,scope,preview,deleted:trashedConversations.has(conversationId),
+          notes:workspace?.localNotes ?? [], documents:getLibraryDocs(conversationId).filter(doc=>doc.current)};
+      });
+    },
+
+    async changeConversation(edit) {
+      if (edit.type==='move') scopeByConv.set(edit.conversationId,edit.scope);
+      else if (edit.type==='trash') trashedConversations.add(edit.conversationId);
+      else trashedConversations.delete(edit.conversationId);
+    },
+
     async changeSpace(edit: SpaceEdit): Promise<Space> {
       if (edit.type === 'create') {
         spaceCounter += 1;
@@ -1102,6 +1122,7 @@ export function createDemoHost(options?: { chunkDelayMs?: number }): WorkbenchHo
           id: `sp-${edit.kind}-${spaceCounter}`,
           name: edit.name.trim() || '未命名空间',
           archived: false,
+          ...(edit.domainIds ? {domainIds:edit.domainIds} : {}),
           ...(edit.parentId ? { parentId: edit.parentId } : {}),
         };
         spaces.push(created);
@@ -1113,6 +1134,10 @@ export function createDemoHost(options?: { chunkDelayMs?: number }): WorkbenchHo
       }
       if (edit.type === 'rename') {
         target.name = edit.name.trim() || target.name;
+      } else if (edit.type === 'domains') {
+        target.domainIds = edit.domainIds;
+      } else if (edit.type === 'trash' || edit.type === 'recover') {
+        target.deleted = edit.type === 'trash';
       } else if (edit.type === 'archive') {
         target.archived = true;
       } else if (edit.type === 'restore') {
@@ -1220,7 +1245,7 @@ export function createDemoHost(options?: { chunkDelayMs?: number }): WorkbenchHo
         existingSources.filter((s) => s.resourceId !== resourceId),
       );
       const sc = scopeByConv.get(conversationId);
-      if (sc && sc.kind === 'project') {
+      if (sc && sc.kind !== 'free') {
         const shared = projectSharedDocs.get(sc.id);
         if (shared) {
           projectSharedDocs.set(
@@ -1324,7 +1349,7 @@ export function createDemoHost(options?: { chunkDelayMs?: number }): WorkbenchHo
     async importSources(
       conversationId: string,
       mode: 'files' | 'directory' | 'refresh',
-      grant?: 'conversation' | 'project',
+      grant?: 'conversation' | 'project' | 'domain',
     ) {
       if (pickMode === 'cancel' && mode !== 'refresh') return [];
       const docs = getLibraryDocs(conversationId);
@@ -1338,8 +1363,7 @@ export function createDemoHost(options?: { chunkDelayMs?: number }): WorkbenchHo
         return updated;
       }
       const sc = scopeByConv.get(conversationId);
-      const effectiveGrant: 'conversation' | 'project' =
-        grant === 'project' && sc?.kind === 'project' ? 'project' : 'conversation';
+      const effectiveGrant = grant && grant === sc?.kind ? grant : 'conversation';
       const added: DocumentInfo = {
         resourceId: 'c',
         revision: 'r1',
@@ -1348,8 +1372,8 @@ export function createDemoHost(options?: { chunkDelayMs?: number }): WorkbenchHo
         stage: 'indexed',
         current: true,
         status:
-          effectiveGrant === 'project'
-            ? '已授权项目共享并完成全文索引'
+          effectiveGrant !== 'conversation'
+            ? '已共享并完成全文索引'
             : mode === 'directory'
               ? '目录增量登记并完成全文索引'
               : '已导入并完成可检索索引',
@@ -1357,7 +1381,7 @@ export function createDemoHost(options?: { chunkDelayMs?: number }): WorkbenchHo
         format: 'pdf',
         grant: effectiveGrant,
       };
-      if (effectiveGrant === 'project' && sc?.kind === 'project') {
+      if (effectiveGrant !== 'conversation' && sc && sc.kind !== 'free') {
         const shared = projectSharedDocs.get(sc.id) ?? [];
         if (!shared.some((d) => d.resourceId === added.resourceId && d.revision === added.revision)) {
           projectSharedDocs.set(sc.id, [added, ...shared]);

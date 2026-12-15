@@ -1,8 +1,7 @@
 Unicode true
 RequestExecutionLevel user
 ManifestDPIAware true
-SetCompressor /SOLID lzma
-SetCompressorDictSize 32
+SetCompressor /SOLID zlib
 SetDatablockOptimize on
 !include "MUI2.nsh"
 !include "x64.nsh"

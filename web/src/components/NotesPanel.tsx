@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BookOpen, BookmarkCheck, Highlighter, NotebookPen, Plus, Scale, Trash2 } from 'lucide-react';
 import { useWorkbenchStore } from '../state/WorkbenchContext.tsx';
 
@@ -19,6 +19,11 @@ export function NotesPanel() {
   const createDialectica = useWorkbenchStore((s) => s.createDialectica);
 
   const [draftNote, setDraftNote] = useState('');
+  const focusedNoteId = useWorkbenchStore((s) => s.focusedNoteId);
+  const focusedNote = useRef<HTMLElement>(null);
+  useEffect(() => {
+    focusedNote.current?.scrollIntoView({ block: 'center' });
+  }, [focusedNoteId]);
 
   return (
     <div className="px-dialectica">
@@ -124,7 +129,12 @@ export function NotesPanel() {
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {localNotes.map((note) => (
-            <article key={note.id} className="px-dia-card">
+            <article
+              key={note.id}
+              className="px-dia-card"
+              ref={note.id === focusedNoteId ? focusedNote : undefined}
+              style={note.id === focusedNoteId ? { outline: '2px solid var(--color-accent-ink)' } : undefined}
+            >
               <div className="px-dia-card__header">
                 <span>
                   {note.sourceTitle ? `《${note.sourceTitle}》` : ''}

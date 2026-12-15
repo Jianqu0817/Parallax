@@ -48,6 +48,8 @@ import {
   type TurnRecord,
 } from '../host/eventReducer.ts';
 import type {
+  ConversationEdit,
+  ConversationItem,
   Space,
   SpaceEdit,
   WorkspaceState,
@@ -261,6 +263,9 @@ export interface WorkbenchState {
   workspaceSavedAt: string | null;
   workspaceSaveError: string | null;
   spaces: Space[];
+  navigation: ConversationItem[];
+  navigationBusy: boolean;
+  focusedNoteId: string | null;
   spacesLoaded: boolean;
   spacesError: string | null;
   modelSettingsOpen: boolean;
@@ -414,6 +419,14 @@ export interface WorkbenchState {
   setSoloCleanView: (solo: boolean) => void;
   addCustomSpace: (scope: Scope) => Promise<void>;
   refreshSpaces: () => Promise<void>;
+  mutateConversation: (edit: ConversationEdit) => Promise<boolean>;
+  openSpace: (
+    scope: Scope,
+    tab?: 'notes' | 'research' | 'library' | 'memory' | 'reader',
+    conversationId?: string,
+    source?: SourceInfo,
+    noteId?: string,
+  ) => Promise<void>;
   mutateSpace: (edit: SpaceEdit) => Promise<Space | null>;
   setModelSettingsOpen: (open: boolean) => void;
   refreshModelInfo: () => Promise<void>;
@@ -459,7 +472,7 @@ export interface WorkbenchState {
   markNoteSavedToMemory: (noteId: string) => void;
 
   refreshLibrary: () => Promise<void>;
-  importLibrarySources: (mode: 'files' | 'directory' | 'refresh', grant?: 'conversation' | 'project') => Promise<void>;
+  importLibrarySources: (mode: 'files' | 'directory' | 'refresh', grant?: 'conversation' | 'project' | 'domain') => Promise<void>;
   revokeLibrarySource: (resourceId: string) => Promise<void>;
   setSearchQuery: (query: string) => void;
   toggleCompareSource: (ref: SourceRef) => void;
@@ -570,6 +583,54 @@ function hasWorkspaceKeys(ws: WorkspaceState | null | undefined): ws is Workspac
   return !!ws && typeof ws === 'object' && Object.keys(ws).length > 0;
 }
 
+function sameScope(a: Scope, b: Scope) {
+  return a.kind === b.kind && (a.kind === 'free' || (b.kind !== 'free' && a.id === b.id));
+}
+
+function conversationEntries(items: ConversationItem[], spaces: Space[], previous: ConversationEntry[]) {
+  const oldEntries = new Map(previous.map((entry) => [entry.conversationId, entry]));
+  const visible: ConversationEntry[] = [];
+  for (const { conversationId, scope, preview, deleted } of items) {
+    const space = scope.kind === 'free' ? undefined : spaces.find((item) => sameScope(scope, item));
+    if (deleted || space?.deleted || space?.archived) continue;
+    const defaultTitle = scope.kind === 'free' ? '新的自由对话' : `${space?.name ?? scope.id} · 新对话`;
+    visible.push({
+      conversationId,
+      scope,
+      preview,
+      title: !preview || preview === '新对话' ? defaultTitle : preview.slice(0, 24),
+      updatedAt: oldEntries.get(conversationId)?.updatedAt ?? '',
+    });
+  }
+  return visible;
+}
+
+// Recheck saved reading state against the current host grants. Moving a
+// conversation preserves its drafts and notes, not the old space's permissions.
+function permittedReading(state: SessionSnapshot, docs: DocumentInfo[]) {
+  const keys = new Set(docs.map((doc) => docKeyOf(doc.resourceId, doc.revision)));
+  const allowed = (ref: SourceRef) => keys.has(docKeyOf(ref.resourceId, ref.revision));
+  const retain = <T extends SourceRef>(ref: T | null) => ref && allowed(ref) ? ref : null;
+  const source = retain(state.source);
+  const secondarySource = retain(state.secondarySource);
+  return {
+    source,
+    secondarySource,
+    dualReadEnabled: !!secondarySource && state.dualReadEnabled,
+    openTabs: state.openTabs.filter(allowed),
+    selectedAnchor: retain(state.selectedAnchor),
+    selectedCompareSources: state.selectedCompareSources.filter(allowed),
+    readingBookmark: retain(state.readingBookmark),
+    returnBookmark: retain(state.returnBookmark),
+    activePaperCard: retain(state.activePaperCard),
+    readerHighlights: state.readerHighlights.filter(allowed),
+    searchResult: state.searchResult && state.searchResult.evidence.every((item) => allowed(item.anchor))
+      ? state.searchResult : null,
+    ...(!source && { pageView: null, pageText: '', highlightedQuote: null, pageLoading: false }),
+    ...(!secondarySource && { secondaryPageView: null, secondaryPageLoading: false }),
+  };
+}
+
 export function createWorkbenchStore(
   host: WorkbenchHost,
   options?: WorkbenchOptions,
@@ -599,6 +660,7 @@ export function createWorkbenchStore(
   const initialPreset = prefs.layoutPresetsByWorkspace[initialWorkspaceKey] ?? 'balanced';
 
   let openGeneration = 0;
+  let directoryGeneration = 0;
   let dirtyConvId: string | null = null;
   const dirtyKeys = new Set<keyof WorkspaceState>();
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -730,6 +792,24 @@ export function createWorkbenchStore(
     }, immediate ? 60 : 320);
   };
 
+  async function flushBeforeNavigation() {
+    // A debounce may already be saving when the user switches. Include edits made
+    // during that write, and leave failed edits in the original conversation.
+    while (inflightSave || dirtyKeys.size) {
+      await storeApi.getState().flushWorkspaceSave(undefined, { throwOnError: true });
+    }
+  }
+
+  async function leaveRemovedConversation() {
+    const state = storeApi.getState();
+    const next = state.conversations.find((item) =>
+      item.conversationId !== state.conversationId && sameScope(item.scope, state.scope),
+    ) ?? state.conversations.find((item) =>
+      item.conversationId !== state.conversationId && item.scope.kind === 'free',
+    );
+    await state.openConversation(next?.scope ?? { kind: 'free' }, next?.conversationId);
+  }
+
   storeApi = createStore<WorkbenchState>((set, get) => ({
     host,
     isDemoMode: options?.isDemoMode ?? false,
@@ -739,6 +819,9 @@ export function createWorkbenchStore(
     workspaceSavedAt: null,
     workspaceSaveError: null,
     spaces: [],
+    navigation: [],
+    navigationBusy: false,
+    focusedNoteId: null,
     spacesLoaded: false,
     spacesError: null,
     modelSettingsOpen: false,
@@ -954,11 +1037,25 @@ export function createWorkbenchStore(
     },
     async refreshSpaces() {
       const h = get().host;
-      if (!h.listSpaces) return;
+      if (!h.listSpaces && !h.listConversations) return;
+      const generation = ++directoryGeneration;
       try {
-        const spaces = await h.listSpaces();
-        set({ spaces, spacesLoaded: true, spacesError: null });
+        const [spaces, navigation] = await Promise.all([
+          h.listSpaces ? h.listSpaces() : get().spaces,
+          h.listConversations?.(),
+        ]);
+        if (generation !== directoryGeneration) return;
+        set((state) => ({
+          spaces,
+          spacesLoaded: true,
+          spacesError: null,
+          ...(navigation && {
+            navigation,
+            conversations: conversationEntries(navigation, spaces, state.conversations),
+          }),
+        }));
       } catch (error) {
+        if (generation !== directoryGeneration) return;
         set({
           spacesLoaded: true,
           spacesError: error instanceof Error ? error.message : '读取空间列表失败',
@@ -966,34 +1063,91 @@ export function createWorkbenchStore(
       }
     },
     async mutateSpace(edit) {
-      const h = get().host;
-      if (!h.changeSpace) {
+      const { host, navigationBusy, openingConversation, activeTurnId, scope } = get();
+      if (!host.changeSpace) {
         set({ spacesError: '当前宿主未提供空间管理接口。' });
         return null;
       }
+      if (navigationBusy || openingConversation) return null;
+      const removingCurrent = (edit.type === 'trash' || edit.type === 'archive')
+        && scope.kind !== 'free' && edit.id === scope.id;
+      if (removingCurrent && activeTurnId) {
+        set({ spacesError: '请先等待当前回复完成，或停止回复。' });
+        return null;
+      }
+      set({ navigationBusy: true, spacesError: null });
       try {
-        const updated = await h.changeSpace(edit);
-        if (h.listSpaces) {
-          const spaces = await h.listSpaces();
-          set({ spaces, spacesLoaded: true, spacesError: null });
+        await flushBeforeNavigation();
+        const updated = await host.changeSpace(edit);
+        if (host.listSpaces) {
+          await get().refreshSpaces();
         } else {
-          set((prev) => {
-            const exists = prev.spaces.some((s) => s.id === updated.id && s.kind === updated.kind);
-            return {
-              spaces: exists
-                ? prev.spaces.map((s) => (s.id === updated.id && s.kind === updated.kind ? updated : s))
-                : [...prev.spaces, updated],
-              spacesLoaded: true,
-              spacesError: null,
-            };
-          });
+          set((prev) => ({
+            spaces: [...prev.spaces.filter((space) => !sameScope(space, updated)), updated],
+            spacesLoaded: true,
+          }));
+        }
+        if (removingCurrent) {
+          await leaveRemovedConversation();
+        } else if (scope.kind !== 'free' && (
+          (edit.type === 'domains' && scope.id === edit.id) ||
+          (updated.kind === 'domain' && edit.type !== 'create' && edit.type !== 'rename')
+        )) {
+          await Promise.all([get().refreshLibrary(), get().refreshMemory()]);
         }
         return updated;
       } catch (error) {
-        set({
-          spacesError: error instanceof Error ? error.message : '更新空间失败',
-        });
+        set({ spacesError: error instanceof Error ? error.message : '更新空间失败' });
         return null;
+      } finally {
+        set({ navigationBusy: false });
+      }
+    },
+    async mutateConversation(edit) {
+      const { host, navigationBusy, openingConversation, conversationId, activeTurnId } = get();
+      if (!host.changeConversation) {
+        set({ spacesError: '当前宿主未提供对话管理接口。' });
+        return false;
+      }
+      if (navigationBusy || openingConversation) return false;
+      const isCurrent = edit.conversationId === conversationId;
+      if (isCurrent && activeTurnId) {
+        set({ spacesError: '请先等待当前回复完成，或停止回复。' });
+        return false;
+      }
+      set({ navigationBusy: true, spacesError: null });
+      try {
+        await flushBeforeNavigation();
+        await host.changeConversation(edit);
+        await get().refreshSpaces();
+        if (isCurrent && edit.type === 'move') {
+          await get().openConversation(edit.scope, conversationId);
+        } else if (isCurrent && edit.type === 'trash') {
+          await leaveRemovedConversation();
+        }
+        return true;
+      } catch (error) {
+        set({ spacesError: error instanceof Error ? error.message : '更新对话失败' });
+        return false;
+      } finally {
+        set({ navigationBusy: false });
+      }
+    },
+    async openSpace(scope, tab, conversationId, source, noteId) {
+      const state = get();
+      if (state.navigationBusy) return;
+      const current = sameScope(scope, state.scope) && state.workspaceHydratedId === state.conversationId;
+      const id = conversationId ?? (current ? state.conversationId
+        : state.conversations.find((entry) => sameScope(scope, entry.scope))?.conversationId);
+      if (!current || id !== state.conversationId) {
+        await state.openConversation(scope, id);
+        if (get().openError || get().openingConversation || !sameScope(get().scope, scope)) return;
+        if (id && get().conversationId !== id) return;
+      }
+      if (source) await get().openKnownSource(source);
+      else if (tab) {
+        set({ focusedNoteId: noteId ?? null });
+        get().setWorkspaceTab(tab);
       }
     },
     async addCustomSpace(scope) {
@@ -1053,6 +1207,9 @@ export function createWorkbenchStore(
       runSave = (async () => {
         try {
           const res = await state.host.saveWorkspace!(convId, patch);
+          if (patch.localNotes && state.host.listConversations) {
+            await get().refreshSpaces();
+          }
           if (dirtyKeys.size === 0) {
             set({
               workspaceSaveStatus: 'saved',
@@ -1136,77 +1293,79 @@ export function createWorkbenchStore(
     setPlainEnterSubmit: (plainEnterSubmit) => set({ plainEnterSubmit }),
 
     async openConversation(scope, conversationId, title) {
-      const prev = get();
-      const prevId = prev.conversationId;
-      const savedPrev: SessionSnapshot = {
-        source: prev.source,
-        secondarySource: prev.secondarySource,
-        dualReadEnabled: prev.dualReadEnabled,
-        openTabs: prev.openTabs,
-        pageByDoc: prev.pageByDoc,
-        scrollByDocPage: prev.scrollByDocPage,
-        currentPage: prev.currentPage,
-        secondaryPage: prev.secondaryPage,
-        pageText: prev.pageText,
-        pageView: prev.pageView,
-        secondaryPageView: prev.secondaryPageView,
-        scrollByPage: prev.scrollByPage,
-        selectedAnchor: prev.selectedAnchor,
-        highlightedQuote: prev.highlightedQuote,
-        readingBookmark: prev.readingBookmark,
-        returnBookmark: prev.returnBookmark,
-        localNotes: prev.localNotes,
-        readerHighlights: prev.readerHighlights,
-        dialecticaItems: prev.dialecticaItems,
-        activeDialecticaId: prev.activeDialecticaId,
-        draftText: prev.draftText,
-        activity: prev.activity,
-        customInstruction: prev.customInstruction,
-        helpCeiling: prev.helpCeiling,
-        composerAction: prev.composerAction,
-        selectedCompareSources: prev.selectedCompareSources,
-        disableAutoRetrieval: prev.disableAutoRetrieval,
-        assessmentsByTurn: prev.assessmentsByTurn,
-        assessmentEditorTurnId: prev.assessmentEditorTurnId,
-        searchQuery: prev.searchQuery,
-        searchResult: prev.searchResult,
-        activePaperCard: prev.activePaperCard,
-      };
-
-      // Flush pending edits under the PREVIOUS conversationId before switching away
-      if (prev.workspaceHydratedId === prevId && dirtyConvId === prevId && dirtyKeys.size > 0) {
-        try {
-          await get().flushWorkspaceSave(prevId);
-        } catch {
-          // keep error state visible without deadlocking conversation switch
-        }
-      }
-      if (saveTimer !== null) {
-        clearTimeout(saveTimer);
-        saveTimer = null;
-      }
-      dirtyKeys.clear();
-      dirtyConvId = null;
-
       const gen = ++openGeneration;
-      set({
-        openingConversation: true,
-        openError: null,
-        accessNotice: null,
-        workspaceHydratedId: null,
-      });
-
+      set({ openingConversation: true, openError: null, accessNotice: null });
       try {
-        const result = await get().host.open(scope, conversationId);
+        await flushBeforeNavigation();
         if (gen !== openGeneration) return;
 
-        // Hydrate persisted WorkspaceState BEFORE committing turns so initial render is complete
-        const loadedWs = get().host.loadWorkspace
-          ? await get()
-              .host.loadWorkspace!(result.conversationId)
-              .catch(() => null)
-          : null;
+        const h = get().host;
+        // A desktop launch can carry a recent entry from before a move/deletion.
+        // Never reopen a tombstone, even if it was the last active conversation.
+        if (conversationId && h.listConversations && !get().spacesLoaded) {
+          await get().refreshSpaces();
+          if (gen !== openGeneration) return;
+          if (!get().spacesError) {
+            const { navigation, spaces, conversations } = get();
+            const saved = navigation.find((entry) => entry.conversationId === conversationId);
+            const owner = spaces.find((space) => sameScope(space, saved?.scope ?? scope));
+            if (saved?.deleted || owner?.deleted || owner?.archived) {
+              conversationId = conversations[0]?.conversationId;
+              scope = conversations[0]?.scope ?? { kind: 'free' };
+            } else if (saved) {
+              scope = saved.scope;
+            }
+          }
+        }
+        const result = await h.open(scope, conversationId);
         if (gen !== openGeneration) return;
+        const [loadedWs, directoryDocs] = await Promise.all([
+          h.loadWorkspace?.(result.conversationId),
+          h.listConversations ? h.library?.(result.conversationId) : undefined,
+        ]);
+        if (gen !== openGeneration) return;
+        // The previous conversation stays editable while the host is loading.
+        if (inflightSave || dirtyKeys.size) await flushBeforeNavigation();
+        if (gen !== openGeneration) return;
+        dirtyConvId = null;
+
+        const prev = get();
+        const prevId = prev.conversationId;
+        const savedPrev: SessionSnapshot = {
+          source: prev.source,
+          secondarySource: prev.secondarySource,
+          dualReadEnabled: prev.dualReadEnabled,
+          openTabs: prev.openTabs,
+          pageByDoc: prev.pageByDoc,
+          scrollByDocPage: prev.scrollByDocPage,
+          currentPage: prev.currentPage,
+          secondaryPage: prev.secondaryPage,
+          pageText: prev.pageText,
+          pageView: prev.pageView,
+          secondaryPageView: prev.secondaryPageView,
+          scrollByPage: prev.scrollByPage,
+          selectedAnchor: prev.selectedAnchor,
+          highlightedQuote: prev.highlightedQuote,
+          readingBookmark: prev.readingBookmark,
+          returnBookmark: prev.returnBookmark,
+          localNotes: prev.localNotes,
+          readerHighlights: prev.readerHighlights,
+          dialecticaItems: prev.dialecticaItems,
+          activeDialecticaId: prev.activeDialecticaId,
+          draftText: prev.draftText,
+          activity: prev.activity,
+          customInstruction: prev.customInstruction,
+          helpCeiling: prev.helpCeiling,
+          composerAction: prev.composerAction,
+          selectedCompareSources: prev.selectedCompareSources,
+          disableAutoRetrieval: prev.disableAutoRetrieval,
+          assessmentsByTurn: prev.assessmentsByTurn,
+          assessmentEditorTurnId: prev.assessmentEditorTurnId,
+          searchQuery: prev.searchQuery,
+          searchResult: prev.searchResult,
+          activePaperCard: prev.activePaperCard,
+          workspaceTab: prev.workspaceTab,
+        };
 
         const turns: TurnRecord[] = [];
         const boardBlocks: Record<string, BoardBlockState> = {};
@@ -1287,6 +1446,7 @@ export function createWorkbenchStore(
             }
           }
 
+          if (directoryDocs) Object.assign(merged, permittedReading(merged, directoryDocs));
           restoredPrimary = merged.source;
           restoredPrimaryPage = merged.currentPage;
           restoredSecondary = merged.secondarySource;
@@ -1296,7 +1456,7 @@ export function createWorkbenchStore(
           const restoredTab: WorkspaceTab =
             hasWorkspaceKeys(loadedWs) && isValidWorkspaceTab(loadedWs.workspaceTab)
               ? loadedWs.workspaceTab
-              : state.workspaceTab;
+              : merged.workspaceTab ?? 'reader';
 
           const exists = state.conversations.some((c) => c.conversationId === result.conversationId);
           const spaceName =
@@ -1338,19 +1498,25 @@ export function createWorkbenchStore(
             pageLoading: !!restoredPrimary,
             pageError: null,
             boundSources: [],
-            libraryDocs: [],
-            libraryLoaded: false,
+            libraryDocs: directoryDocs ?? [],
+            libraryLoaded: !!directoryDocs,
             libraryError: null,
             routeSnapshot: null,
             filteredAbilities: [],
             researchSnapshot: null,
+            researchLoading: false,
+            researchError: null,
             memorySnapshot: null,
+            memoryLoading: false,
+            memoryQuery: '',
+            memoryNotice: null,
+            memoryError: null,
+            libraryLoading: false,
+            focusedNoteId: null,
             layoutPreset: savedPreset,
             splitRatio: PRESET_SPLIT[savedPreset],
           };
         });
-
-        const h = get().host;
 
         // Silently restore active reading page(s) without marking workspace dirty
         if (restoredPrimary) {
@@ -1364,7 +1530,7 @@ export function createWorkbenchStore(
                   revision: target.revision,
                   page: safePage,
                 });
-                if (gen !== openGeneration || get().conversationId !== result.conversationId) return;
+                if (gen !== openGeneration || get().source !== target || get().currentPage !== safePage) return;
                 set({
                   pageText: pv.text,
                   pageView: pv,
@@ -1373,7 +1539,7 @@ export function createWorkbenchStore(
                 });
               } else {
                 const text = await h.readPage(target.resourceId, target.revision, safePage);
-                if (gen !== openGeneration || get().conversationId !== result.conversationId) return;
+                if (gen !== openGeneration || get().source !== target || get().currentPage !== safePage) return;
                 set({
                   pageText: text,
                   pageView: {
@@ -1389,7 +1555,7 @@ export function createWorkbenchStore(
                 });
               }
             } catch (error) {
-              if (gen !== openGeneration || get().conversationId !== result.conversationId) return;
+              if (gen !== openGeneration || get().source !== target || get().currentPage !== safePage) return;
               set({
                 pageText: '',
                 pageView: null,
@@ -1411,7 +1577,7 @@ export function createWorkbenchStore(
                   revision: sec.revision,
                   page: safeSecPage,
                 });
-                if (gen !== openGeneration || get().conversationId !== result.conversationId) return;
+                if (gen !== openGeneration || get().secondarySource !== sec || get().secondaryPage !== safeSecPage) return;
                 set({
                   secondaryPageView: pv,
                   secondaryPageLoading: false,
@@ -1419,7 +1585,7 @@ export function createWorkbenchStore(
                 });
               } else {
                 const text = await h.readPage(sec.resourceId, sec.revision, safeSecPage);
-                if (gen !== openGeneration || get().conversationId !== result.conversationId) return;
+                if (gen !== openGeneration || get().secondarySource !== sec || get().secondaryPage !== safeSecPage) return;
                 set({
                   secondaryPageView: {
                     resourceId: sec.resourceId,
@@ -1434,7 +1600,7 @@ export function createWorkbenchStore(
                 });
               }
             } catch (error) {
-              if (gen !== openGeneration || get().conversationId !== result.conversationId) return;
+              if (gen !== openGeneration || get().secondarySource !== sec || get().secondaryPage !== safeSecPage) return;
               set({
                 secondaryPageView: null,
                 secondaryPageLoading: false,
@@ -1444,15 +1610,15 @@ export function createWorkbenchStore(
           })();
         }
 
-        const [sourcesRes, modelRes, libRes, routeRes, resRes, memRes, spacesRes] =
+        const [sourcesRes, modelRes, libRes, routeRes, resRes, memRes] =
           await Promise.allSettled([
             h.listSources ? h.listSources(result.conversationId) : Promise.resolve(undefined),
             h.getModelInfo ? h.getModelInfo() : Promise.resolve(undefined),
-            h.library ? h.library(result.conversationId) : Promise.resolve(undefined),
+            directoryDocs ?? h.library?.(result.conversationId),
             h.route ? h.route(result.conversationId) : Promise.resolve(undefined),
             h.research ? h.research(result.conversationId) : Promise.resolve(undefined),
             h.memory ? h.memory(result.conversationId) : Promise.resolve(undefined),
-            h.listSpaces ? h.listSpaces() : Promise.resolve(undefined),
+            get().refreshSpaces(),
           ]);
         if (gen === openGeneration && get().conversationId === result.conversationId) {
           set((curr) => ({
@@ -1491,11 +1657,6 @@ export function createWorkbenchStore(
               memRes.status === 'fulfilled' && memRes.value
                 ? memRes.value
                 : curr.memorySnapshot,
-            spaces:
-              spacesRes.status === 'fulfilled' && Array.isArray(spacesRes.value)
-                ? spacesRes.value
-                : curr.spaces,
-            spacesLoaded: h.listSpaces ? true : curr.spacesLoaded,
           }));
         }
       } catch (error) {
@@ -1516,7 +1677,9 @@ export function createWorkbenchStore(
           : state.spaces.find((s) => s.kind === scope.kind && s.id === scope.id)?.name ?? scope.id;
       const title = scope.kind === 'free' ? '新的自由对话' : `${spaceName} · 新对话`;
       await get().openConversation(scope, undefined, title);
-      set({ workspaceTab: 'reader', readerSplitBoard: false });
+      if (!get().openError && !get().openingConversation) {
+        set({ workspaceTab: 'reader', readerSplitBoard: false });
+      }
     },
 
     async requestAccess(requested) {
@@ -1543,10 +1706,11 @@ export function createWorkbenchStore(
       const { host, conversationId } = get();
       try {
         const picked = await host.pickSource(conversationId);
-        if (!picked) return; // User cancelled source picker honestly
+        if (!picked || get().conversationId !== conversationId) return;
         if (host.listSources) {
           try {
             const list = await host.listSources(conversationId);
+            if (conversationId !== get().conversationId) return;
             set({ boundSources: list });
           } catch {
             // keep local list fallback below
@@ -1560,6 +1724,7 @@ export function createWorkbenchStore(
             : [...prev.boundSources, picked],
         }));
         await get().openKnownSource(picked, initialPage);
+        if (host.listConversations) await get().refreshSpaces();
       } catch (error) {
         set({
           pageError: error instanceof Error ? error.message : '选择资料失败',
@@ -1570,136 +1735,30 @@ export function createWorkbenchStore(
     async openKnownSource(meta, page, slot = 'primary') {
       const key = docKeyOf(meta.resourceId, meta.revision);
       const targetPage = page ?? get().pageByDoc[key] ?? 1;
-      const safePage = Math.max(1, Math.min(meta.pages || targetPage, targetPage));
-      const { host, conversationId } = get();
       if (slot === 'secondary') {
         set({
           secondarySource: meta,
-          secondaryPage: safePage,
-          secondaryPageLoading: true,
-          secondaryPageError: null,
+          secondaryPageView: null,
           dualReadEnabled: true,
           workspaceTab: 'reader',
           immersiveTab: 'reader',
         });
-        try {
-          if (host.pageView) {
-            const pv = await host.pageView(conversationId, {
-              resourceId: meta.resourceId,
-              revision: meta.revision,
-              page: safePage,
-            });
-            set({
-              secondaryPageView: pv,
-              secondaryPageLoading: false,
-              secondaryPageError: pv.status === 'failed' ? pv.detail || '资料不可用' : null,
-            });
-        markWorkspaceDirty(['secondarySource', 'secondaryPage', 'dualReadEnabled', 'workspaceTab'], true);
+        markWorkspaceDirty(['secondarySource', 'dualReadEnabled', 'workspaceTab'], true);
       } else {
-        const text = await host.readPage(meta.resourceId, meta.revision, safePage);
+        const tabs = get().openTabs;
+        const exists = tabs.some((item) => docKeyOf(item.resourceId, item.revision) === key);
         set({
-          secondaryPageView: {
-            resourceId: meta.resourceId,
-            revision: meta.revision,
-            page: safePage,
-            text,
-            status: text.trim() ? 'text' : 'empty',
-            spans: [],
-          },
-          secondaryPageLoading: false,
-          secondaryPageError: null,
-        });
-        markWorkspaceDirty(['secondarySource', 'secondaryPage', 'dualReadEnabled', 'workspaceTab'], true);
-      }
-        } catch (error) {
-          set({
-            secondaryPageView: null,
-            secondaryPageLoading: false,
-            secondaryPageError: error instanceof Error ? error.message : '资料不可用',
-          });
-        }
-        return;
-      }
-
-      set((state) => {
-        const exists = state.openTabs.some(
-          (t) => t.resourceId === meta.resourceId && t.revision === meta.revision,
-        );
-        const restoredScroll =
-          state.scrollByDocPage[docPageKeyOf(meta.resourceId, meta.revision, safePage)] ??
-          state.scrollByPage[safePage] ??
-          0;
-        return {
           source: meta,
-          openTabs: exists ? state.openTabs : [...state.openTabs, meta],
-          pageByDoc: { ...state.pageByDoc, [key]: safePage },
-          scrollByPage: { ...state.scrollByPage, [safePage]: restoredScroll },
-          currentPage: safePage,
-          pageLoading: true,
-          pageError: null,
-          highlightedQuote: null,
+          openTabs: exists ? tabs : [...tabs, meta],
+          pageText: '',
+          pageView: null,
           selectedAnchor: null,
           workspaceTab: 'reader',
           immersiveTab: 'reader',
-        };
-      });
-      markWorkspaceDirty(
-        ['source', 'openTabs', 'pageByDoc', 'currentPage', 'selectedAnchor', 'workspaceTab'],
-        true,
-      );
-      try {
-        if (host.pageView) {
-          const pv = await host.pageView(conversationId, {
-            resourceId: meta.resourceId,
-            revision: meta.revision,
-            page: safePage,
-          });
-          set((state) => ({
-            pageText: pv.text,
-            pageView: pv,
-            pageLoading: false,
-            pageError: pv.status === 'failed' ? pv.detail || '资料不可用' : null,
-            readingBookmark: {
-              resourceId: meta.resourceId,
-              revision: meta.revision,
-              title: meta.title,
-              page: safePage,
-              scrollTop: state.scrollByPage[safePage] ?? 0,
-            },
-          }));
-          markWorkspaceDirty(['readingBookmark'], true);
-        } else {
-          const text = await host.readPage(meta.resourceId, meta.revision, safePage);
-          set((state) => ({
-            pageText: text,
-            pageView: {
-              resourceId: meta.resourceId,
-              revision: meta.revision,
-              page: safePage,
-              text,
-              status: text.trim() ? 'text' : 'empty',
-              spans: [],
-            },
-            pageLoading: false,
-            pageError: null,
-            readingBookmark: {
-              resourceId: meta.resourceId,
-              revision: meta.revision,
-              title: meta.title,
-              page: safePage,
-              scrollTop: state.scrollByPage[safePage] ?? 0,
-            },
-          }));
-          markWorkspaceDirty(['readingBookmark'], true);
-        }
-      } catch (error) {
-        set({
-          pageText: '',
-          pageView: null,
-          pageLoading: false,
-          pageError: error instanceof Error ? error.message : '资料不可用',
         });
+        markWorkspaceDirty(['source', 'openTabs', 'selectedAnchor', 'workspaceTab'], true);
       }
+      await get().goToPage(targetPage, slot);
     },
 
     closeDocTab(resourceId, revision) {
@@ -1771,6 +1830,13 @@ export function createWorkbenchStore(
       const target = slot === 'secondary' ? secondarySource : source;
       if (!target) return;
       const safePage = Math.max(1, Math.min(target.pages || page, page));
+      const stillRequested = () => {
+        const current = get();
+        if (conversationId !== current.conversationId) return false;
+        return slot === 'secondary'
+          ? current.secondarySource === target && current.secondaryPage === safePage
+          : current.source === target && current.currentPage === safePage;
+      };
       if (slot === 'secondary') {
         set({
           secondaryPage: safePage,
@@ -1785,6 +1851,7 @@ export function createWorkbenchStore(
               revision: target.revision,
               page: safePage,
             });
+            if (!stillRequested()) return;
             set({
               secondaryPageView: pv,
               secondaryPageLoading: false,
@@ -1792,6 +1859,7 @@ export function createWorkbenchStore(
             });
           } else {
             const text = await host.readPage(target.resourceId, target.revision, safePage);
+            if (!stillRequested()) return;
             set({
               secondaryPageView: {
                 resourceId: target.resourceId,
@@ -1806,6 +1874,7 @@ export function createWorkbenchStore(
             });
           }
         } catch (error) {
+          if (!stillRequested()) return;
           set({
             secondaryPageView: null,
             secondaryPageLoading: false,
@@ -1839,6 +1908,7 @@ export function createWorkbenchStore(
             revision: target.revision,
             page: safePage,
           });
+          if (!stillRequested()) return;
           set((state) => ({
             pageText: pv.text,
             pageView: pv,
@@ -1855,6 +1925,7 @@ export function createWorkbenchStore(
           markWorkspaceDirty(['readingBookmark'], true);
         } else {
           const text = await host.readPage(target.resourceId, target.revision, safePage);
+          if (!stillRequested()) return;
           set((state) => ({
             pageText: text,
             pageView: {
@@ -1878,6 +1949,7 @@ export function createWorkbenchStore(
           markWorkspaceDirty(['readingBookmark'], true);
         }
       } catch (error) {
+        if (!stillRequested()) return;
         set({
           pageText: '',
           pageView: null,
@@ -1897,6 +1969,8 @@ export function createWorkbenchStore(
       }
       try {
         const anchor = await host.selectRegion(conversationId, ref, region);
+        if (conversationId !== get().conversationId) return null;
+        if (host.listConversations && get().source?.resourceId !== ref.resourceId) return null;
         set({ selectedAnchor: anchor });
         markWorkspaceDirty(['selectedAnchor'], true);
         return anchor;
@@ -2007,6 +2081,7 @@ export function createWorkbenchStore(
             revision: anchor.revision,
             page: anchor.page,
           });
+          if (get().source !== targetSource || get().currentPage !== anchor.page) return;
           set({
             pageText: pv.text,
             pageView: pv,
@@ -2015,6 +2090,7 @@ export function createWorkbenchStore(
           });
         } else {
           const text = await host.readPage(anchor.resourceId, anchor.revision, anchor.page);
+          if (get().source !== targetSource || get().currentPage !== anchor.page) return;
           set({
             pageText: text,
             pageView: {
@@ -2030,6 +2106,7 @@ export function createWorkbenchStore(
           });
         }
       } catch (error) {
+        if (get().source !== targetSource || get().currentPage !== anchor.page) return;
         set({
           pageText: '',
           pageView: null,
@@ -2080,6 +2157,7 @@ export function createWorkbenchStore(
             revision: target.revision,
             page: target.page,
           });
+          if (get().conversationId !== state.conversationId || get().source?.resourceId !== target.resourceId) return;
           set({
             pageText: pv.text,
             pageView: pv,
@@ -2088,9 +2166,11 @@ export function createWorkbenchStore(
           });
         } else {
           const text = await host.readPage(target.resourceId, target.revision, target.page);
+          if (get().conversationId !== state.conversationId || get().source?.resourceId !== target.resourceId) return;
           set({ pageText: text, pageLoading: false, pageError: null });
         }
       } catch (error) {
+        if (get().conversationId !== state.conversationId || get().source?.resourceId !== target.resourceId) return;
         set({
           pageText: '',
           pageView: null,
@@ -2109,8 +2189,24 @@ export function createWorkbenchStore(
       set({ libraryLoading: true, libraryError: null });
       try {
         const docs = await host.library(conversationId);
+        if (conversationId !== get().conversationId) return;
+        if (host.listConversations) {
+          const current = get();
+          const reading = permittedReading(current, docs);
+          set({
+            ...reading,
+            boundSources: docs.filter((doc) => doc.current && doc.pages > 0),
+          });
+          if (reading.openTabs.length !== current.openTabs.length ||
+            reading.selectedCompareSources.length !== current.selectedCompareSources.length ||
+            current.selectedAnchor !== reading.selectedAnchor) {
+            markWorkspaceDirty(['source', 'secondarySource', 'dualReadEnabled', 'openTabs',
+              'selectedAnchor', 'selectedCompareSources', 'readingBookmark', 'returnBookmark'], true);
+          }
+        }
         set({ libraryDocs: docs, libraryLoaded: true, libraryLoading: false, libraryError: null });
       } catch (error) {
+        if (conversationId !== get().conversationId) return;
         set({
           libraryLoaded: true,
           libraryLoading: false,
@@ -2128,16 +2224,20 @@ export function createWorkbenchStore(
       set({ libraryLoading: true, libraryError: null });
       try {
         await host.importSources(conversationId, mode, grant);
+        if (get().conversationId !== conversationId) return;
         if (host.library) {
           const docs = await host.library(conversationId);
+          if (get().conversationId !== conversationId) return;
           set({ libraryDocs: docs, libraryLoaded: true, libraryLoading: false });
         } else {
           set({ libraryLoaded: true, libraryLoading: false });
         }
         if (host.listSources) {
           const boundSources = await host.listSources(conversationId);
+          if (get().conversationId !== conversationId) return;
           set({ boundSources });
         }
+        if (host.listConversations) await get().refreshSpaces();
       } catch (error) {
         set({
           libraryLoaded: true,
@@ -2160,6 +2260,7 @@ export function createWorkbenchStore(
           host.library ? host.library(conversationId) : Promise.resolve(get().libraryDocs.filter((d) => d.resourceId !== resourceId)),
           host.listSources ? host.listSources(conversationId) : Promise.resolve(get().boundSources.filter((d) => d.resourceId !== resourceId)),
         ]);
+        if (get().conversationId !== conversationId) return;
         const invalidatedActive = get().source?.resourceId === resourceId;
         const invalidatedSecondary = get().secondarySource?.resourceId === resourceId;
         let nextWorkspaceTab = get().workspaceTab;
@@ -2233,6 +2334,7 @@ export function createWorkbenchStore(
         if (fallbackDoc) {
           await get().openKnownSource(fallbackDoc);
         }
+        if (host.listConversations) await get().refreshSpaces();
       } catch (error) {
         set({
           libraryLoading: false,
@@ -2335,7 +2437,7 @@ export function createWorkbenchStore(
     async submitTurn(overrides) {
       const state = get();
       const text = (overrides?.text ?? state.draftText).trim();
-      if (!text || state.activeTurnId) return null;
+      if (!text || state.activeTurnId || state.openingConversation || state.navigationBusy) return null;
 
       const turnId = `t-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
       const activity = overrides?.activity ?? state.activity;
@@ -2429,6 +2531,7 @@ export function createWorkbenchStore(
         }));
       }
 
+      if (state.host.listConversations) await get().refreshSpaces();
       return get().turns.find((t) => t.turn.turnId === turnId) ?? null;
     },
 
@@ -2696,6 +2799,7 @@ export function createWorkbenchStore(
       set({ researchLoading: true, researchError: null });
       try {
         const snap = await host.research(conversationId);
+        if (conversationId !== get().conversationId) return;
         if (prevSnap) {
           for (const task of snap.tasks) {
             const old = prevSnap.tasks.find((t) => t.id === task.id);
@@ -2787,6 +2891,7 @@ export function createWorkbenchStore(
       set({ memoryQuery: query, memoryLoading: true, memoryError: null });
       try {
         const snap = await state.host.memory(state.conversationId, query.trim() || undefined);
+        if (state.conversationId !== get().conversationId) return;
         set({ memorySnapshot: snap, memoryLoading: false, memoryError: null });
       } catch (error) {
         set({
@@ -2807,6 +2912,11 @@ export function createWorkbenchStore(
       set({ memoryLoading: true, memoryError: null, memoryNotice: null });
       try {
         const snap = await host.updateMemory(conversationId, action);
+        if (conversationId !== get().conversationId) return;
+        if (action.type === 'setRange' && host.listConversations) {
+          await get().refreshLibrary();
+          if (conversationId !== get().conversationId) return;
+        }
         const noticeMap: Partial<Record<MemoryAction['type'], string>> = {
           withdraw: '已撤回该条记忆，重建索引时不会再召回。',
           revokeSource: '已撤销该来源的证据支持，保留其他独立来源。',

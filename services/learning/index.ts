@@ -42,8 +42,8 @@ export function openLearning(store: HistoryStore, cards: { id: string; summary: 
     store.conversation(id, scope);
     const named = scope && scope.kind !== "free" ? scope : undefined;
     const rows = db.prepare(`
-      SELECT entry FROM ability_records a JOIN conversations c ON c.id=a.conversation
-      WHERE (a.conversation=? OR (c.scope->>'kind'=? AND c.scope->>'id'=?))
+      SELECT entry FROM ability_records a JOIN active_conversations c ON c.id=a.conversation
+      WHERE (a.conversation=? OR (c.moved=0 AND c.scope->>'kind'=? AND c.scope->>'id'=?))
         AND (? IS NULL OR a.ability=?) ORDER BY a.rowid DESC
     `).all(id, named?.kind ?? null, named?.id ?? null, ability ?? null, ability ?? null);
     const now = new Date().toISOString();

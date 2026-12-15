@@ -8,13 +8,19 @@ export type WindowBridge = Omit<WorkbenchHost, "run"> & {
   run(turn: Turn): AsyncIterator<TurnEvent>;
 };
 
-export function bindHost(contents: WebContents, url: string, host: DesktopHost) {
+export function bindHost(contents: WebContents, url: string, host: DesktopHost, resetLearningData: () => Promise<void>) {
+  let pending=0;
   function handle<Args extends unknown[]>(name: string, handler: (...args: Args) => unknown) {
-    contents.ipc.handle(name, (event, ...args: Args) => {
+    contents.ipc.handle(name, async (event, ...args: Args) => {
       if (event.senderFrame !== contents.mainFrame || contents.mainFrame.url !== url) {
         throw new Error("只允许本地工作台调用宿主。");
       }
-      return handler(...args);
+      if (name === "resetLearningData" && (pending || streams.size)) {
+        throw new Error("请等当前操作完成后再清空。");
+      }
+      pending++;
+      try { return await handler(...args); }
+      finally { pending--; }
     });
   }
   handle("recent", host.recent.bind(host));
@@ -27,6 +33,9 @@ export function bindHost(contents: WebContents, url: string, host: DesktopHost) 
   handle("getModelInfo", host.getModelInfo.bind(host));
   handle("assess", host.assess.bind(host));
   handle("readPage", host.readPage.bind(host));
+  handle("listConversations", host.listConversations.bind(host));
+  handle("changeConversation", host.changeConversation.bind(host));
+  handle("resetLearningData", resetLearningData);
   handle("listSpaces", host.listSpaces.bind(host));
   handle("changeSpace", host.changeSpace.bind(host));
   handle("saveWorkspace", host.saveWorkspace.bind(host));

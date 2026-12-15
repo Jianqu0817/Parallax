@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import type { ExitPolicy } from "../contracts/v0.ts";
 import type { createHost } from "../runtime/index.ts";
 import { bindHost } from "./bridge.ts";
+import { archiveLearningData, recoverInterruptedReset } from "./reset.ts";
 
 type Host = Awaited<ReturnType<typeof createHost>>;
 interface HostModule {
@@ -19,7 +20,8 @@ const profile = join(dataDir, "browser");
 mkdirSync(profile, { recursive: true });
 app.setPath("userData", profile);
 app.setPath("sessionData", profile);
-const appId = "Parallax.Desktop";
+// A disposable QA executable must never take over the installed shortcut.
+const appId = process.env.PARALLAX_DATA_DIR ? "Parallax.Isolated" : "Parallax.Desktop";
 app.setAppUserModelId(appId);
 protocol.registerSchemesAsPrivileged([{
   scheme: "parallax",
@@ -59,6 +61,7 @@ async function pickFile(window: BrowserWindow) {
 let window: BrowserWindow | undefined;
 let host: Host | undefined;
 let shutdown: Promise<void> | undefined;
+let resetting = false;
 let tray: Tray | undefined;
 let flushBeforeQuit: (()=>Promise<boolean>) | undefined;
 
@@ -75,6 +78,41 @@ async function start() {
   await app.whenReady();
   Menu.setApplicationMenu(null);
   registerAssets();
+  await openWorkbench();
+}
+
+async function resetLearningData() {
+  if (!host || !window || !flushBeforeQuit || shutdown || resetting) throw new Error("工作台正在关闭。");
+  if (host.running()) throw new Error("请先暂停正在运行的研究任务，再清空学习记录。");
+  resetting = true;
+  if (!await flushBeforeQuit()) {
+    resetting = false;
+    window.setEnabled(true);
+    throw new Error("手稿或进度未能保存，已取消清空。请检查磁盘空间和写入权限。");
+  }
+  // Disconnect the old renderer before closing its host. In particular, a
+  // delayed workspace save must never reach the new, empty database.
+  flushBeforeQuit = undefined;
+  window.destroy();
+  try {
+    await host.close();
+    host = undefined;
+    try {
+      archiveLearningData(dataDir);
+    } catch {
+      dialog.showErrorBox("未能清空学习记录", "请关闭占用学习记录的文件，并检查目录写入权限。正在尝试恢复原工作区。");
+    }
+    await openWorkbench();
+  } catch {
+    dialog.showErrorBox("工作区未能重新打开", "请退出后重试。请保留数据目录、学习记录备份和 .parallax-reset-in-progress 暂存目录。");
+    app.exit(1);
+  } finally {
+    resetting = false;
+  }
+}
+
+async function openWorkbench() {
+  recoverInterruptedReset(dataDir);
   const entry = "./host.mjs";
   const { createHost }: HostModule = await import(entry);
   const renderer=join(app.getAppPath(),"renderer");
@@ -155,7 +193,7 @@ async function start() {
   workbench.on("close",event=>{
     if(!host) return;
     event.preventDefault();
-    if(shutdown) return;
+    if(shutdown || resetting) return;
     if(!host.running()) return app.quit();
     const choice = policy==="continue" ? 0 : policy==="pause_on_exit" ? 1 : dialog.showMessageBoxSync(workbench,{
       type:"question", title:"视差", message:"还有研究任务正在运行。",
@@ -173,7 +211,7 @@ async function start() {
       workbench.hide();
     }
   });
-  bindHost(contents, page, host);
+  bindHost(contents, page, host, resetLearningData);
   const firstPaint=new Promise<void>(resolve=>workbench.once("ready-to-show",()=>resolve()));
   await Promise.all([workbench.loadURL(page),firstPaint]);
   if(mica && !workbench.isDestroyed()){
@@ -191,8 +229,9 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on("second-instance", restoreWindow);
-  app.on("window-all-closed", () => app.quit());
+  app.on("window-all-closed", () => { if (!resetting) app.quit(); });
   app.on("before-quit", event => {
+    if (resetting) return event.preventDefault();
     if (!host) return;
     event.preventDefault();
     shutdown ??= (async()=>{

@@ -67,6 +67,7 @@ export interface WorkbenchHost extends Partial<LibraryHost>, Partial<LearningHos
     conversationId: string; access: Access; history: { turn: Turn; events: TurnEvent[] }[];
   }>;
   setAccess(conversationId: string, requested: Access): Promise<Access>;
+  resetLearningData?():Promise<void>;
   setExitPolicy?(policy: ExitPolicy):Promise<void>;
   run(turn: Turn): AsyncIterable<TurnEvent>;
   cancel(turnId: string): Promise<void>;

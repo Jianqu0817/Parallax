@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import type { Access, Scope, SourceInfo, Turn, TurnEvent, WorkbenchHost } from "../contracts/v0.ts";
-import type { Space, SpaceEdit, WorkspaceState } from "../contracts/rc2.ts";
+import { NavigationStore } from "./navigation.ts";
+import type { WorkspaceState } from "../contracts/rc2.ts";
 import { allowed, refKey, uniqueRefs, type AccessView } from "./contextHistory.ts";
 import type { SourceRef } from "../contracts/v02.ts";
 import type { TeacherHint } from "../contracts/v03.ts";
@@ -10,26 +11,14 @@ import type { TeacherHint } from "../contracts/v03.ts";
 type History = Awaited<ReturnType<WorkbenchHost["open"]>>["history"];
 
 // The UI ledger is not a second prompt history. Pi alone reconstructs model context.
-export class HistoryStore {
-  readonly db: DatabaseSync;
+export class HistoryStore extends NavigationStore {
 
   constructor(dataDir: string) {
-    this.db = new DatabaseSync(join(dataDir, "workbench.sqlite"));
+    super(new DatabaseSync(join(dataDir, "workbench.sqlite")));
     this.db.exec(`
-      PRAGMA journal_mode = WAL;
-      PRAGMA synchronous = NORMAL;
-      CREATE TABLE IF NOT EXISTS conversations (
-        id TEXT PRIMARY KEY, scope TEXT NOT NULL, access TEXT NOT NULL DEFAULT 'autonomous'
-      );
       CREATE TABLE IF NOT EXISTS activity (
         id TEXT PRIMARY KEY REFERENCES conversations(id), title TEXT NOT NULL, updated TEXT NOT NULL
       );
-      CREATE TABLE IF NOT EXISTS spaces (
-        kind TEXT NOT NULL,id TEXT NOT NULL,name TEXT NOT NULL,parentId TEXT,archived INTEGER NOT NULL DEFAULT 0,
-        library TEXT UNIQUE,PRIMARY KEY(kind,id)
-      );
-      INSERT OR IGNORE INTO spaces(kind,id,name)
-        SELECT scope->>'kind',scope->>'id',scope->>'id' FROM conversations WHERE scope->>'kind'!='free';
       CREATE TABLE IF NOT EXISTS workspace_state(
         conversation TEXT PRIMARY KEY REFERENCES conversations(id), body TEXT NOT NULL, updated TEXT NOT NULL
       );
@@ -108,44 +97,6 @@ export class HistoryStore {
     }
   }
 
-  listSpaces(): Space[] {
-    return this.db.prepare("SELECT kind,id,name,parentId,archived FROM spaces ORDER BY rowid").all().map(row=>({
-      kind:row.kind as Space["kind"], id:String(row.id), name:String(row.name),archived:!!row.archived,
-      ...(row.parentId?{parentId:String(row.parentId)}:{}),
-    }));
-  }
-
-  changeSpace(edit:SpaceEdit) {
-    const id = edit.type==="create" ? randomUUID() : edit.id;
-    const spaces = this.listSpaces();
-    if (edit.type!=="create" && spaces.filter(s=>s.id===id).length!==1) throw Error("没有唯一匹配的空间。");
-    if (edit.type==="create" || edit.type==="rename") {
-      const name=edit.name.trim();
-      if(!name) throw Error("请填写空间名称。");
-      if(edit.type==="create") {
-        if(!["domain","project","course"].includes(edit.kind)) throw Error("无法创建这种空间。");
-        if(edit.parentId && !spaces.some(s=>s.id===edit.parentId && !s.archived)) throw Error("请先恢复上级空间。");
-        this.db.prepare("INSERT INTO spaces(kind,id,name,parentId) VALUES(?,?,?,?)").run(edit.kind,id,name,edit.parentId??null);
-      } else this.db.prepare("UPDATE spaces SET name=? WHERE id=?").run(name,id);
-    } else this.db.prepare("UPDATE spaces SET archived=? WHERE id=?").run(edit.type==="archive"?1:0,id);
-    return this.listSpaces().find(s=>s.id===id)!;
-  }
-
-  scope(id:string):Scope {
-    const row=this.db.prepare("SELECT scope FROM conversations WHERE id=?").get(id);
-    if(!row) throw Error("找不到这段对话。");
-    return JSON.parse(String(row.scope));
-  }
-
-  projectLibrary(id:string,create=false):string|undefined {
-    const scope=this.scope(id);
-    if(scope.kind!=="project") return undefined;
-    if(create) this.db.prepare("UPDATE spaces SET library=? WHERE kind='project' AND id=? AND library IS NULL")
-      .run(randomUUID(),scope.id);
-    const key=this.db.prepare("SELECT library FROM spaces WHERE kind='project' AND id=?").get(scope.id)?.library;
-    return key ? String(key) : undefined;
-  }
-
   loadWorkspace(id:string):WorkspaceState {
     this.conversation(id);
     const row=this.db.prepare("SELECT body FROM workspace_state WHERE conversation=?").get(id);
@@ -169,8 +120,8 @@ export class HistoryStore {
   }
 
   conversation(id: string, scope?: Scope): Access {
-    const row = this.db.prepare("SELECT scope, access FROM conversations WHERE id=?").get(id);
-    if (!row) throw new Error("找不到这段对话。");
+    const row = this.db.prepare("SELECT scope, access FROM active_conversations WHERE id=?").get(id);
+    if (!row) throw new Error("找不到这段对话，或已移入回收站。");
     const saved: Scope = JSON.parse(String(row.scope));
     if (scope && (saved.kind !== scope.kind ||
       (saved.kind !== "free" && scope.kind !== "free" && saved.id !== scope.id))) {
@@ -183,7 +134,8 @@ export class HistoryStore {
   open(scope: Scope, id?: string) {
     const conversationId = id ?? randomUUID();
     if(scope.kind!=="free"){
-      const space=this.db.prepare("SELECT archived FROM spaces WHERE kind=? AND id=?").get(scope.kind,scope.id);
+      const space=this.db.prepare("SELECT archived,deleted FROM spaces WHERE kind=? AND id=?").get(scope.kind,scope.id);
+      if(space?.deleted) throw Error("空间已移入回收站，请先恢复。");
       if(space?.archived) throw Error("空间已归档，请先恢复。");
       if(!space && !id) this.db.prepare("INSERT INTO spaces(kind,id,name) VALUES(?,?,?)").run(scope.kind,scope.id,scope.id);
     }
@@ -208,7 +160,7 @@ export class HistoryStore {
     const rows = this.db.prepare(`
       SELECT c.id, c.scope, max(coalesce(t.created,''),coalesce(a.updated,'')) AS created,
         coalesce(json_extract(t.input, '$.text'),a.title) AS preview,s.name
-      FROM conversations c LEFT JOIN spaces s ON s.kind=c.scope->>'kind' AND s.id=c.scope->>'id'
+      FROM active_conversations c LEFT JOIN spaces s ON s.kind=c.scope->>'kind' AND s.id=c.scope->>'id'
       LEFT JOIN activity a ON a.id=c.id LEFT JOIN turns t ON t.rowid=(
         SELECT max(rowid) FROM turns WHERE conversation=c.id
       ) WHERE (a.id IS NOT NULL OR t.id IS NOT NULL) AND coalesce(s.archived,0)=0
@@ -236,6 +188,7 @@ export class HistoryStore {
   }
 
   answer(conversationId: string, turnId: string): Turn {
+    this.conversation(conversationId);
     const row = this.db.prepare("SELECT input FROM turns WHERE conversation=? AND id=?").get(conversationId, turnId);
     if (!row) throw new Error("当前对话中找不到这条作答。");
     return JSON.parse(String(row.input));

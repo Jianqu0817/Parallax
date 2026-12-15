@@ -36,7 +36,7 @@ interface Active {
   done: Promise<void>;
 }
 
-export interface DesktopHost extends Required<Omit<WorkbenchHost,"onBeforeClose">> {
+export interface DesktopHost extends Required<Omit<WorkbenchHost,"onBeforeClose"|"resetLearningData">> {
   running(): boolean;
   recent(): ReturnType<HistoryStore["recent"]>;
   close(): Promise<void>;
@@ -49,7 +49,7 @@ export async function createHost(options: HostOptions): Promise<DesktopHost> {
   let currentConversation:string|undefined;
   const workspace = new Workspace(dataDir,(id,owner,resource)=>
     !store.db.prepare("SELECT 1 FROM revoked_sources WHERE resource=?").get(resource) &&
-    (id===owner || store.projectLibrary(id)===owner));
+    !store.isTrashed(id) && (id===owner || store.projectLibrary(id)===owner || store.domainLibraries(id).includes(owner)));
   const library = openLibrary(options,store,workspace);
   const manifest = new URL(import.meta.filename.endsWith(".ts") ? "../knowledge-base/MANIFEST.yaml" : "./MANIFEST.yaml",import.meta.url);
   const cards = Array.from(readFileSync(manifest,"utf8").matchAll(/^- card_id: (\S+)[\s\S]*?^  index_summary: (.*)$/gm),
@@ -65,6 +65,21 @@ export async function createHost(options: HostOptions): Promise<DesktopHost> {
   const shutdown = new AbortController();
   const approvals = new Map<string, (allow: boolean) => void>();
   let closed = false;
+
+  // Moving a conversation must not move a running task to a different grant.
+  function requireIdle(target:{conversationId:string}|{id:string}) {
+    const matches = (id:string) => {
+      if ("conversationId" in target) return target.conversationId === id;
+      const scope = store.scope(id);
+      return scope.kind !== "free" && scope.id === target.id;
+    };
+    if ([...active.values()].some(t=>matches(t.conversationId)))
+      throw new Error("请等当前回复结束后再整理对话。");
+    if (research.running()) {
+      const running = store.db.prepare("SELECT conversation FROM research_tasks WHERE body->>'status'='running'").all();
+      if (running.some(row=>matches(String(row.conversation)))) throw new Error("请先暂停相关研究任务。");
+    }
+  }
 
   async function accessFor(turn:Turn) {
     const docs=await library.api.library(turn.conversationId);
@@ -296,8 +311,16 @@ export async function createHost(options: HostOptions): Promise<DesktopHost> {
     getDiscussion:discussion.getDiscussion,
     correctDiscussion:discussion.correctDiscussion,
     async listSpaces(){return store.listSpaces();},
+    async listConversations(){return store.listConversations();},
+    async changeConversation(edit){
+      if (edit.type!=="recover") requireIdle(edit);
+      store.changeConversation(edit);
+      if (edit.type==="trash" && currentConversation===edit.conversationId) currentConversation=undefined;
+    },
     async changeSpace(edit){
+      if (edit.type==="trash" || edit.type==="domains") requireIdle(edit);
       const space=store.changeSpace(edit);
+      if (edit.type==="trash" && currentConversation && store.isTrashed(currentConversation)) currentConversation=undefined;
       if(edit.type==="rename") await memory.refreshLabels(space.id);
       return space;
     },
@@ -363,6 +386,7 @@ export async function createHost(options: HostOptions): Promise<DesktopHost> {
     async readPage(resourceId, revision, page) {
       const id=currentConversation??store.recent()[0]?.conversationId;
       if(!id) throw Error("请先打开资料所属的对话。");
+      store.conversation(id);
       return workspace.readPage(resourceId,revision,page,id);
     },
     async *run(input) {

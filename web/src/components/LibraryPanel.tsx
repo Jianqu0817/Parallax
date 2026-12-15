@@ -64,7 +64,13 @@ export function LibraryPanel() {
 
   const [correctionText, setCorrectionText] = useState('');
   const [showCardEvidence, setShowCardEvidence] = useState(false);
-  const [importGrant, setImportGrant] = useState<'conversation' | 'project'>('conversation');
+  const conversationId = useWorkbenchStore((s) => s.conversationId);
+  const [sharedFor, setSharedFor] = useState<string>();
+  const sharedKind = scope.kind === 'domain' || scope.kind === 'project' ? scope.kind : undefined;
+  const importGrant = sharedKind && sharedFor === conversationId ? sharedKind : 'conversation';
+  const inheritedCard = scope.kind !== 'domain' && libraryDocs.some(doc =>
+    doc.grant === 'domain' && doc.resourceId === activePaperCard?.resourceId && doc.revision === activePaperCard.revision);
+  useEffect(() => setSharedFor(undefined), [conversationId, scope.kind]);
 
   useEffect(() => {
     if (host.library && !libraryLoaded && !libraryLoading) {
@@ -100,7 +106,7 @@ export function LibraryPanel() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           {host.importSources && (
             <>
-              {scope.kind === 'project' && (
+              {sharedKind && (
                 <div
                   role="group"
                   aria-label="资料授权范围"
@@ -111,18 +117,18 @@ export function LibraryPanel() {
                     className={`px-btn ${importGrant === 'conversation' ? 'px-btn--primary' : ''}`}
                     style={{ fontSize: 11.5, minHeight: 26, padding: '0 8px' }}
                     aria-pressed={importGrant === 'conversation'}
-                    onClick={() => setImportGrant('conversation')}
+                    onClick={() => setSharedFor(undefined)}
                   >
                     仅当前对话
                   </button>
                   <button
                     type="button"
-                    className={`px-btn ${importGrant === 'project' ? 'px-btn--primary' : ''}`}
+                    className={`px-btn ${importGrant === sharedKind ? 'px-btn--primary' : ''}`}
                     style={{ fontSize: 11.5, minHeight: 26, padding: '0 8px' }}
-                    aria-pressed={importGrant === 'project'}
-                    onClick={() => setImportGrant('project')}
+                    aria-pressed={importGrant === sharedKind}
+                    onClick={() => setSharedFor(conversationId)}
                   >
-                    授权给本项目
+                    {sharedKind === 'domain' ? '授权给本领域' : '授权给本项目'}
                   </button>
                 </div>
               )}
@@ -133,7 +139,7 @@ export function LibraryPanel() {
                 onClick={() =>
                   void importLibrarySources(
                     'files',
-                    scope.kind === 'project' ? importGrant : 'conversation',
+                    importGrant,
                   )
                 }
               >
@@ -147,7 +153,7 @@ export function LibraryPanel() {
                 onClick={() =>
                   void importLibrarySources(
                     'directory',
-                    scope.kind === 'project' ? importGrant : 'conversation',
+                    importGrant,
                   )
                 }
               >
@@ -329,7 +335,7 @@ export function LibraryPanel() {
         <section className="px-dia-card px-dia-card--mine" aria-label="论文卡片">
           <div className="px-dia-card__header">
             <span>论文概览 · {activePaperCard?.title ?? ''}</span>
-            {activePaperCard && (
+            {activePaperCard && !inheritedCard && (
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <button
                   type="button"
@@ -428,7 +434,7 @@ export function LibraryPanel() {
                 </div>
               )}
 
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+              {!inheritedCard && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                 <input
                   type="text"
                   className="px-custom-instr"
@@ -456,7 +462,7 @@ export function LibraryPanel() {
                 >
                   提交纠正
                 </button>
-              </div>
+              </div>}
             </>
           )}
         </section>
@@ -470,6 +476,7 @@ export function LibraryPanel() {
           </div>
         )}
         {libraryDocs.map((doc) => {
+          const inherited = doc.grant === 'domain' && scope.kind !== 'domain';
           const checked = selectedCompareSources.some(
             (s) => s.resourceId === doc.resourceId && s.revision === doc.revision,
           );
@@ -516,7 +523,7 @@ export function LibraryPanel() {
                   </span>
                   {doc.grant && (
                     <span className="px-nav-item__meta" data-grant={doc.grant}>
-                      {doc.grant === 'project' ? '项目共享' : '仅本对话'}
+                      {doc.grant === 'domain' ? (inherited ? '领域共享 · 只读' : '领域共享') : doc.grant === 'project' ? '项目共享' : '仅本对话'}
                     </span>
                   )}
                   <span className="px-nav-item__meta">
@@ -554,7 +561,7 @@ export function LibraryPanel() {
                   <Columns2 size={12} />
                   <span>右侧并读</span>
                 </button>
-                {host.paperCard && (
+                {host.paperCard && (!inherited || (doc.stage !== 'registered' && doc.stage !== 'indexed')) && (
                   <>
                     <button
                       type="button"
@@ -571,7 +578,7 @@ export function LibraryPanel() {
                         {doc.stage === 'registered' || doc.stage === 'indexed' ? '初读建卡' : '查看卡片'}
                       </span>
                     </button>
-                    {doc.stage === 'deep' && (
+                    {!inherited && doc.stage === 'deep' && (
                       <button
                         type="button"
                         className="px-btn"
@@ -589,13 +596,13 @@ export function LibraryPanel() {
                     )}
                   </>
                 )}
-                {host.revokeSource && (
+                {host.revokeSource && !inherited && (
                   <button
                     type="button"
                     className="px-btn"
                     disabled={libraryLoading}
                     onClick={() => void revokeLibrarySource(doc.resourceId)}
-                    title="撤销当前项目或对话对该资料的访问授权"
+                    title="撤销当前空间或对话对该资料的访问授权"
                   >
                     <ShieldOff size={12} />
                     <span>撤销授权</span>

@@ -60,23 +60,41 @@ export function openLibrary(options: HostOptions, store: HistoryStore, workspace
       PRIMARY KEY(conversation,resource,revision));
     CREATE INDEX IF NOT EXISTS by_path ON editions(conversation,path,current);
   `);
-  function library(id: string): DocumentInfo[] {
+  function sharedGrant(id: string) {
+    return store.scope(id).kind === "domain" ? "domain" : "project";
+  }
+  // Keep the index/card owner separate from public document metadata. Each
+  // linked domain has its own index, even when paper names are identical.
+  function records(id: string) {
     store.conversation(id);
-    const docs: DocumentInfo[] = db.prepare(`SELECT conversation,info,current FROM editions
-      WHERE conversation IN (?,?) AND resource NOT IN (SELECT resource FROM revoked_sources) ORDER BY rowid DESC`)
-      .all(id,store.projectLibrary(id)??null).map(row=>({...JSON.parse(String(row.info)),current:!!row.current,
-        grant:row.conversation===id?"conversation":"project"}));
+    const shared = store.projectLibrary(id);
+    const grants = new Map<string, DocumentInfo["grant"]>([[id, "conversation"]]);
+    if (shared) grants.set(shared, sharedGrant(id));
+    for (const owner of store.domainLibraries(id)) grants.set(owner, "domain");
+    const entries: { ownerId: string; doc: DocumentInfo }[] = db.prepare(`SELECT conversation,info,current FROM editions
+      WHERE conversation IN (SELECT value FROM json_each(?))
+      AND resource NOT IN (SELECT resource FROM revoked_sources) ORDER BY rowid DESC`)
+      .all(JSON.stringify([...grants.keys()])).map(row => {
+        const ownerId = String(row.conversation);
+        const grant = grants.get(ownerId);
+        return { ownerId, doc: { ...JSON.parse(String(row.info)), current: !!row.current, grant } };
+      });
     for (const legacy of store.listSources(id)) {
-      if (!docs.some(doc => doc.resourceId===legacy.resourceId) && !revoked(legacy.resourceId)) {
-        docs.push({...legacy, stage:"registered",current:true,format:format(legacy.title),indexedPages:0});
+      if (!entries.some(({ doc }) => doc.resourceId===legacy.resourceId) && !revoked(legacy.resourceId)) {
+        entries.push({ ownerId: id, doc: {...legacy, stage:"registered",current:true,format:format(legacy.title),indexedPages:0} });
       }
     }
-    return docs;
+    return entries;
+  }
+  function library(id: string) {
+    return records(id).map(entry => entry.doc);
+  }
+  function requireLocal(id: string, ownerId: string) {
+    if (id !== ownerId && store.projectLibrary(id) !== ownerId) {
+      throw Error("领域共享资料只读，请在原领域中修改。");
+    }
   }
   const revoked=(resource:string)=>!!db.prepare("SELECT 1 FROM revoked_sources WHERE resource=?").get(resource);
-  function owner(id:string,doc:DocumentInfo) {
-    return doc.grant==="project" ? store.projectLibrary(id)! : id;
-  }
   async function bind(id: string, path: string, refresh: boolean): Promise<DocumentInfo | null> {
     const info = await lstat(path);
     if (!info.isFile() || await realpath(path) !== path) throw new Error("资料路径已变化，请重新选择。");
@@ -126,12 +144,13 @@ export function openLibrary(options: HostOptions, store: HistoryStore, workspace
   }
   async function searchSources(id: string, {query,sources}: SearchInput, rankAcrossLibrary = false) {
     const start=performance.now();
-    const allowed = library(id).filter(doc=> doc.stage!=="failed" &&
+    const entries = records(id).filter(({doc})=> doc.stage!=="failed" &&
       (sources.length ? sources.some(s=>same(s,doc)) : doc.current));
+    const allowed = entries.map(entry => entry.doc);
     for(const doc of allowed.filter(d=>d.stage==="registered" && !d.grant && d.pages)) {
       await index.put(id,doc,await workspace.blocks(id,doc));
     }
-    const blocks = await index.candidates([...new Set(allowed.map(doc=>owner(id,doc)))],allowed,query);
+    const blocks = await index.candidates([...new Set(entries.map(entry => entry.ownerId))],allowed,query);
     const recalled=performance.now();
     const result = retrieve({query, sources: rankAcrossLibrary ? [] : sources, blocks});
     const ranked=performance.now();
@@ -143,8 +162,12 @@ export function openLibrary(options: HostOptions, store: HistoryStore, workspace
     async library(id) { return library(id); },
     async importSources(id,mode,grant="conversation") {
       store.conversation(id);
-      const target=grant==="project" ? store.projectLibrary(id,true) : id;
-      if(!target) throw Error("只有项目会话可以授权给项目资料库。");
+      if (grant !== "conversation" && grant !== store.scope(id).kind) {
+        throw Error("只能向当前领域或项目的资料库授权。");
+      }
+      const target = grant === "conversation" ? id : store.projectLibrary(id,true);
+      if(!target) throw Error("当前空间没有可写的共享资料库。");
+      const shared = sharedGrant(id);
       const roots = mode==="refresh"
         ? db.prepare("SELECT conversation,path FROM roots WHERE conversation IN (?,?)").all(id,store.projectLibrary(id)??null)
           .map(row=>({path:String(row.path),ownerId:String(row.conversation)}))
@@ -157,7 +180,7 @@ export function openLibrary(options: HostOptions, store: HistoryStore, workspace
         db.prepare("INSERT OR IGNORE INTO roots VALUES(?,?)").run(ownerId,root);
         for await (const file of files(root)) {
           const doc = await bind(ownerId,file,mode==="refresh");
-          if (doc) changes.push({...doc,grant:ownerId===id?"conversation":"project"});
+          if (doc) changes.push({...doc,grant:ownerId===id ? "conversation" : shared});
         }
       }
       if (mode==="refresh") {
@@ -169,7 +192,9 @@ export function openLibrary(options: HostOptions, store: HistoryStore, workspace
       return changes;
     },
     async revokeSource(id,resourceId) {
-      if(!library(id).some(doc=>doc.resourceId===resourceId)) throw Error("未授权的资料。");
+      const entry = records(id).find(({doc}) => doc.resourceId===resourceId);
+      if(!entry) throw Error("未授权的资料。");
+      requireLocal(id, entry.ownerId);
       db.prepare("INSERT OR IGNORE INTO revoked_sources VALUES(?)").run(resourceId);
     },
     async findInSource(id,ref,query) {
@@ -187,13 +212,20 @@ export function openLibrary(options: HostOptions, store: HistoryStore, workspace
       }
       return {hits,unavailablePages};
     },
-    pageView: (id,ref) => workspace.pageView(id,ref),
-    selectRegion: (id,ref,region) => workspace.selectRegion(id,ref,region),
+    async pageView(id,ref) {
+      store.conversation(id);
+      return workspace.pageView(id,ref);
+    },
+    async selectRegion(id,ref,region) {
+      store.conversation(id);
+      return workspace.selectRegion(id,ref,region);
+    },
     searchSources,
     async paperCard(id,ref,action,correction) {
-      const source = library(id).find(doc=>same(doc,ref) && doc.stage!=="failed");
-      if(!source) throw new Error("当前会话无此资料版本。");
-      const ownerId=owner(id,source);
+      const entry = records(id).find(({doc})=>same(doc,ref) && doc.stage!=="failed");
+      if(!entry) throw new Error("当前会话无此资料版本。");
+      const { doc: source, ownerId } = entry;
+      if (action !== "read") requireLocal(id, ownerId);
       const dir = join(options.dataDir,"视差手稿","知识",ownerId);
       const file = join(dir,source.resourceId+"."+source.revision+".json");
       const previous:PaperCard|null = existsSync(file) ? JSON.parse(await readFile(file,"utf8")) : null;

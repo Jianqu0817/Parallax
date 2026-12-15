@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   Check,
@@ -35,6 +36,7 @@ import type {
 } from '../state/workbenchStore.ts';
 import { SelectionPill } from '../theme/MotionShell.tsx';
 import { XiaoZAvatar } from './XiaoZAvatar.tsx';
+import { ResetLearningDialog } from './ResetLearningDialog.tsx';
 import type { XiaoZResolvedForm } from './XiaoZCompanion.tsx';
 
 function formatScope(scope: Scope, spaces: Space[]): string {
@@ -127,6 +129,7 @@ export function TopBar({ xiaoZForm = 'full', isReadingDense = false }: TopBarPro
 
   const [accessOpen, setAccessOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [faultMode, setFaultMode] = useState<DemoFaultMode>(() => demo?.getFaultMode() ?? 'none');
   const [pickMode, setPickMode] = useState<'demo-paper' | 'queue-notes' | 'broken-paper' | 'cancel'>(
@@ -461,7 +464,8 @@ export function TopBar({ xiaoZForm = 'full', isReadingDense = false }: TopBarPro
           </button>
 
           {settingsOpen && (
-            <div className="px-popover" aria-label="外观设置面板">
+            <div className="px-popover" aria-label="外观设置面板"
+              style={{ maxHeight: 'calc(100dvh - 78px)', overflowY: 'auto' }}>
               <div className="px-popover__title">明暗模式</div>
               <div style={{ display: 'flex', gap: 6 }}>
                 <button
@@ -604,6 +608,17 @@ export function TopBar({ xiaoZForm = 'full', isReadingDense = false }: TopBarPro
                 </button>
               </div>
 
+              {host.resetLearningData && (
+                <button type="button" className="px-btn" aria-haspopup="dialog"
+                  style={{ color: 'var(--color-danger)' }}
+                  onClick={() => {
+                    setSettingsOpen(false);
+                    setResetOpen(true);
+                  }}>
+                  清空学习记录
+                </button>
+              )}
+
               {isDemoMode && demo && (
                 <>
                   <div className="px-popover__title" style={{ marginTop: 4 }}>
@@ -648,6 +663,11 @@ export function TopBar({ xiaoZForm = 'full', isReadingDense = false }: TopBarPro
           )}
         </div>
       </div>
+
+      {resetOpen && host.resetLearningData && createPortal(
+        <ResetLearningDialog reset={() => host.resetLearningData!()} close={() => setResetOpen(false)} />,
+        document.body,
+      )}
 
       {aboutOpen && (
         <div

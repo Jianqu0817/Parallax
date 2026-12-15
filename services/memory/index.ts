@@ -31,25 +31,31 @@ export function openMemory(
   const archive = openArchive(dataDir, db);
   const verify = evidenceReader(store, workspace, dataDir);
   const previews = new Map<string, string>();
-  db.exec("CREATE TABLE IF NOT EXISTS memory_ranges(conversation TEXT PRIMARY KEY, settings TEXT NOT NULL)");
 
   function access(id: string) {
     store.conversation(id);
     const settings = db.prepare("SELECT settings FROM memory_ranges WHERE conversation=?").get(id);
     const range: MemoryRange = settings ? JSON.parse(String(settings.settings)) : { mode: "current" };
+    const domains = store.domainIds(id);
     // Limit file reads before retrieving any snippets, titles or relationship endpoints.
     const rows = db.prepare(`
-      SELECT c.id FROM conversations c JOIN conversations home ON home.id=?
+      SELECT c.id, c.scope->>'kind' AS kind, c.scope->>'id' AS space
+      FROM active_conversations c JOIN active_conversations home ON home.id=?
       LEFT JOIN memory_ranges r ON r.conversation=c.id
       WHERE (c.id=home.id OR coalesce(r.settings->>'mode','current')!='isolated')
       AND CASE ?
         WHEN 'isolated' THEN c.id=home.id
         WHEN 'global' THEN 1
         WHEN 'selected' THEN c.id IN (SELECT value FROM json_each(?))
-        WHEN 'current' THEN c.id=home.id OR (home.scope->>'kind'!='free'
+        WHEN 'current' THEN c.id=home.id OR (c.moved=0 AND (
+          (home.scope->>'kind'!='free'
            AND c.scope->>'kind'=home.scope->>'kind' AND c.scope->>'id'=home.scope->>'id')
-      END`).all(id, range.mode, JSON.stringify(range.mode === "selected" ? range.conversationIds : []));
-    return { range, owners: rows.map(row => String(row.id)) };
+          OR (c.scope->>'kind'='domain' AND c.scope->>'id' IN (SELECT value FROM json_each(?)))))
+      END`).all(id, range.mode, JSON.stringify(range.mode === "selected" ? range.conversationIds : []),
+        JSON.stringify(domains));
+    const inherited = new Set(rows.filter(row => row.kind === "domain" && domains.includes(String(row.space)))
+      .map(row => String(row.id)));
+    return { range, owners: rows.map(row => String(row.id)), inherited };
   }
 
   function writable(id: string) {
@@ -57,7 +63,10 @@ export function openMemory(
   }
 
   async function collect(id: string, inspect?: ReturnType<typeof projectionReader>) {
-    const { range, owners } = access(id);
+    const { range, owners, inherited } = access(id);
+    // Apply the same provenance checks to the memory panel and exports as
+    // to model input. A shared note must not reveal a private paper by proxy.
+    const view = inspect ?? projectionReader(store, id);
     const ledgers = await Promise.all(owners.map(archive.load));
     const retired = new Set(ledgers.flatMap(ledger => ledger.retired));
     const observations: Observation[] = [];
@@ -69,48 +78,51 @@ export function openMemory(
         const { conversationId, at, quote, sourceId } = entry;
         // A private or superseded paper must not be opened just to validate
         // a memory on behalf of a conversation that cannot use that paper.
-        if (inspect && entry.anchor && !inspect.permitted(conversationId, entry.anchor)) continue;
+        if (entry.anchor && !view.permitted(conversationId, entry.anchor)) continue;
         // A restored excerpt is readable, but is not evidence until its original is available.
         const result = ledger.revoked.includes(sourceId) ? null :
           await verify(conversationId, entry, entry.id, at, quote).catch(() => null);
         if (!result || result.item.sourceId !== sourceId || result.item.questionId !== entry.questionId) {
-          items.push({ ...entry, status: "unsupported" });
+          if (!inspect && conversationId === id) items.push({ ...entry, status: "unsupported" });
           continue;
         }
         const { item, observation } = result;
-        if (inspect) {
-          const dependencies = inspect.dependenciesOf(item, result.turn, result.refs);
-          if (dependencies === null || item.at > now) continue;
-          inputs.set(item.id, dependencies);
-        }
+        const dependencies = view.dependenciesOf(item, result.turn, result.refs);
+        if (dependencies === null || item.at > now) continue;
+        inputs.set(item.id, dependencies);
         observations.push(observation);
         if (retired.has(item.id)) item.status = "superseded";
         else if (item.expiresAt !== undefined && item.expiresAt <= now) item.status = "expired";
         items.push(item);
       }
     }
-    const ids = new Set(items.map(item => item.id));
-    const contested = new Set(items.filter(item => item.status === "current").map(item => item.counters));
-    for (const item of items) {
+    const supported = supportedMemoryIds(inputs);
+    const readable = items.filter(item => supported.has(item.id) || item.status === "unsupported");
+    const ids = new Set(readable.map(item => item.id));
+    const contested = new Set(readable.filter(item => item.status === "current").map(item => item.counters));
+    for (const item of readable) {
       if (item.status === "current" && contested.has(item.id)) item.status = "contested";
     }
-    const visible = items.map(item => visibleLinks(item, ids));
-    const supported = inspect ? supportedMemoryIds(inputs) : undefined;
+    const visible = readable.map(item => visibleLinks(item, ids));
     function recall(query: string, budget: number, history: boolean, questionId?: string, measure?: (text: string) => number) {
-      const candidates = observations.filter(row => (!supported || supported.has(row.id)) &&
+      const candidates = observations.filter(row => supported.has(row.id) &&
         (questionId === undefined || row.questionId === questionId));
       return recallMemory(candidates, { query, budget, measure, history, questionId, now, scope: id, additionalScopes: owners,
         superseded: [...retired], includePreferences: !history });
     }
-    const permitted=new Set(visible.filter(item => supported?.has(item.id) &&
+    const permitted=new Set(visible.filter(item => supported.has(item.id) &&
       (item.status === "current" || item.status === "contested")).map(item => item.id));
-    return { range, owners, ledgers, items: visible, recall, permitted };
+    return { range, owners, inherited, ledgers, items: visible, recall, permitted };
   }
 
   async function memory(id: string, query = ""): Promise<MemorySnapshot> {
-    const { range, items, recall } = await collect(id);
+    const { range, items, inherited, recall } = await collect(id);
     const changes: MemorySnapshot["changes"] = [];
     for (const item of items) {
+      if (inherited.has(item.conversationId)) {
+        item.inherited = true;
+        continue;
+      }
       const after = await archive.draft(item);
       if (after === undefined || after === item.text) continue;
       previews.set(id + ":" + item.id, after);
@@ -159,6 +171,9 @@ export function openMemory(
     const withdrawn = new Set([...ledgers.flatMap(l=>l.withdrawn), ...incoming.withdrawn]);
     const restoredByOwner=new Map<string,MemoryItem[]>();
     for (const record of incoming.items) {
+      // An export can include live projections from a linked domain. They
+      // already exist at their origin and need no write access to that domain.
+      if (known.has(record.id) || withdrawn.has(record.id)) continue;
       let owner=id;
       if(record.conversationId!==id && db.prepare("SELECT id FROM conversations WHERE id=?").get(record.conversationId)){
         const origin=store.scope(record.conversationId);
@@ -167,7 +182,6 @@ export function openMemory(
         }
         owner=record.conversationId;
       }
-      if (known.has(record.id) || withdrawn.has(record.id)) continue;
       writable(owner);
       known.add(record.id);
       const restored=restoredByOwner.get(owner)??[];
@@ -202,15 +216,19 @@ export function openMemory(
       if (action.type === "import" || action.type === "export") {
         await transfer(id, action.type);
       } else {
-        const { items, owners } = await collect(id);
+        const { items, owners, inherited } = await collect(id);
         if (action.type === "save") {
           if (!owners.includes(id)) throw new Error("请先把当前会话加入指定范围。");
+          if (items.some(item => item.id === action.item.supersedes && inherited.has(item.conversationId))) {
+            throw new Error("请在原领域中修订共享记忆。");
+          }
           await save(id, action.item, items);
         } else {
           const item = items.find(row => action.type === "revokeSource"
             ? row.sourceId === action.sourceId : "id" in action && row.id === action.id);
           if (!item) throw new Error("当前范围内找不到这条记忆。");
           const owner = item.conversationId;
+          if (inherited.has(owner)) throw new Error("请在原领域中修改共享记忆。");
           writable(owner);
           const ledger = await archive.load(owner);
           if (action.type === "revokeSource") {

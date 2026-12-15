@@ -78,6 +78,10 @@ export function MemoryPanel() {
   const items = allItems.filter((item) => kindFilter === 'all' || item.kind === kindFilter);
   const changes = memorySnapshot?.changes ?? [];
   const questions = researchSnapshot?.questions ?? [];
+  const scope = useWorkbenchStore(s => s.scope);
+  const spaces = useWorkbenchStore(s => s.spaces);
+  const linked = scope.kind !== 'free' && spaces.find(space => space.id === scope.id)?.domainIds?.length;
+  const currentLabel = scope.kind === 'free' ? '仅当前对话' : linked ? '本空间与关联领域' : '当前空间';
   const rangeMode = memorySnapshot?.range.mode ?? 'current';
 
   const setRange = (mode: MemoryRange['mode']) => {
@@ -186,7 +190,7 @@ export function MemoryPanel() {
             {rangeMode === 'isolated'
               ? '完全隔离'
               : rangeMode === 'current'
-                ? '当前对话'
+                ? currentLabel
                 : rangeMode === 'selected'
                   ? '指定对话'
                   : '已授权全局'}
@@ -198,7 +202,7 @@ export function MemoryPanel() {
             {(
               [
                 { mode: 'isolated', label: '完全隔离' },
-                { mode: 'current', label: '仅当前对话' },
+                { mode: 'current', label: currentLabel },
                 { mode: 'selected', label: '指定对话' },
                 { mode: 'global', label: '已授权全局' },
               ] as const
@@ -216,6 +220,13 @@ export function MemoryPanel() {
           </div>
         )}
 
+        {rangeMode === 'current' && (scope.kind === 'domain' || linked) ? (
+          <div className="px-nav-item__meta" style={{ marginTop: 8 }}>
+            {scope.kind === 'domain'
+              ? '关联的课程和项目可以查阅本领域的有效记忆。仅自己使用时，请选「完全隔离」。'
+              : '可查阅所关联领域的有效记忆。要更正或撤回，请回到原领域。'}
+          </div>
+        ) : null}
         {host.updateMemory && rangeMode === 'selected' && conversations.length > 0 && (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 12 }}>
             {conversations.map((c) => {
@@ -489,6 +500,7 @@ export function MemoryPanel() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                     <span className="px-chip">{KIND_LABEL[item.kind]}</span>
                     <span className="px-stage-pill">{item.author}</span>
+                    {item.inherited && <span className="px-nav-item__meta">领域记忆 · 只读</span>}
                     {linkedQuestion && (
                       <span className="px-nav-item__meta">
                         问题：{linkedQuestion.slice(0, 18)}
@@ -572,7 +584,7 @@ export function MemoryPanel() {
                     </button>
                   )}
 
-                  {host.updateMemory && item.status === 'current' && item.kind === 'idea' && (
+                  {host.updateMemory && !item.inherited && item.status === 'current' && item.kind === 'idea' && (
                     <button
                       type="button"
                       className="px-btn"
@@ -587,7 +599,7 @@ export function MemoryPanel() {
                     </button>
                   )}
 
-                  {host.updateMemory && item.kind === 'claim' && item.status !== 'unsupported' && (
+                  {host.updateMemory && !item.inherited && item.kind === 'claim' && item.status !== 'unsupported' && (
                     <button
                       type="button"
                       className="px-btn"
@@ -600,7 +612,7 @@ export function MemoryPanel() {
                     </button>
                   )}
 
-                  {host.updateMemory && item.status !== 'withdrawn' && (
+                  {host.updateMemory && !item.inherited && item.status !== 'withdrawn' && (
                     <button
                       type="button"
                       className="px-btn px-btn--danger"

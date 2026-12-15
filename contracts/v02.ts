@@ -5,7 +5,7 @@ export interface Region { x: number; y: number; width: number; height: number } 
 export type PageRef = SourceRef & { page: number };
 export type Stage = "registered" | "indexed" | "initial" | "deep" | "verified" | "failed";
 export interface DocumentInfo extends SourceInfo {
-  grant?: "conversation" | "project";
+  grant?: "conversation" | "project" | "domain";
   stage: Stage;
   current: boolean;
   status?: string;
@@ -55,7 +55,7 @@ export type BuildCard = (input: { source: SourceInfo; blocks: PageBlock[]; depth
 
 export interface LibraryHost {
   library(id: string): Promise<DocumentInfo[]>; // id = conversationId; includes previous revisions
-  importSources(id: string, mode: "files" | "directory" | "refresh", grant?: "conversation" | "project"): Promise<DocumentInfo[]>;
+  importSources(id: string, mode: "files" | "directory" | "refresh", grant?: "conversation" | "project" | "domain"): Promise<DocumentInfo[]>;
   pageView(id: string, ref: PageRef): Promise<PageView>;
   selectRegion(id: string, ref: PageRef, region: Region): Promise<Anchor>; // quote empty for image only
   searchSources(id: string, request: SearchInput): Promise<SearchResult>;

@@ -7,6 +7,7 @@ export interface MemoryInput {
   stable?:boolean; expiresAt?:number;
 }
 export interface MemoryItem extends MemoryInput {
+  inherited?:boolean; // 关联领域的只读投影
   id:string; conversationId:string; at:number; author:string;
   status:"current"|"superseded"|"contested"|"expired"|"withdrawn"|"unsupported";
   sourceId:string; quote:string;
