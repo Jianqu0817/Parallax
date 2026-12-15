@@ -1,0 +1,32 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "useDefineForClassFields": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": [
+    "src",
+    "../contracts/v0.ts",
+    "../contracts/examples.ts",
+    "../contracts/v02.ts",
+    "../contracts/v02.examples.ts",
+    "../contracts/v03.ts",
+    "../contracts/v03.examples.ts",
+    "../contracts/v04.ts",
+    "../contracts/v04.examples.ts",
+    "../contracts/v05.ts",
+    "../contracts/v05.examples.ts"
+  ]
+}

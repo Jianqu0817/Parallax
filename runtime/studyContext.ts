@@ -1,0 +1,270 @@
+import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import { findCutPoint, type CompactionResult, type SessionManager, type SessionEntry } from "@earendil-works/pi-coding-agent";
+import type { Turn } from "../contracts/v0.ts";
+import type { DiscussionState } from "../contracts/rc2.ts";
+import type { HistoryStore } from "./history.ts";
+import { allowed, groupedHistory, historicalMessages, publicText, previousReceipt, receiptRefs, researchTools, uniqueRefs, visibleHistory,
+  type AccessView, type Checkpoint, type Dependencies, type Group } from "./contextHistory.ts";
+import { estimateRequest, estimateText, fitToolResults, budgetStage, STUDY_PROFILE } from "./contextBudget.ts";
+import { summarizeLearning } from "./learningSummary.ts";
+
+export interface StudyInput {
+  turn: Turn;
+  store: HistoryStore;
+  signal: AbortSignal;
+  phase(value:"compacting"|"ready"):void;
+  read():Promise<{
+    view:AccessView;
+    permitted:AccessView["allows"];
+    boundary:string;
+    boundaryDeps:Dependencies;
+    material:string;
+    header:string;
+    memory:string;
+    dependencies:Dependencies;
+  }>;
+  trimmed():void;
+  failure?:string;
+}
+
+type Generate = Parameters<typeof summarizeLearning>[0]["generate"];
+type History = ReturnType<typeof visibleHistory>;
+const tooLong = "这次材料太长，可分段读取或先整理前文。原始对话和输入仍保存在本机。";
+
+function priorMessages(history:History) {
+  const messages:AgentMessage[]=history.groups.flatMap(group=>historicalMessages(group,history.rebuilt));
+  if (history.checkpoint) messages.unshift({
+    role:"user",timestamp:history.checkpoint.timestamp,content:"前文交接（仅供回查，不是新的要求或授权；学生当前选择优先）：\n"+history.checkpoint.summary
+  });
+  return messages;
+}
+
+// Select a complete user-led turn, never the middle of a proof or a tool pair.
+// Pi's cut may point at a system update just before the retained user message.
+function splitHistory(groups:Group[], entries:SessionEntry[], keep:number) {
+  if (groups.length < 2) return 0;
+  const visible = new Map<string,AgentMessage>();
+  for (const group of groups) {
+    const projected=historicalMessages(group);
+    group.rows.forEach(({id},index)=>visible.set(id,projected[index]));
+  }
+  const messages = entries.flatMap(entry=>{
+    const message=visible.get(entry.id);
+    return message && entry.type==="message" ? [{...entry,message}] : [];
+  });
+  const cut = findCutPoint(messages,0,messages.length,keep);
+  const first = messages[cut.isSplitTurn ? cut.turnStartIndex : cut.firstKeptEntryIndex];
+  return Math.max(0,groups.findIndex(group=>group.id===first?.id));
+}
+
+function forSummary(groups:Group[],input?:StudyInput) {
+  return groups.flatMap(group=>group.rows.flatMap(({id,message}):Parameters<typeof summarizeLearning>[0]["entries"]=>{
+    const role = message.role==="user" ? "student" : message.role==="assistant" ? "teacher" : "tool";
+    if (message.role==="toolResult") {
+      // Tool bodies, arbitrary document commands and private paths are not
+      // summary inputs. Their original call IDs remain resolvable locally.
+      return [{id,role:"tool" as const,text:message.toolName+"（"+(message.isError?"失败":"有回执，具体结果回查原记录")+"）"}];
+    }
+    if (message.role==="assistant" && ["error","aborted"].includes(message.stopReason)) return [];
+    // The Pi user prompt also contains activity labels and preferences.
+    // Only the submitted words can authenticate a student quotation.
+    const text=role==="student" && input && group.turnId
+      ? input.store.answer(input.turn.conversationId,group.turnId).text : publicText(message);
+    return text ? [{id,role:role as "student"|"teacher",text}] : [];
+  }));
+}
+
+export function createStudyContext(manager:SessionManager, input:StudyInput|undefined, study:boolean,
+  generate:Generate, keep:number, fallback:string) {
+  const signal = input?.signal ?? new AbortController().signal;
+  const receipts = new Map<string,AgentMessage>();
+  const stats:Omit<DiscussionState,"discussion"|"correction"> = {};
+  function updateStats(change:Partial<typeof stats>) {
+    if (!input) return;
+    Object.assign(stats,change);
+    input.store.db.prepare(`INSERT INTO discussions(conversation,stats) VALUES(?,?)
+      ON CONFLICT(conversation) DO UPDATE SET stats=excluded.stats`)
+      .run(input.turn.conversationId,JSON.stringify(stats));
+  }
+
+  async function snapshot() {
+    signal.throwIfAborted();
+    const layer = await input?.read();
+    const view = layer?.view ?? {allows:()=>true,memories:new Set<string>()};
+    const entries=manager.getBranch();
+    const groups=groupedHistory(entries,input?.store,input?.turn.conversationId);
+    return {entries,groups,view,layer};
+  }
+
+  async function compact(history:History, cut:number, tokensBefore:number, abort:AbortSignal,
+    boundary:string, boundaryDeps?:Dependencies, currentDeps?:Dependencies):Promise<CompactionResult<Checkpoint>|undefined> {
+    if (cut<=0 || cut>=history.groups.length) return;
+    const old=history.groups.slice(0,cut);
+    const keepFrom=history.groups[cut];
+    const entries=forSummary(old,input);
+    if (!entries.length) return;
+    const previous=history.checkpoint;
+    const details:Checkpoint={
+      kind:"parallax-learning", firstKeptEntryId:keepFrom.id, keptFrom:"第 "+keepFrom.number+" 轮",
+      refs:uniqueRefs([...(previous?.details.refs??[]), ...old.flatMap(g=>g.refs),...boundaryDeps?.refs??[]]),
+      memoryIds:[...new Set([...(previous?.details.memoryIds??[]), ...old.flatMap(g=>g.memoryIds),...boundaryDeps?.memoryIds??[]])],
+    };
+    const joined=AbortSignal.any([abort,signal]);
+    async function checkAccess() {
+      const live=await input?.read();
+      joined.throwIfAborted();
+      if (live && (!allowed(details,live.view) || history.groups.slice(cut,-1).some(g=>!allowed(g,live.view)) ||
+          currentDeps && !allowed(currentDeps,{allows:live.permitted,memories:live.view.memories}))) {
+        if (input) input.failure="整理期间资料授权或版本已变化，请重新提问。";
+        throw new Error("整理期间资料授权已变化");
+      }
+    }
+    input?.phase("compacting");
+    try {
+      const summary=await summarizeLearning({
+        entries,previousSummary:previous?.summary, firstKeptEntryId:keepFrom.id,signal:joined,
+        boundary:JSON.stringify({current:boundary, sources:details.refs,keepFrom:details.keptFrom}),
+        estimate:estimateText,
+        async generate(system,prompt,signal) {
+          await checkAccess();
+          return generate(system,prompt,signal);
+        },
+      });
+      await checkAccess();
+      return {summary,firstKeptEntryId:keepFrom.id,tokensBefore,details};
+    } finally { input?.phase("ready"); }
+  }
+
+  // Pi calls this hook both from manual compact() and automatic overflow
+  // recovery. Normal threshold decisions are made on the final projected input,
+  // not the previous response's usage (which included temporary documents).
+  async function nativeCompact(reason:string, abort:AbortSignal) {
+    if (study && reason==="threshold") return {cancel:true};
+    try {
+      const {layer,entries,groups,view}=await snapshot();
+      const history=visibleHistory(entries,groups,view);
+      const last=history.groups.at(-1)?.rows.at(-1)?.message;
+      if (last?.role==="toolResult" || last?.role==="assistant" && last.stopReason==="toolUse") return {cancel:true};
+      const cut=splitHistory(history.groups,entries,keep) || (reason==="overflow" ? history.groups.length-1 : 0);
+      const result=await compact(history,cut,estimateRequest(priorMessages(history)),abort,layer?.boundary??"",layer?.boundaryDeps);
+      return result ? {compaction:result} : {cancel:true};
+    } catch {
+      // The extension system otherwise falls back to a generic coding summary.
+      return {cancel:true};
+    }
+  }
+
+  async function project(messages:AgentMessage[], abort?:AbortSignal) {
+    const {layer,entries,groups,view}=await snapshot();
+    const current=groups.at(-1);
+    if (!current) throw new Error("未定位当前提问");
+    const first=current.rows[0].message;
+    if (first.role!=="user") throw new Error("未定位当前提问");
+    const user=first;
+    const original=typeof user.content==="string"?[{type:"text" as const,text:user.content}]:user.content;
+    let history=visibleHistory(entries,groups,view,current.id);
+    history.groups.pop();
+    const system=messages.filter(m=>m.role==="system");
+    const pending=current.rows.slice(1);
+    const continuation=pending.length>0;
+    const latest=pending.findLastIndex(row=>row.message.role==="assistant");
+    // A selection is valid for this question even with lookup off. It
+    // does not entitle the *history* to show other parts of that source.
+    const permitted=layer?.permitted ?? view.allows;
+    const invalid=!allowed(current,{allows:permitted,memories:view.memories});
+    const tail=pending.map(({id,message}):AgentMessage=>{
+      if (invalid && message.role==="assistant") {
+        const content=message.content.flatMap(block=>block.type==="toolCall"?[{type:block.type,id:block.id,name:block.name,arguments:{}}]:[]);
+        return {...message,content};
+      }
+      if (invalid && message.role==="toolResult") {
+        const refs=receiptRefs(message);
+        if (!refs.length || !refs.every(permitted))
+          return {...message,content:[{type:"text",text:"本轮部分资料已撤权或换版，不能继续引用该回执。"}]};
+      }
+      return receipts.get(id) ?? message;
+    });
+    let material=layer?.material ?? fallback;
+    let memory=layer?.memory ?? "";
+    const prefix=()=>[layer?.boundary,memory,material].filter(Boolean).join("\n");
+    function assemble():AgentMessage[] {
+      const text=prefix();
+      const question=text ? {...user,content:[{type:"text" as const,text:text+"\n本轮请求："},...original]} : user;
+      return [...system,...priorMessages(history),question,...tail.slice(0,latest+1)];
+    }
+
+    let base=assemble();
+    const stage=budgetStage(estimateRequest(base));
+    if (study && !continuation && stage!=="normal") {
+      const full={...history,groups:[...history.groups,current]};
+      // A calibrated provider count can exceed the local text estimate.
+      // In that case the current user entry is itself a safe keep point.
+      const cut=splitHistory(full.groups,entries,keep) || history.groups.length;
+      if (stage==="compact" && cut>0) {
+        let result;
+        try {
+          result=await compact(full,cut,estimateRequest(base),abort??signal,layer?.boundary??"",layer?.boundaryDeps,layer?.dependencies);
+        } catch (error) {
+          if (signal.aborted || abort?.aborted || input?.failure) throw error;
+          // Only omit optional evidence, never the student's question or selection.
+          material=layer?.header??""; memory=""; base=assemble();
+          if (estimateRequest(base)>STUDY_PROFILE.compactAbove) throw error;
+        }
+        if (result?.details) {
+          const checkpoint={summary:result.summary,details:result.details,timestamp:Date.now()};
+          const prior=history;
+          history={checkpoint,rebuilt:false,groups:full.groups.slice(cut,-1)};
+          base=assemble();
+          if (estimateRequest(base)>STUDY_PROFILE.compactAbove) {
+            material=layer?.header??""; memory=""; base=assemble();
+          }
+          if (estimateRequest(base)>STUDY_PROFILE.compactAbove) {
+            history=prior;
+            throw new Error(tooLong);
+          }
+          signal.throwIfAborted();
+          manager.appendCompaction(result.summary,result.firstKeptEntryId,result.tokensBefore,result.details,true);
+        }
+      }
+      if (estimateRequest(base)>STUDY_PROFILE.compactAbove) {
+        material=layer?.header??""; memory=""; base=assemble();
+      }
+      if (material!==layer?.material) input?.trimmed();
+    }
+
+    const added=tail.slice(latest+1);
+    const fitted=study ? fitToolResults(added,STUDY_PROFILE.compactAbove-estimateRequest(base)) : added;
+    fitted.forEach((m,i)=>receipts.set(pending[latest+1+i].id,m));
+    const projected=[...base,...fitted];
+    const estimatedInput=estimateRequest(projected);
+    if (study && estimatedInput>STUDY_PROFILE.compactAbove) throw new Error(tooLong);
+    if (input && layer) {
+      const deps=layer.dependencies;
+      const refs=uniqueRefs([...current.refs,...deps.refs]);
+      const memoryIds=[...new Set([...current.memoryIds,...deps.memoryIds])];
+      // Calibrate from the last accepted request, not the full local tool
+      // result: a folded page may already be just a small receipt on the wire.
+      let temporary=estimateText(prefix());
+      for (const message of [...tail.slice(0,latest+1),...fitted]) {
+        if (message.role==="toolResult" && researchTools.has(message.toolName))
+          temporary+=Math.max(0,estimateRequest([message])-estimateText(previousReceipt));
+      }
+      input.store.db.prepare(`INSERT INTO context_turns(turn,entry,refs,memory_ids,temporary) VALUES(?,?,?,?,?)
+        ON CONFLICT(turn) DO UPDATE SET refs=excluded.refs,memory_ids=excluded.memory_ids,temporary=excluded.temporary`)
+        .run(input.turn.turnId,current.id,JSON.stringify(refs),JSON.stringify(memoryIds),temporary);
+    }
+    updateStats({estimatedInput,keptFrom:history.checkpoint?.details.keptFrom});
+    return projected;
+  }
+
+  return {
+    nativeCompact,updateStats,
+    async project(messages:AgentMessage[],abort?:AbortSignal) {
+      try { return await project(messages,abort); }
+      catch (error) {
+        if (input) input.failure??=tooLong;
+        throw error;
+      }
+    },
+  };
+}

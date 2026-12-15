@@ -1,0 +1,4297 @@
+version: '1.1'
+total_cards: 250
+cards:
+- card_id: GD_001
+  path: 01_goal_and_decomposition/GD_001_emt_preparation.md
+  title: 期望-误区备课法（EMT）
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - mastery
+  tags:
+  - expectations
+  - misconceptions
+  - curriculum-script
+  - preparation
+  index_summary: 每个深问题预配2-10条期望面与0-5条高频误区，支撑诊断式对话
+- card_id: GD_002
+  path: 01_goal_and_decomposition/GD_002_prerequisite_enhancement.md
+  title: 先备认知增强方案
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - prerequisites
+  - entry-behavior
+  - sequencing
+  index_summary: 新课第一周先测先备缺口并集中纠正3-4小时，单独0.6σ配合ML达1.6σ
+- card_id: GD_003
+  path: 01_goal_and_decomposition/GD_003_three_pathologies.md
+  title: 三痼疾诊断：分割化/碎片化/迁移悖论
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - skill
+  - exam
+  - paper
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - holistic-design
+  - diagnosis
+  - transfer
+  index_summary: 课程蓝图评审时检查分割化/碎片化/迁移悖论三种设计病并修正
+- card_id: GD_004
+  path: 01_goal_and_decomposition/GD_004_four_components.md
+  title: 四成分分工与两类技能分流
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - skill
+  - exam
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - 4c-id
+  - blueprint
+  - supportive-information
+  - procedural-information
+  index_summary: 按创生性/再生性分流技能，分别配支持性信息与即用即学的程序信息
+- card_id: GD_005
+  path: 01_goal_and_decomposition/GD_005_pebble_design_flow.md
+  title: 投石击水设计流程
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - skill
+  - exam
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - design-flow
+  - pebble-in-pond
+  - whole-task
+  index_summary: 先设计典型完整任务作鹅卵石，再逐波展开类别、标准与四成分
+- card_id: GD_006
+  path: 01_goal_and_decomposition/GD_006_ten_components.md
+  title: Dick & Carey 十大系统组件与执行顺序（含修订回流规则）
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - general
+  - skill
+  - exam
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - isd
+  - systematic-design
+  - workflow
+  index_summary: 启动任何系统化教学设计项目时触发，按十大组件顺序推进并把修订设为持续过程而非终点事件
+- card_id: GD_007
+  path: 01_goal_and_decomposition/GD_007_goal_analysis.md
+  title: 目标分析：加涅五领域分类+流程图规范（5-15步/决策菱形/可观察动词）
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - general
+  - skill
+  - exam
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - goal-analysis
+  - gagne
+  - learning-domains
+  index_summary: 拿到教学目标后触发，先归入加涅五领域再画步骤流程图，用步数区间自查颗粒度
+- card_id: GD_008
+  path: 01_goal_and_decomposition/GD_008_subordinate_skills.md
+  title: 从属技能层次分析：递归问句+错误驱动问句+五项完备性自查
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - general
+  - skill
+  - exam
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - instructional-analysis
+  - hierarchy
+  - prerequisites
+  index_summary: 画完目标流程图后触发，对每步递归追问'学它前必须会什么'直到最基础技能
+- card_id: GD_009
+  path: 01_goal_and_decomposition/GD_009_abcd_verbs.md
+  title: ABCD目标编写四要素与可观察行为动词表（含情感目标行为指标化）
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - exam
+  - general
+  mastery_level:
+  - apply
+  tags:
+  - abcd
+  - behavioral-verbs
+  - objective-writing
+  index_summary: 写教学目标时触发，用ABCD四要素+层级动词表把含糊目标改写为可观察可测量
+- card_id: GD_010
+  path: 01_goal_and_decomposition/GD_010_constructive_alignment.md
+  title: 建构性对齐：目标-活动-评估三点一线门控
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - general
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - alignment
+  - assessment
+  - objectives
+  - backward-design
+  index_summary: 三点不对齐即系统性学习失效，用对齐检查表在设计与结课两端门控
+- card_id: GD_011
+  path: 01_goal_and_decomposition/GD_011_five_principles_audit.md
+  title: 五原则体检清单
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - audit
+  - first-principles
+  - course-design
+  index_summary: 任何课程/流程设计定稿前过五原则体检：任务/激活/示范/应用/整合
+- card_id: GD_012
+  path: 01_goal_and_decomposition/GD_012_competency_wording.md
+  title: 素养导向目标与质量描述规范
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  tags:
+  - wording
+  - competency
+  - quality-description
+  - chinese-standard
+  index_summary: 中文目标/质量描述对齐官方句式：素养三维+四问+表现特征刻画
+- card_id: GD_013
+  path: 01_goal_and_decomposition/GD_013_knowledge_taxonomy.md
+  title: 广义知识观三假定：能力=知识、陈述性/程序性知识、广义/狭义技能
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - general
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - knowledge-taxonomy
+  - declarative
+  - procedural
+  index_summary: 定义教学目标或解释'能力培养'时触发，把能力目标翻译为可教的广义知识类型
+- card_id: GD_014
+  path: 01_goal_and_decomposition/GD_014_objective_statement.md
+  title: 目标陈述三技术与三条基本原则（行为目标/内外结合/表现性目标）
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - exam
+  - general
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - objective-statement
+  - behavioral-objectives
+  - mager
+  index_summary: 写教学目标时触发，按对象选三种陈述技术并过'导教导学导测评'三原则检查
+- card_id: GD_015
+  path: 01_goal_and_decomposition/GD_015_two_dim_taxonomy.md
+  title: 修订布卢姆两维分类表定位法（4知识×6认知过程）
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - exam
+  - general
+  mastery_level:
+  - apply
+  tags:
+  - bloom-revised
+  - taxonomy
+  - goal-classification
+  index_summary: 目标归类拿不准时触发，把每条目标放进'知识类型×认知过程'二维表定位格
+- card_id: GD_016
+  path: 01_goal_and_decomposition/GD_016_affective_psychomotor.md
+  title: 情感目标五级（价值内化）与动作技能七级（辛普森）判级标尺
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - general
+  - skill
+  mastery_level:
+  - interest
+  tags:
+  - affective-taxonomy
+  - psychomotor
+  - krathwohl
+  index_summary: 写态度/品德或操作技能目标时触发，用价值内化五级或动作发展七级定位层级
+- card_id: GD_017
+  path: 01_goal_and_decomposition/GD_017_task_analysis.md
+  title: 任务分析三技术：学习层次/程序与信息加工分析/必要条件vs支持性条件
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - general
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - task-analysis
+  - prerequisites
+  - enabling-objectives
+  index_summary: 教学目标已定后触发，用三种分析技术揭示'要学会它必须先会什么'并区分必要与支持性条件
+- card_id: GD_018
+  path: 01_goal_and_decomposition/GD_018_assimilation_modes.md
+  title: 奥苏伯尔三同化模式：上位/下位/并列结合学习的内外条件安排
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - general
+  - exam
+  mastery_level:
+  - apply
+  tags:
+  - assimilation
+  - ausubel
+  - meaningful-learning
+  index_summary: 安排新知识教学条件时触发，判断新知与旧知的上/下/并列关系再配内外条件
+- card_id: GD_019
+  path: 01_goal_and_decomposition/GD_019_task_design.md
+  title: SOLO任务设计四步范式：让回答暴露可判定的结构
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - exam
+  - paper
+  - general
+  mastery_level:
+  - interest
+  - apply
+  tags:
+  - solo
+  - task-design
+  - assessment-design
+  index_summary: 设计需要判SOLO级的任务时触发，按四步把模糊提问改造成结构可判定的任务
+- card_id: GD_020
+  path: 01_goal_and_decomposition/GD_020_primary_secondary.md
+  title: 初级/次级知识分流：什么才可教
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - goal-setting
+  - teachability
+  - domain-specific
+  index_summary: 目标只落在领域特定的次级知识上；通用技能不可直接教只能载体化
+- card_id: GD_021
+  path: 01_goal_and_decomposition/GD_021_planning_errors.md
+  title: 预备错误：备课时写好'他们会错在哪'
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - exam
+  - skill
+  - general
+  mastery_level:
+  - apply
+  tags:
+  - error-anticipation
+  - planning
+  - differentiation
+  - readiness
+  index_summary: 备课时预判错误与分支动作，把现场反应变成计划内选择
+- card_id: GD_022
+  path: 01_goal_and_decomposition/GD_022_objectives_first.md
+  title: 从结果开始+目标四准则：可管控可测算
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - general
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - objectives
+  - backward-planning
+  - measurable
+  - unit-planning
+  index_summary: 先问'结束时学习者能做什么'，目标须可管控/可评估/放首位/最重要
+- card_id: GD_023
+  path: 01_goal_and_decomposition/GD_023_double_plan.md
+  title: 双重规划：按学习者视角备'做什么'
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - general
+  - skill
+  mastery_level:
+  - apply
+  tags:
+  - double-plan
+  - packet
+  - learner-perspective
+  - pacing
+  index_summary: T形备课：教师动作写左边，学习者每时每刻做什么写右边
+- card_id: GD_024
+  path: 01_goal_and_decomposition/GD_024_four_components_blueprint.md
+  title: 4C/ID四组件蓝图：为每个学习任务配齐四类材料
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - skill
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - 4cid
+  - blueprint
+  - whole-task
+  - design
+  index_summary: 复杂技能课程蓝图必须四组件齐备，按任务特征决定各组件内容
+- card_id: GD_025
+  path: 01_goal_and_decomposition/GD_025_task_classes_simplifying_conditions.md
+  title: 任务类排序：简化条件法定义由易到难
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - skill
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - task-classes
+  - sequencing
+  - zpd
+  - scaffolding
+  index_summary: 不从最简部分任务开始而从最简整任务开始，用简化条件划分难度档
+- card_id: GD_026
+  path: 01_goal_and_decomposition/GD_026_skill_hierarchy_decomposition.md
+  title: 技能层级分解：纵向使能关系+横向时序关系
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - skill
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - skill-hierarchy
+  - decomposition
+  - prerequisite
+  - task-analysis
+  index_summary: 从总目标问'需要什么更具体技能'逐层拆解，区分使能与排序两种关系
+- card_id: GD_027
+  path: 01_goal_and_decomposition/GD_027_objectives_classification.md
+  title: 绩效目标四要素与三类技能分拣
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - skill
+  - exam
+  mastery_level:
+  - apply
+  tags:
+  - performance-objectives
+  - recurrent
+  - nonrecurrent
+  - automation
+  index_summary: 每个组成技能写动作动词-条件-工具-标准四要素，再按重复性分类路由组件
+- card_id: GD_028
+  path: 01_goal_and_decomposition/GD_028_reverse_design.md
+  title: 逆向设计三阶段流程与两大误区自查
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - general
+  - skill
+  - exam
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - backward-design
+  - curriculum
+  - alignment
+  - ubd
+  index_summary: 设计任何课程/单元/课时前触发，用三阶段顺序替代'先活动后评估'的习惯路径
+- card_id: GD_029
+  path: 01_goal_and_decomposition/GD_029_big_idea_mining.md
+  title: 大概念挖掘五法：解析标准/圈画名词动词/成对词组/追问模板/三椭圆定级
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - general
+  - skill
+  - exam
+  mastery_level:
+  - interest
+  - apply
+  tags:
+  - big-ideas
+  - standards-analysis
+  - prioritization
+  index_summary: 拿到过载/过泛/过细的内容标准或课程清单时触发，抽出少量可迁移大概念并分三级定优先级
+- card_id: GD_030
+  path: 01_goal_and_decomposition/GD_030_essential_questions.md
+  title: 基本问题：六指标判定与专题/综合问题配对法
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - general
+  - skill
+  - paper
+  mastery_level:
+  - interest
+  - apply
+  tags:
+  - essential-questions
+  - inquiry
+  - curriculum
+  index_summary: 需为单元/课程设定探究锚点时触发，用六指标筛问题并用专题+综合配对形成问题阶梯
+- card_id: GD_031
+  path: 01_goal_and_decomposition/GD_031_understanding_phrasing.md
+  title: 理解目标句式工程：'学生将理解…'完整命题四规则与正反例过滤器
+  target_role: designer
+  category: 01_goal_and_decomposition
+  scenarios:
+  - general
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  tags:
+  - understanding-goals
+  - propositions
+  - curriculum
+  index_summary: 写单元目标时触发，把'主题重述'改造成可检验的完整命题并区分事实与理解
+- card_id: DG_001
+  path: 02_learner_diagnostics/DG_001_feature_by_level.md
+  title: 按学习者水平配对话功能
+  target_role: harness
+  category: 02_learner_diagnostics
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - mastery
+  tags:
+  - personalization
+  - affect
+  - learner-model
+  - feature-selection
+  index_summary: 低知识者配情感支持与代理对话，高知识者上交互模拟，功能按水平路由
+- card_id: DG_002
+  path: 02_learner_diagnostics/DG_002_novice_first.md
+  title: 低经验教师优先受益的配置规则
+  target_role: harness
+  category: 02_learner_diagnostics
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  tags:
+  - heterogeneity
+  - novice
+  - resource-allocation
+  - copilot
+  index_summary: AI辅助配给按教师经验分层：新手全额配、专家按需配，低成本可全量
+- card_id: DG_003
+  path: 02_learner_diagnostics/DG_003_front_end_analysis.md
+  title: 前端分析：绩效分析关系图11问+需求评估三要素（期望-现状-差距）
+  target_role: designer
+  category: 02_learner_diagnostics
+  scenarios:
+  - general
+  - skill
+  mastery_level:
+  - apply
+  tags:
+  - needs-assessment
+  - performance-analysis
+  - gap-analysis
+  index_summary: 被要求'做个培训'时触发，先用11问关系图验证问题根源，再决定训练是否真是解药
+- card_id: DG_004
+  path: 02_learner_diagnostics/DG_004_entry_behaviors.md
+  title: 入门技能（Entry Behaviors）：虚线规则、判定测试与两端错误
+  target_role: designer
+  category: 02_learner_diagnostics
+  scenarios:
+  - general
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  tags:
+  - entry-behaviors
+  - prerequisites
+  - diagnostics
+  index_summary: 层次分析下探到基础技能后触发，用虚线切分'教什么/假设已会什么'并警惕两端假设错误
+- card_id: DG_005
+  path: 02_learner_diagnostics/DG_005_learner_context_analysis.md
+  title: 学习者与情境分析：8项学习者变量+绩效情境4要素+学习情境4要素
+  target_role: designer
+  category: 02_learner_diagnostics
+  scenarios:
+  - general
+  - skill
+  mastery_level:
+  - apply
+  tags:
+  - learner-analysis
+  - context-analysis
+  - arcs
+  index_summary: 目标分析进行中并行触发，收集8+4+4维信息以塑造动机策略、示例选择与媒体决策
+- card_id: DG_006
+  path: 02_learner_diagnostics/DG_006_learner_analysis.md
+  title: 学习者特征分析三维框架：起点能力/动机态度/学习风格与预测题编制
+  target_role: designer
+  category: 02_learner_diagnostics
+  scenarios:
+  - general
+  - exam
+  mastery_level:
+  - apply
+  tags:
+  - learner-analysis
+  - entry-skills
+  - arcs
+  index_summary: 教学设计前触发，从起点能力、动机态度、学习风格三维采集学习者信息并定教学起点
+- card_id: DG_007
+  path: 02_learner_diagnostics/DG_007_novice_not_little_expert.md
+  title: 新手不是小专家：出声思维诊断心智模型差距
+  target_role: teacher
+  category: 02_learner_diagnostics
+  scenarios:
+  - skill
+  - general
+  - exam
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - novice-expert
+  - diagnosis
+  - think-aloud
+  - differentiation
+  index_summary: 学习者说不出解题策略选择理由时，用出声思维定位其心智模型与专家的差距
+- card_id: DG_008
+  path: 02_learner_diagnostics/DG_008_prior_knowledge_activation.md
+  title: 先验知识三档接入：激活、补锚、防误
+  target_role: teacher
+  category: 02_learner_diagnostics
+  scenarios:
+  - general
+  - skill
+  - exam
+  mastery_level:
+  - interest
+  - apply
+  - mastery
+  tags:
+  - prior-knowledge
+  - advance-organizer
+  - diagnosis
+  - scaffolding
+  index_summary: 开新主题前先测先验知识量，按三档选择激活、补锚概念框架或纠正错误先验
+- card_id: DG_009
+  path: 02_learner_diagnostics/DG_009_expertise_reversal_mathemathantic.md
+  title: 专长逆转与mathemathantic效应：按先验量匹配结构与自由度
+  target_role: designer
+  category: 02_learner_diagnostics
+  scenarios:
+  - skill
+  - general
+  - exam
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - expertise-reversal
+  - differentiation
+  - guidance
+  - misconception
+  index_summary: 对同一做法学习者先验不同则效果相反，按先验量反向配置支持与自由度
+- card_id: DG_010
+  path: 02_learner_diagnostics/DG_010_prior_knowledge.md
+  title: 先验知识诊断与干预四分法：激活/弥补/防滥用/纠错误
+  target_role: teacher
+  category: 02_learner_diagnostics
+  scenarios:
+  - general
+  - skill
+  - exam
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - prior-knowledge
+  - diagnostics
+  - misconception
+  index_summary: 开新课前或学生卡壳时触发，先诊断先备的量与质再按四类问题选干预
+- card_id: DG_011
+  path: 02_learner_diagnostics/DG_011_expectancy_value.md
+  title: 期望×价值×环境三维动机诊断矩阵与分型干预
+  target_role: teacher
+  category: 02_learner_diagnostics
+  scenarios:
+  - general
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - motivation
+  - expectancy-value
+  - diagnostics
+  index_summary: 学生不想学时触发，用'有无价值×有无预期×环境支持'三轴定位行为类型再对症干预
+- card_id: DG_012
+  path: 02_learner_diagnostics/DG_012_icap_boundaries.md
+  title: ICAP 失效边界三因子
+  target_role: assessor
+  category: 02_learner_diagnostics
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - mastery
+  tags:
+  - boundary-conditions
+  - assessment
+  - domain-fit
+  - icap
+  index_summary: 浅测验/无理据领域/缺图式主题会覆盖ICAP预测，判档前先查三因子
+- card_id: DG_013
+  path: 02_learner_diagnostics/DG_013_tutor_grade_routing.md
+  title: 师资×年级×科目分层路由
+  target_role: harness
+  category: 02_learner_diagnostics
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - mastery
+  tags:
+  - routing
+  - grade-level
+  - subject
+  - expectation
+  index_summary: 阅读辅导价值窗口在低龄，数学可后移；按学段调预期与配置
+- card_id: DG_014
+  path: 02_learner_diagnostics/DG_014_hcs_vs_solo.md
+  title: 评回答不评人：HCS与SOLO的区分及其证据门控含义
+  target_role: teacher
+  category: 02_learner_diagnostics
+  scenarios:
+  - exam
+  - skill
+  - general
+  mastery_level:
+  - interest
+  - apply
+  tags:
+  - solo
+  - diagnostics
+  - no-labeling
+  index_summary: 想给学习者'定能力档次'时触发，把判断锚定在单次回答结构上，防止以结构预测一切
+- card_id: DG_015
+  path: 02_learner_diagnostics/DG_015_expertise_reversal.md
+  title: 专家逆转效应判定与策略切换
+  target_role: designer
+  category: 02_learner_diagnostics
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - mastery
+  tags:
+  - expertise-reversal
+  - adaptive
+  - fading
+  - diagnosis
+  index_summary: 检测学习者专长增长后撤样例撤引导：对新手有效的招对老手反转
+- card_id: DG_016
+  path: 02_learner_diagnostics/DG_016_excavate_error.md
+  title: 挖掘错误三层法：保持进度/轻度/深度
+  target_role: teacher
+  category: 02_learner_diagnostics
+  scenarios:
+  - exam
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - error-analysis
+  - reteach
+  - diagnosis
+  - prioritization
+  index_summary: 对发现的错误分级处置：私下补、当堂快纠、整体重教
+- card_id: DG_017
+  path: 02_learner_diagnostics/DG_017_if_then_malrules.md
+  title: IF-THEN规则库与malrule诊断：错误即规则错配
+  target_role: designer
+  category: 02_learner_diagnostics
+  scenarios:
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  tags:
+  - if-then-rules
+  - malrules
+  - error-analysis
+  - diagnosis
+  index_summary: 重复技能拆成IF-THEN规则后，用malrule库把反复错误翻译成可纠正的错误规则
+- card_id: DG_018
+  path: 02_learner_diagnostics/DG_018_misconception_rescue.md
+  title: 误解诊断与急救：误解≠无知，是貌似合理的错误迁移
+  target_role: teacher
+  category: 02_learner_diagnostics
+  scenarios:
+  - exam
+  - skill
+  - paper
+  mastery_level:
+  - interest
+  - apply
+  - mastery
+  tags:
+  - misconception
+  - diagnostics
+  - pseudo-understanding
+  index_summary: 学生答错但答得'像回事'时触发，先诊断误解类型再纠正，防止强化错误或抑制尝试
+- card_id: DG_019
+  path: 02_learner_diagnostics/DG_019_interactivity_over_experience.md
+  title: 导师经验≠效果：交互性才是关键
+  target_role: designer
+  category: 02_learner_diagnostics
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  tags:
+  - tutor-expertise
+  - interactivity
+  - evaluation
+  index_summary: 专家导师更互动但增益未必更高：系统优化交互行为而非人设资历
+- card_id: PP_001
+  path: 03_pedagogical_patterns/PP_001_mastery_loop.md
+  title: 掌握学习反馈-纠正循环
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - mastery-learning
+  - formative-assessment
+  - cycle
+  index_summary: 每2-3周跑形成性测→反馈纠正→平行复测循环，80%达标才放行
+- card_id: PP_002
+  path: 03_pedagogical_patterns/PP_002_two_sigma_variables.md
+  title: 2σ立论与可变变量菜单
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - mastery
+  tags:
+  - effect-size
+  - variables
+  - expectation
+  - time-on-task
+  index_summary: 辅导2σ/ML1σ立论；按效应量菜单选2-3个可变变量叠加改造教学
+- card_id: PP_003
+  path: 03_pedagogical_patterns/PP_003_sequencing_principles.md
+  title: 排序三原则：复杂度/多样性/先整体后局部
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - skill
+  - exam
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - sequencing
+  - curriculum
+  - transfer
+  index_summary: 任务序列按复杂度递增、多样性递增、先整体后局部三原则编排
+- card_id: PP_004
+  path: 03_pedagogical_patterns/PP_004_human_ai_architecture.md
+  title: Human-AI 助教架构：AI对教师说话
+  target_role: harness
+  category: 03_pedagogical_patterns
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - architecture
+  - human-ai
+  - copilot
+  - agency
+  index_summary: AI实时建议只发给教师端，教师可编辑重生成，学生最终仍由人执教
+- card_id: PP_005
+  path: 03_pedagogical_patterns/PP_005_strategy_components.md
+  title: 教学策略五组件+加涅九事件+内容排序三例外
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - general
+  - skill
+  - exam
+  mastery_level:
+  - apply
+  tags:
+  - instructional-strategy
+  - gagne-nine-events
+  - clustering
+  index_summary: 分析与目标完成后触发，用五组件框架铺学习事件并按'自底向上'排内容序、按五因素定聚类大小
+- card_id: PP_006
+  path: 03_pedagogical_patterns/PP_006_mode_switch.md
+  title: 以教为主/以学为主/学教并重三种结构的切换规则（双主模式分支判据）
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - general
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - dual-subject
+  - mode-selection
+  - constructivism
+  index_summary: 选择教学模式时触发，用'教学内容与认知结构变量'判据决定走传递-接受还是发现式分支
+- card_id: PP_007
+  path: 03_pedagogical_patterns/PP_007_teacher_led_strategies.md
+  title: 以教为主策略库：先行组织者/五环节/九段/掌握学习的选择要点
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - general
+  - exam
+  mastery_level:
+  - apply
+  tags:
+  - teacher-led
+  - advance-organizer
+  - nine-events
+  - mastery-learning
+  index_summary: 选以教为主策略时触发，按四种经典模式各自适用条件组合使用并注意其理论前提
+- card_id: PP_008
+  path: 03_pedagogical_patterns/PP_008_scaffolding.md
+  title: 支架式教学五环节与支架类型（ZPD定位+攀升+撤除）
+  target_role: teacher
+  category: 03_pedagogical_patterns
+  scenarios:
+  - skill
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - scaffolding
+  - zpd
+  - constructivism
+  index_summary: 学生独立做不了、指导下能做时触发，按ZPD搭概念框架并五环节推进最终撤除支架
+- card_id: PP_009
+  path: 03_pedagogical_patterns/PP_009_anchored_random.md
+  title: 抛锚式与随机进入教学：流程要点与适用边界
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - general
+  - skill
+  mastery_level:
+  - apply
+  tags:
+  - anchored-instruction
+  - random-access
+  - constructivism
+  index_summary: 需要真实问题驱动或多视角重访同一内容时触发，按抛锚五步或随机进入五步组织教学
+- card_id: PP_010
+  path: 03_pedagogical_patterns/PP_010_heuristic.md
+  title: 启发式教学（不愤不启）与顾泠沅六步变式回授策略
+  target_role: teacher
+  category: 03_pedagogical_patterns
+  scenarios:
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  tags:
+  - heuristic
+  - variation-practice
+  - feedback-loop
+  index_summary: 数学等理科课堂触发，等'愤悱'状态再启发，用六步循环把尝试-归纳-变式-回授串成闭环
+- card_id: PP_011
+  path: 03_pedagogical_patterns/PP_011_work_forwards_cognitive_load.md
+  title: 禁止手段-目标分析：让新手向前工作而非倒推
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - cognitive-load
+  - problem-solving
+  - design
+  - novice
+  index_summary: 设计新手任务时禁止要求倒推解题，改为前置必备知识+向前求解的任务设计
+- card_id: PP_012
+  path: 03_pedagogical_patterns/PP_012_interleaving_variability.md
+  title: 混排练习：用 ABCBCAACB 替代 AAABBBCCC
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - interleaving
+  - variability
+  - practice
+  - transfer
+  index_summary: 同类题型批量刷题会阻断策略选择练习，改用混合交替的题组安排
+- card_id: PP_013
+  path: 03_pedagogical_patterns/PP_013_direct_instruction_evidence.md
+  title: 直接教学正名：14条操作清单与'是/不是'边界
+  target_role: teacher
+  category: 03_pedagogical_patterns
+  scenarios:
+  - general
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - direct-instruction
+  - explicit-teaching
+  - checklist
+  index_summary: 显性教学不是灌输照抄，按14条清单执行高成功率的直接教学循环
+- card_id: PP_014
+  path: 03_pedagogical_patterns/PP_014_knowledge_organization.md
+  title: 知识组织方式决定提取与应用：帮学生建立'专家式'关联结构
+  target_role: teacher
+  category: 03_pedagogical_patterns
+  scenarios:
+  - general
+  - exam
+  - paper
+  mastery_level:
+  - apply
+  tags:
+  - knowledge-organization
+  - schema
+  - transfer
+  index_summary: 学生'都记住了但不会用/考不出'时触发，检查其知识组织维度并示范更有用的组织框架
+- card_id: PP_015
+  path: 03_pedagogical_patterns/PP_015_goal_directed_practice.md
+  title: 目标导向练习四要素：可测目标/恰当难度/足够练习量/教学支架
+  target_role: teacher
+  category: 03_pedagogical_patterns
+  scenarios:
+  - skill
+  - exam
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - practice
+  - deliberate-practice
+  - difficulty-calibration
+  index_summary: 设计练习任务时触发，用四要素校准练习质量，防'练了但无效'与'低量低质'
+- card_id: PP_016
+  path: 03_pedagogical_patterns/PP_016_expert_teacher_signals.md
+  title: 专家教师13特征：区分专家与只是有经验者
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - general
+  - skill
+  mastery_level:
+  - interest
+  - apply
+  tags:
+  - expertise
+  - teacher-quality
+  - self-check
+  index_summary: 以13条专家特征清单为AI辅导行为标尺，三条最强判别项优先落实
+- card_id: PP_017
+  path: 03_pedagogical_patterns/PP_017_pebble_first_principles.md
+  title: 鹅卵石设计法：从真实任务出发的第一教学原则
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - skill
+  - general
+  mastery_level:
+  - apply
+  tags:
+  - first-principles
+  - whole-task
+  - design
+  - transfer
+  index_summary: 目标清单式课程碎片化，从一颗完整真实任务涟漪式展开设计
+- card_id: PP_018
+  path: 03_pedagogical_patterns/PP_018_bruner_three_modes.md
+  title: 布鲁纳三表征：动作-图像-符号的讲解降维链
+  target_role: teacher
+  category: 03_pedagogical_patterns
+  scenarios:
+  - general
+  - skill
+  - exam
+  mastery_level:
+  - apply
+  tags:
+  - representation
+  - spiral-curriculum
+  - explanation
+  - concrete
+  index_summary: 抽象讲解学习者听不懂时，按动作→图像→符号链降维重讲
+- card_id: PP_019
+  path: 03_pedagogical_patterns/PP_019_desirable_difficulties.md
+  title: 合意困难：练习期表现下降≠学习退步
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - exam
+  - skill
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - desirable-difficulties
+  - spacpract
+  - retrieval
+  - retention
+  index_summary: 直觉与当下表现误导教学判断，按四类合意困难重排练习条件
+- card_id: PP_020
+  path: 03_pedagogical_patterns/PP_020_perceptual_learning_module.md
+  title: 感知学习模块：快节奏刷例分辨法
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - skill
+  - general
+  mastery_level:
+  - apply
+  tags:
+  - perceptual-learning
+  - discrimination
+  - drill-format
+  - pattern-recognition
+  index_summary: 对易混对象做快速海量例题分辨刷练，先有感觉后补原理
+- card_id: PP_021
+  path: 03_pedagogical_patterns/PP_021_problem_centered.md
+  title: 问题中心与任务递进
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - problem-centered
+  - whole-task
+  - progression
+  index_summary: 以真实问题为载体重组内容，开场展示完整任务并按难度递进
+- card_id: PP_022
+  path: 03_pedagogical_patterns/PP_022_practice_consistency.md
+  title: 应用练习一致性映射
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - practice
+  - assessment-alignment
+  - variability
+  index_summary: 练习类型必须映射知识类型：教概念配分辨新例，教原理配预测说理
+- card_id: PP_023
+  path: 03_pedagogical_patterns/PP_023_dosage_rule.md
+  title: 剂量规则：≥3次/周
+  target_role: harness
+  category: 03_pedagogical_patterns
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - dosage
+  - scheduling
+  - frequency
+  index_summary: 辅导排课每周≥3次才有大效应；每周1次无证据，频率优先于时长
+- card_id: PP_024
+  path: 03_pedagogical_patterns/PP_024_ratio_and_scheduling.md
+  title: 师生比与课内排期规则
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  tags:
+  - ratio
+  - scheduling
+  - in-school
+  index_summary: 1:1效应最大，规模受限时1:3仍可；辅导嵌入课内优于课后
+- card_id: PP_025
+  path: 03_pedagogical_patterns/PP_025_three_stage_model.md
+  title: 广义知识学习三阶段模型与变式练习转化条件
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - general
+  - skill
+  - exam
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - learning-stages
+  - variability-practice
+  - knowledge-conversion
+  index_summary: 编排教学过程时触发，按'习得→巩固与转化→迁移应用'三阶段排步骤并以变式练习驱动知识到技能
+- card_id: PP_026
+  path: 03_pedagogical_patterns/PP_026_six_steps.md
+  title: 六步三段两分支教学过程模型（广义知识学与教通用流程）
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - general
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - teaching-process
+  - six-steps
+  - two-branches
+  index_summary: 设计一堂课完整流程时触发，前四步共性、第五步按知识类型分陈述/程序两支、第六步分别查保持或迁移
+- card_id: PP_027
+  path: 03_pedagogical_patterns/PP_027_guided_to_independent.md
+  title: 引导→独立练习衔接规则
+  target_role: teacher
+  category: 03_pedagogical_patterns
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - guided-practice
+  - independence
+  - monitoring
+  index_summary: 正确率达标才放手独立练习，同主题变式，介入≤30秒只给最小提示
+- card_id: PP_028
+  path: 03_pedagogical_patterns/PP_028_weekly_monthly_review.md
+  title: 周月复习调度
+  target_role: harness
+  category: 03_pedagogical_patterns
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - scheduling
+  - review
+  - retention
+  - spaced
+  index_summary: 课程状态机按每周/每月固定节奏调度复习与周测，错题回填每日队列
+- card_id: PP_029
+  path: 03_pedagogical_patterns/PP_029_plus_one.md
+  title: 加一策略：教学内容与反馈定位在学习者当前档位之上一级
+  target_role: teacher
+  category: 03_pedagogical_patterns
+  scenarios:
+  - skill
+  - general
+  - exam
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - solo
+  - plus-one
+  - scaffolding
+  index_summary: 确定讲解与反馈层次时触发，按学习者当前SOLO档位加一级教学，过高无人听懂过低无增长
+- card_id: PP_030
+  path: 03_pedagogical_patterns/PP_030_load_categories.md
+  title: 三类认知负荷操作判据与处置分支
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - cognitive-load
+  - diagnosis
+  - intrinsic
+  - extraneous
+  index_summary: 学习者过载时先判内在还是外在负荷：改内容/改专长 or 改呈现
+- card_id: PP_031
+  path: 03_pedagogical_patterns/PP_031_material_integration.md
+  title: 分裂注意/冗余：材料整合规则
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  tags:
+  - material-design
+  - split-attention
+  - redundancy
+  index_summary: 多源信息必须空间/时间整合；自含冗余源直接删除一个
+- card_id: PP_032
+  path: 03_pedagogical_patterns/PP_032_at_bats.md
+  title: 练习再练习（At Bats）：十次二十次而非两三次
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - skill
+  - exam
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - repetition
+  - practice-volume
+  - fluency
+  - varied-forms
+  index_summary: 技能掌握靠大量重复，配变体形式与拔高题，练到独立完成
+- card_id: PP_033
+  path: 03_pedagogical_patterns/PP_033_transfer_paradox.md
+  title: 迁移悖论：对特定目标最有效的方法常损害迁移
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - skill
+  - exam
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - transfer
+  - holistic-design
+  - generalization
+  - trade-off
+  index_summary: 孤立目标速成法与迁移目标相冲突，设计时以一般性目标优先并预留额外时间
+- card_id: PP_034
+  path: 03_pedagogical_patterns/PP_034_support_gradient_formats.md
+  title: 支持梯度五格式：从案例研究滑向常规任务
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - skill
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - scaffolding
+  - task-support
+  - fading
+  - worked-examples
+  index_summary: 同一任务类内用五种内建支持格式实现从全解到无解的撤除梯度
+- card_id: PP_035
+  path: 03_pedagogical_patterns/PP_035_problem_solving_guidance.md
+  title: 过程指导四形式：示范/工作单/绩效约束/导师
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - skill
+  - general
+  mastery_level:
+  - apply
+  tags:
+  - modeling-examples
+  - process-worksheet
+  - performance-constraints
+  - heuristics
+  index_summary: 支持只给解，过程指导才管过程，四形式按指导量从高到低选配
+- card_id: PP_036
+  path: 03_pedagogical_patterns/PP_036_variability_interleaving.md
+  title: 变异性×情境干扰：任务库维度与随机排布
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - skill
+  - exam
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - variability
+  - contextual-interference
+  - interleaving
+  - induction
+  index_summary: 任务要在真实世界的各维度上变异且随机排布，干扰促进抽象泛化与分辨
+- card_id: PP_037
+  path: 03_pedagogical_patterns/PP_037_sap_domain_model.md
+  title: SAP与领域模型：策略怎么走+领域怎么组织
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - sap
+  - domain-model
+  - cognitive-strategy
+  - mental-model
+  index_summary: SAP给阶段+经验规则管怎么做，领域模型给概念/结构/因果管为什么，二者互不替代
+- card_id: PP_038
+  path: 03_pedagogical_patterns/PP_038_part_task_overlearning.md
+  title: 专项操练与过度学习：自动化三策略与立项判据
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  tags:
+  - part-task-practice
+  - overlearning
+  - automaticity
+  - drill
+  index_summary: 只对需自动化的重复性技能立项专项操练，用三策略把准确练成快而稳
+- card_id: PP_039
+  path: 03_pedagogical_patterns/PP_039_whereto.md
+  title: WHERETO七要素设计检查表
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - general
+  - skill
+  mastery_level:
+  - apply
+  tags:
+  - whereto
+  - lesson-design
+  - engagement
+  index_summary: 学习计划成型后触发，用W-H-E-R-E-T-O七要素逐项审查设计的方向感、吸引力与差异化
+- card_id: PP_040
+  path: 03_pedagogical_patterns/PP_040_granularity_plateau.md
+  title: 交互粒度与效应平台
+  target_role: designer
+  category: 03_pedagogical_patterns
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - mastery
+  tags:
+  - granularity
+  - effect-size
+  - interaction-design
+  index_summary: 交互粒度降到步级后效应达0.76平台，再细化收益递减，校准系统设计
+- card_id: PP_041
+  path: 03_pedagogical_patterns/PP_041_macro_micro_adaptivity.md
+  title: 宏/微适配双轨分工
+  target_role: harness
+  category: 03_pedagogical_patterns
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - mastery
+  tags:
+  - adaptivity
+  - task-selection
+  - scaffolding
+  - architecture
+  index_summary: AI管宏适配选题排程，对话层管微适配支架反馈，两轨各司其职
+- card_id: MS_001
+  path: 04_tutor_micro_skills/MS_001_five_step_cycle.md
+  title: 5步对话循环框架
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - dialogue-cycle
+  - socratic
+  - tutoring
+  index_summary: 主问题→学生答→短反馈→联合改进覆盖期望→检查题收口的对话主循环
+- card_id: MS_002
+  path: 04_tutor_micro_skills/MS_002_deep_questions.md
+  title: 深度推理问题六类
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - paper
+  - general
+  - skill
+  mastery_level:
+  - apply
+  tags:
+  - questioning
+  - deep-reasoning
+  - why-how
+  index_summary: 用因果/后果/目标/使能/解释/反事实六类Why-How问题引出深度解释
+- card_id: MS_003
+  path: 04_tutor_micro_skills/MS_003_feedback_triad.md
+  title: 三态短反馈与效应分层
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - feedback
+  - short-feedback
+  - correction
+  index_summary: 反馈用正/中/负三态短句+具体指向；学习增益按测验类型分层记录
+- card_id: MS_004
+  path: 04_tutor_micro_skills/MS_004_visible_thinking.md
+  title: 专家思维外显化示范（含挣扎）
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - skill
+  - exam
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - modeling
+  - think-aloud
+  - sense-of-struggle
+  index_summary: 示范认知任务时连卡壳与自我纠正一起外显，让专家思维可见
+- card_id: MS_005
+  path: 04_tutor_micro_skills/MS_005_diagnosis_first_fading.md
+  title: 诊断先行的脚手架与撤除
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - scaffolding
+  - fading
+  - diagnosis
+  index_summary: 支架给撤必须先诊断困难点，凭证据逐步撤而非按时间表
+- card_id: MS_006
+  path: 04_tutor_micro_skills/MS_006_articulation.md
+  title: 表达：让知识出声
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - articulation
+  - explain
+  - constructive
+  index_summary: 让学习者出声解释或当评审，把内隐知识言语化并暴露缺口
+- card_id: MS_007
+  path: 04_tutor_micro_skills/MS_007_abstracted_replay.md
+  title: 反思：抽象回放对比
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - skill
+  - exam
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - reflection
+  - replay
+  - self-monitoring
+  index_summary: 复盘时把决策序列与专家序列并排对比，提炼个人监控规则
+- card_id: MS_008
+  path: 04_tutor_micro_skills/MS_008_strategy_pool.md
+  title: 实时建议优选/不优选策略池
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - strategy-pool
+  - hinting
+  - probing
+  - anti-patterns
+  index_summary: 卡壳时从优选池选招：引导提问/提示/样例/类似题；禁送答案与裸重试
+- card_id: MS_009
+  path: 04_tutor_micro_skills/MS_009_collaboration.md
+  title: 协作学习五策略与讨论引导四要点（ZPD边界提问法）
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - general
+  - skill
+  mastery_level:
+  - apply
+  tags:
+  - collaboration
+  - discussion
+  - questioning
+  index_summary: 组织协作学习时触发，按五策略选型并用'站在ZPD边界上提问'规则引导讨论
+- card_id: MS_010
+  path: 04_tutor_micro_skills/MS_010_deep_processing_moves.md
+  title: 深加工七动作：把浅层复述升级为精细加工
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - general
+  - exam
+  - paper
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - deep-processing
+  - elaboration
+  - retention
+  - study-skills
+  index_summary: 学习者只会复述定义时，用七个深加工动作提升加工深度与保持率
+- card_id: MS_011
+  path: 04_tutor_micro_skills/MS_011_self_efficacy_anxiety.md
+  title: 焦虑降载：建模+模拟暴露替代空洞打气
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - self-efficacy
+  - anxiety
+  - modeling
+  - exposure
+  index_summary: 任务焦虑源自预期放大与回避，用示范应对方式加限时模拟降低焦虑
+- card_id: MS_012
+  path: 04_tutor_micro_skills/MS_012_scaffolding_fading.md
+  title: 脚手架三律：贴近ZPD、只给所需、达标即撤
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - skill
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - scaffolding
+  - zpd
+  - fading
+  - contingency
+  index_summary: 支架过松学习者沉底、过硬学习者窒息，按三律给出恰量支持并按时撤除
+- card_id: MS_013
+  path: 04_tutor_micro_skills/MS_013_bloom_tutoring_random_feedback.md
+  title: 随机取样诊断：别被自信信号代表全局
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - general
+  - exam
+  mastery_level:
+  - apply
+  tags:
+  - mastery-learning
+  - diagnosis
+  - feedback
+  - sampling
+  index_summary: 会诊只听积极信号会造成误判，用随机抽查与全员探测逼近一对一效果
+- card_id: MS_014
+  path: 04_tutor_micro_skills/MS_014_three_loop_feedback.md
+  title: 三环反馈：从纠错单环升级到认识论三环
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - feedback
+  - feed-forward
+  - epistemic
+  - dialogue
+  index_summary: 对错判断信息量最低，按单环双环三环逐级升级反馈深度
+- card_id: MS_015
+  path: 04_tutor_micro_skills/MS_015_feedback_rules.md
+  title: 有效反馈四规则：具体/限量/可使用/时机服从目标
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - skill
+  - exam
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - feedback
+  - formative
+  - micro-skills
+  index_summary: 批改或口头点评时触发，用四规则把反馈变成'地图'而非判决，防笼统与过载两个极端
+- card_id: MS_016
+  path: 04_tutor_micro_skills/MS_016_practice_feedback_loop.md
+  title: 练习-反馈循环与'舒适区练习'诊断（时间花在哪了）
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - skill
+  - exam
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - practice-loop
+  - deliberate-practice
+  - diagnostics
+  index_summary: 练习投入与产出不匹配时触发，查学生把时间花在哪并按三特征重组练习-反馈闭环
+- card_id: MS_017
+  path: 04_tutor_micro_skills/MS_017_generative_learning_eight.md
+  title: 生成学习八技：让学习者对材料做认知加工产出
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - general
+  - paper
+  - exam
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - generative-learning
+  - select-organize-integrate
+  - active-processing
+  index_summary: 被动听讲后放任自流必退回重读划线，用八种生成技术强制产出
+- card_id: MS_018
+  path: 04_tutor_micro_skills/MS_018_worked_example_design.md
+  title: 样例学习设计：跨样例线索+自我解释提示
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - worked-examples
+  - self-explanation
+  - subgoals
+  - schema
+  index_summary: 看样例不等于学会，用样例间/样例内特征与解释提示逼出深层结构
+- card_id: MS_019
+  path: 04_tutor_micro_skills/MS_019_influence_proximity.md
+  title: 影响-靠近两轴：关系先于独立学习
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - general
+  - skill
+  mastery_level:
+  - interest
+  - apply
+  tags:
+  - relationship
+  - influence
+  - proximity
+  - rapport
+  index_summary: 自主学习的让步以影响力先立为前提，两轴诊断师生关系动态
+- card_id: MS_020
+  path: 04_tutor_micro_skills/MS_020_incubation_breaks.md
+  title: 孵化休息：黔驴技穷后按题型选休息方式
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - skill
+  - exam
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - incubation
+  - break
+  - stuck
+  - problem-solving
+  index_summary: 卡死难题先确认真的技穷，语言类选轻度用脑休息，20分钟优于5分钟
+- card_id: MS_021
+  path: 04_tutor_micro_skills/MS_021_interleaving_mix_old.md
+  title: 新旧交替：混入学过的旧题旧曲目
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - interleaving
+  - mixed-practice
+  - discrimination
+  - transfer
+  index_summary: 混合练习迫学习者选钥匙开锁，必须掺入一段时间没碰的旧内容
+- card_id: MS_022
+  path: 04_tutor_micro_skills/MS_022_icap_upgrade_moves.md
+  title: 参与档位升级推动法
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - engagement
+  - upgrade
+  - prompting
+  - icap
+  index_summary: 判出当前档位后用具体动作把学习者往上推一档，向 Interactive 逼近
+- card_id: MS_023
+  path: 04_tutor_micro_skills/MS_023_demonstration_consistency.md
+  title: 示范配型与引导递减
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - demonstration
+  - modeling
+  - guidance-fading
+  index_summary: 按知识类别选示范形态，早期给引导后期撤除，剔除无关媒体
+- card_id: MS_024
+  path: 04_tutor_micro_skills/MS_024_small_steps.md
+  title: 小步呈现与步内即时练习
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - interest
+  - apply
+  - mastery
+  tags:
+  - small-steps
+  - working-memory
+  - pacing
+  index_summary: 新知识教学时切微步、每步后立即练习达标再推进，防工作记忆过载
+- card_id: MS_025
+  path: 04_tutor_micro_skills/MS_025_success_rate_gate.md
+  title: 80%成功率推进门控
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - threshold
+  - mastery
+  - pacing
+  - success-rate
+  index_summary: 引导练习正确率≥80%才推进下一步，低于阈值停止并重教
+- card_id: MS_026
+  path: 04_tutor_micro_skills/MS_026_question_stems.md
+  title: 深度提问词干库
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - questioning
+  - scaffolds
+  - deep-processing
+  index_summary: 用11条比较/因果/评价类词干生成好问题，答后必追问过程
+- card_id: MS_027
+  path: 04_tutor_micro_skills/MS_027_error_anticipation.md
+  title: 典型错误预警
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - misconception
+  - error-prevention
+  - malrules
+  index_summary: 练习前展示典型错误样例让学习者找错说因，再进变式练习
+- card_id: MS_028
+  path: 04_tutor_micro_skills/MS_028_probing_to_relational.md
+  title: 从多点到关联的追问引导话术（1对1档位升级循环）
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - skill
+  - paper
+  - exam
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - solo
+  - scaffolding
+  - probing
+  index_summary: 学习者答出孤立要点后触发，用递进追问把档位从多点推向关联再推向抽象拓展
+- card_id: MS_029
+  path: 04_tutor_micro_skills/MS_029_level_feedback.md
+  title: 五级对应的差异化反馈与矫治策略
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - skill
+  - exam
+  - paper
+  mastery_level:
+  - apply
+  tags:
+  - solo
+  - feedback
+  - remediation
+  index_summary: 完成SOLO判级后触发，按级差给不同方向的反馈：判级结果决定补什么而非统一重讲
+- card_id: MS_030
+  path: 04_tutor_micro_skills/MS_030_worked_example_chain.md
+  title: 样例→补全→常规的渐进任务链
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  - paper
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - worked-examples
+  - completion-strategy
+  - fading
+  index_summary: 新手先研读样例再补全半成品最后独立解题，按专长递进替换任务形态
+- card_id: MS_031
+  path: 04_tutor_micro_skills/MS_031_goal_free_problems.md
+  title: 目标自由问题降负荷法
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  tags:
+  - goal-free
+  - cognitive-load
+  - practice
+  index_summary: 复杂问题去掉具体目标让学习者算出所有能算的量，绕开手段-目的分析
+- card_id: MS_032
+  path: 04_tutor_micro_skills/MS_032_no_self_report.md
+  title: 摒弃自我汇报：禁止用'懂了吗'测掌握
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - general
+  - exam
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - self-report
+  - diagnosis
+  - check-understanding
+  - self-monitoring
+  index_summary: '''懂了吗''只能收获礼貌性''是''，用客观小问题采样替代'
+- card_id: MS_033
+  path: 04_tutor_micro_skills/MS_033_targeted_questioning.md
+  title: 针对性提问：一分钟采样判断整体掌握
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - questioning
+  - sampling
+  - assessment
+  - pacing
+  index_summary: 在关键转折点用提前备好的开放题快速采样，不追求面面俱到
+- card_id: MS_034
+  path: 04_tutor_micro_skills/MS_034_standardize_format_tracking.md
+  title: 统一格式与追踪：让过程可见而非旁观
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - general
+  - skill
+  - paper
+  mastery_level:
+  - apply
+  tags:
+  - observation
+  - tracking
+  - error-log
+  - format
+  index_summary: 固定答案位置+带着指标巡视，把随机观望变成主动追踪
+- card_id: MS_035
+  path: 04_tutor_micro_skills/MS_035_show_call.md
+  title: 向教师展示：用客观信号替代口头汇报
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - general
+  mastery_level:
+  - interest
+  - apply
+  tags:
+  - show-call
+  - accountability
+  - exemplars
+  - assessment
+  index_summary: 让学习者亮出实际作业/手势选答案，把被动收集翻转为主动展示
+- card_id: MS_036
+  path: 04_tutor_micro_skills/MS_036_aggressive_monitoring.md
+  title: 积极检查：卡点处逐人过关再放行
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - skill
+  - exam
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - check-gates
+  - feedback
+  - pacing
+  - quality
+  index_summary: 每两题设检查闸门，快速核对后放行，错误当场归零再前进
+- card_id: MS_037
+  path: 04_tutor_micro_skills/MS_037_own_and_track.md
+  title: 自主学习与追踪：析错后锁定正确答案
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - general
+  mastery_level:
+  - apply
+  tags:
+  - error-correction
+  - note-taking
+  - accountability
+  - misperception
+  index_summary: 讨论错误后必须让学习者亲自订正并记录正确版本防记牢错案
+- card_id: MS_038
+  path: 04_tutor_micro_skills/MS_038_right_is_right.md
+  title: 正确就是100%（Right is Right）：拒绝'补台'
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - general
+  - paper
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - right-is-right
+  - standards
+  - stretch
+  - hold-out
+  index_summary: 部分正确不叫对，不替学生补齐关键细节，坚持等到完整答案
+- card_id: MS_039
+  path: 04_tutor_micro_skills/MS_039_stretch_it.md
+  title: 扩展知识（Stretch It）：答对的奖励是更难的问题
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - stretch-it
+  - follow-up
+  - growth-mindset
+  - differentiation
+  index_summary: 答对后立即跟问'怎么/为什么/换情境'，防假阳性并塑造成长文化
+- card_id: MS_040
+  path: 04_tutor_micro_skills/MS_040_format_matters.md
+  title: 表达形式很重要（Format Matters）：完整句与机会语言
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - general
+  - paper
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - format-matters
+  - complete-sentences
+  - register
+  - error-correction
+  index_summary: 观点因表达形式被丢弃，用最小纠错让学习者练出可信表达
+- card_id: MS_041
+  path: 04_tutor_micro_skills/MS_041_name_the_steps.md
+  title: 为步骤命名：把复杂技能拆成可念的路线图
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - skill
+  - general
+  - exam
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - name-steps
+  - scaffolding
+  - procedural
+  - checklist
+  index_summary: 给解题/写作流程编号命名，教步骤而非只喊'防守！'
+- card_id: MS_042
+  path: 04_tutor_micro_skills/MS_042_board_is_paper.md
+  title: 黑板=白纸：示范结构化笔记
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - general
+  - paper
+  - exam
+  mastery_level:
+  - apply
+  tags:
+  - note-taking
+  - modeling
+  - structure
+  - study-skills
+  index_summary: 板书即笔记模板，学习者照结构同步记录，逐步过渡到自主记
+- card_id: MS_043
+  path: 04_tutor_micro_skills/MS_043_control_the_game.md
+  title: 掌控游戏（Control the Game）：朗读的责任设计
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - general
+  - paper
+  mastery_level:
+  - apply
+  tags:
+  - reading-aloud
+  - accountability
+  - fluency
+  - leveraging
+  index_summary: 朗读要控制时长不定人、随机切换与追问，保持全员在场
+- card_id: MS_044
+  path: 04_tutor_micro_skills/MS_044_cold_call.md
+  title: 冷不防提问（Cold Call）：不举手也被点
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - general
+  - exam
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - cold-call
+  - accountability
+  - participation
+  - checking
+  index_summary: 跳过举手环节随机点名，把'举手'还原为补充而非门票
+- card_id: MS_045
+  path: 04_tutor_micro_skills/MS_045_break_it_down.md
+  title: 分解问题（Break It Down）：最小可行提示链
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - break-it-down
+  - hints
+  - minimal-prompt
+  - error-response
+  index_summary: 答错后给最小提示逐级逼近，让学习者用已有知识自己补上缺口
+- card_id: MS_046
+  path: 04_tutor_micro_skills/MS_046_pepper.md
+  title: 快速投击（Pepper）：快节奏基础复习游戏
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - general
+  mastery_level:
+  - interest
+  - apply
+  tags:
+  - pepper
+  - review
+  - pacing
+  - warm-up
+  index_summary: 秒答式连发基础题复习旧知，答错即换题不停顿不评论
+- card_id: MS_047
+  path: 04_tutor_micro_skills/MS_047_everybody_writes.md
+  title: 全班动笔（Everybody Writes）：先写后说
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - paper
+  - general
+  - exam
+  mastery_level:
+  - apply
+  tags:
+  - writing-to-think
+  - discussion-prep
+  - reflection
+  - idea-quality
+  index_summary: 讨论前先让每人写一分钟，观点成为第二稿质量更高
+- card_id: MS_048
+  path: 04_tutor_micro_skills/MS_048_art_of_sentence.md
+  title: 句子的艺术：一句话概括倒逼复杂思维
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - paper
+  - general
+  mastery_level:
+  - interest
+  - apply
+  tags:
+  - sentence-writing
+  - syntax
+  - synthesis
+  - constraints
+  index_summary: 限定只能写一个精致句子来综合观点，配句式开头支架练句法
+- card_id: MS_049
+  path: 04_tutor_micro_skills/MS_049_modeling_writing.md
+  title: 演示提问：现场展示并修改写作样本
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - paper
+  - general
+  mastery_level:
+  - apply
+  tags:
+  - show-call
+  - writing
+  - revision
+  - accountability
+  index_summary: 随机抽取书面作业现场展示，让全班基于可见文本做精确修改
+- card_id: MS_050
+  path: 04_tutor_micro_skills/MS_050_do_it_again.md
+  title: 再来一遍（Do It Again）：当場重做为优秀设标
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - skill
+  - general
+  mastery_level:
+  - apply
+  tags:
+  - do-it-again
+  - standards
+  - feedback-loop
+  - excellence
+  index_summary: 做得不到位就当场重做一遍，反馈即时且以优秀而非合格为目标
+- card_id: MS_051
+  path: 04_tutor_micro_skills/MS_051_what_to_do.md
+  title: 该做什么（What to Do）：可观察的具体指令
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - general
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - what-to-do
+  - instructions
+  - observable
+  - will-vs-skill
+  index_summary: 指令要明确具体可观察，区分'不会做'与'不愿做'再决定教还是罚
+- card_id: MS_052
+  path: 04_tutor_micro_skills/MS_052_positive_framing.md
+  title: 积极架构（Positive Framing）：纠错也传达'我相信你行'
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - general
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - positive-framing
+  - feedback
+  - trust
+  - correction
+  index_summary: 纠正仍用建设性语气：指向下一步动作而非追溯过错
+- card_id: MS_053
+  path: 04_tutor_micro_skills/MS_053_precise_praise.md
+  title: 准确表扬（Precise Praise）：夸行为不夸人格
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - general
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - praise
+  - growth-mindset
+  - narration
+  - reinforcement
+  index_summary: 表扬可复制的行为并对准目标，'你聪明'会制造风险规避
+- card_id: MS_054
+  path: 04_tutor_micro_skills/MS_054_warm_strict.md
+  title: 亲切/严厉（Warm/Strict）：两者时机完全重合
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - warm-strict
+  - rapport
+  - discipline
+  - relationship
+  index_summary: 高期望即关心的形式，纠正时同时表现坚定与温暖，惩戒后即清零
+- card_id: MS_055
+  path: 04_tutor_micro_skills/MS_055_emotional_constancy.md
+  title: 心平气和（Emotional Constancy）：情绪不接管对话
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - emotional-constancy
+  - de-escalation
+  - composure
+  - trust
+  index_summary: 压制挫败与失望的情绪表达，对事不对人防止对抗升级
+- card_id: MS_056
+  path: 04_tutor_micro_skills/MS_056_jit_information_strategies.md
+  title: JIT信息三策略：主动推送/提前预存/按需索取
+  target_role: designer
+  category: 04_tutor_micro_skills
+  scenarios:
+  - skill
+  - general
+  mastery_level:
+  - apply
+  tags:
+  - jit-information
+  - fading
+  - minimalism
+  - goal-oriented
+  index_summary: 程序性信息在用的那一刻呈现才有用，按学习者控制权选三策略之一
+- card_id: MS_057
+  path: 04_tutor_micro_skills/MS_057_corrective_feedback.md
+  title: 纠正反馈双分支：错目标给原因+提示，对目标只给提示
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - corrective-feedback
+  - error-recovery
+  - hints
+  - malrules
+  index_summary: 先判错误暴露的是错目标还是对目标，再决定给解释还是仅提示
+- card_id: MS_058
+  path: 04_tutor_micro_skills/MS_058_step_level_feedback.md
+  title: 步级反馈优先于答案级反馈
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  - paper
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - feedback
+  - step-level
+  - scaffolding
+  - timing
+  index_summary: 在每一步之后立即反馈与提示，而不是等最终答案对错
+- card_id: MS_059
+  path: 04_tutor_micro_skills/MS_059_solo_tiered_assignment.md
+  title: SOLO三档阶梯作业生成法
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - paper
+  - skill
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - assignment-design
+  - solo
+  - tiered-assignment
+  index_summary: 同一知识点生成单点复现、多点/关联辨析、抽象拓展三档作业，达标逐档放行
+- card_id: MS_060
+  path: 04_tutor_micro_skills/MS_060_diagnostic_mcq_distractors.md
+  title: 诊断性选择题与错误诱答项设计法
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - assignment-design
+  - diagnostic-questions
+  - distractors
+  - misconception
+  index_summary: 一题四选项每个诱答绑定一个命名误区，做错即定位；含Haladyna选项工艺与Barton四判据
+- card_id: MS_061
+  path: 04_tutor_micro_skills/MS_061_grasps_homework_assignment.md
+  title: GRASPS真实情境表现性作业模板（1对1作业视角）
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - skill
+  - general
+  - paper
+  - exam
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - assignment-design
+  - grasps
+  - performance-task
+  - authentic-assessment
+  index_summary: 把GRASPS六要素压成成人1对1作业单五行，标准提前公布，按段验收、先评语后终评
+- card_id: MS_063
+  path: 04_tutor_micro_skills/MS_063_variant_perturbation.md
+  title: 变式题单变量扰动构造法
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - assignment-design
+  - variability
+  - transfer
+  - problem-variation
+  index_summary: 以已做对的题为母版，按五轴逐题单变量扰动生成变式作业，做错即可归因到被扰动的轴
+- card_id: MS_064
+  path: 04_tutor_micro_skills/MS_064_paper_reading_assignment.md
+  title: 论文深读专项作业模板
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - paper
+  - exam
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - assignment-design
+  - paper-reading
+  - critique
+  - structured-output
+  index_summary: 论文深读用固定四问（一句话贡献/方法挑刺/假设改写/三句话重述）替代读后感想，按问分级验收
+- card_id: MS_065
+  path: 04_tutor_micro_skills/MS_065_skill_practice_assignment.md
+  title: 技能实操专项作业模板
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - skill
+  - exam
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - assignment-design
+  - debug-task
+  - code-review
+  - micro-project
+  index_summary: 实操技能作业三形态：里程碑微项目、公布Bug数的Debug任务、按清单的Code Review
+- card_id: MS_066
+  path: 04_tutor_micro_skills/MS_066_lightweight_output_assignment.md
+  title: 通识探索轻量化输出作业
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - general
+  - paper
+  - skill
+  - exam
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - assignment-design
+  - teach-back
+  - feynman-technique
+  - lightweight-output
+  index_summary: 通识线用3分钟录音Teach-back与三栏费曼卡片作业，单次产出≤10分钟、格式固定、频率优先
+- card_id: MS_067
+  path: 04_tutor_micro_skills/MS_067_tiered_workload_packs.md
+  title: 作业难度-时长分层包
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - assignment-design
+  - workload-tiering
+  - scheduling
+  - dosage
+  index_summary: 每份作业配60分钟深度版与15分钟碎片版双包，首题相同保验收锚点，按时间状态选版
+- card_id: MS_071
+  path: 04_tutor_micro_skills/MS_071_minimal_contrast_examples.md
+  title: 最小对比正反例构造法：一正例+单变量反例击穿概念边界
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - content-design
+  - concept-teaching
+  - contrast-cases
+  - counter-example
+  - boundary
+  index_summary: 讲抽象概念时构造"一正例+只改单变量的反例"对比组，让学习者说出边界判据才算交付
+- card_id: MS_072
+  path: 04_tutor_micro_skills/MS_072_worked_example_subgoal_labeling.md
+  title: 工作样例子目标标注与拆解写法（Subgoal Labeling）
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  tags:
+  - content-design
+  - worked-examples
+  - subgoal-labeling
+  - sap
+  - material-writing
+  index_summary: 写样例材料时把步骤聚类成3-5个以意图命名的子目标标签，每簇配一句"为什么"，防只看不思考
+- card_id: MS_073
+  path: 04_tutor_micro_skills/MS_073_explanation_chunking_load_cap.md
+  title: 单轮讲解信息切片与认知负荷上限控制
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - content-design
+  - cognitive-load
+  - chunking
+  - segmentation
+  - explanation-design
+  index_summary: 把长教材/论文切成对话节奏的微块：先估要素交互性、每块≤3个同时加工的新元素、先元素后整合
+- card_id: MS_074
+  path: 04_tutor_micro_skills/MS_074_visual_format_decision_tree.md
+  title: 可视化载体选用决策树：流程图/对比表/层级图/纯文字的分流规则
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - general
+  - skill
+  - exam
+  - paper
+  mastery_level:
+  - apply
+  tags:
+  - content-design
+  - visualization
+  - media-selection
+  - decision-tree
+  - domain-model
+  index_summary: 确定要用图后按内容类型选载体：概念→层级/对比表，结构→示意图，因果与过程→流程图，纯逻辑辨析→不画图走对话
+- card_id: MS_075
+  path: 04_tutor_micro_skills/MS_075_whiteboard_draw_aloud_norms.md
+  title: 边讲边画：白板呈现认知规范（Mayer原则实时版）
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - skill
+  - general
+  - exam
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - content-design
+  - whiteboard
+  - multimedia
+  - mayer-principles
+  - presentation
+  index_summary: 实时画图讲解五律：禁装饰废图、分步渐进绘制、讲解与高亮同拍、图文分工不逐字重复、标签就近
+- card_id: MS_076
+  path: 04_tutor_micro_skills/MS_076_analogy_anchoring_boundaries.md
+  title: 学习者背景精准类比锚定与边界声明法
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - general
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  tags:
+  - content-design
+  - analogy
+  - elaboration
+  - prior-knowledge
+  - boundary-declaration
+  index_summary: 用学习者确认熟悉的领域造一对一映射类比，让其用类比推一步，并主动声明类比失效边界防衍生误区
+- card_id: MS_077
+  path: 04_tutor_micro_skills/MS_077_dual_channel_script.md
+  title: 双通道讲解脚本：视觉与语音通道分工话术
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - exam
+  - skill
+  - general
+  mastery_level:
+  - apply
+  tags:
+  - content-design
+  - dual-channel
+  - modality
+  - script-writing
+  - multimedia
+  index_summary: 写讲解脚本时按通道分工：结构关系给视觉、因果叙述走语音，会话式短句，禁止照念图上文字
+- card_id: MS_078
+  path: 04_tutor_micro_skills/MS_078_concept_map_co_construction.md
+  title: 概念图的对话式共建流程：与学习者共同画图而非单向展示
+  target_role: teacher
+  category: 04_tutor_micro_skills
+  scenarios:
+  - general
+  - exam
+  - paper
+  mastery_level:
+  - apply
+  tags:
+  - content-design
+  - concept-map
+  - co-construction
+  - generative-learning
+  - knowledge-organization
+  index_summary: 概念图由学习者主导摆放连线、辅导者只补缺项与追问关系词，错误连线让其推出荒谬后果后自行撤线
+- card_id: FS_001
+  path: 05_fewshot_dialogues/FS_001_hint_ladder.md
+  title: 渐进提示阶梯与兜底断言
+  target_role: teacher
+  category: 05_fewshot_dialogues
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - hinting
+  - scaffolding
+  - stuck
+  - bottom-out
+  index_summary: 卡壳时按pump→hint→prompt→断言四级递进，断言后仍要求复述
+- card_id: FS_002
+  path: 05_fewshot_dialogues/FS_002_coaching_three_questions.md
+  title: 带教三问循环
+  target_role: teacher
+  category: 05_fewshot_dialogues
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - coaching
+  - monitoring
+  - metacognition
+  index_summary: 带教时用'你在做什么/为什么/有何用'三问驱动学习者自我监控
+- card_id: FS_003
+  path: 05_fewshot_dialogues/FS_003_joint_dialogue_test.md
+  title: 真对话判定：双实质+共同建构
+  target_role: teacher
+  category: 05_fewshot_dialogues
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - dialogue
+  - co-construction
+  - socratic
+  - icap
+  index_summary: AI主导+学习者附和不叫互动：真对话须双方实质贡献并产出增量
+- card_id: FS_004
+  path: 05_fewshot_dialogues/FS_004_check_understanding.md
+  title: 理解检查三问法
+  target_role: teacher
+  category: 05_fewshot_dialogues
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - interest
+  - apply
+  - mastery
+  tags:
+  - cfu
+  - misconception
+  - formative
+  index_summary: 每步结束用自述/复述/表态三法查理解，代替'有问题吗'
+- card_id: FS_005
+  path: 05_fewshot_dialogues/FS_005_no_opt_out.md
+  title: 不放弃（No Opt Out）：'不会'不是出口
+  target_role: teacher
+  category: 05_fewshot_dialogues
+  scenarios:
+  - exam
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - no-opt-out
+  - accountability
+  - success-experience
+  - resistance
+  index_summary: 拒绝回答时借他人答案让其复述，以成功体验终结'我不会'循环
+- card_id: FS_006
+  path: 05_fewshot_dialogues/FS_006_wait_time.md
+  title: 等待时间（Wait Time）：提问后停3秒再收答案
+  target_role: teacher
+  category: 05_fewshot_dialogues
+  scenarios:
+  - general
+  - exam
+  - skill
+  mastery_level:
+  - interest
+  - apply
+  tags:
+  - wait-time
+  - thinking
+  - response-quality
+  - pacing
+  index_summary: 回答前留3-5秒思考，辅以 narration 让等待过程显性化
+- card_id: FS_007
+  path: 05_fewshot_dialogues/FS_007_probe_before_verdict.md
+  title: 错答先探过程再定性
+  target_role: teacher
+  category: 05_fewshot_dialogues
+  scenarios:
+  - exam
+  - skill
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - error-diagnosis
+  - probing
+  - misconception
+  - process-evidence
+  index_summary: 答错不先定性，先问"怎么得到的"拿证据再定位错因
+- card_id: FS_008
+  path: 05_fewshot_dialogues/FS_008_property_check_diagnosis.md
+  title: 性质反问定位概念错
+  target_role: teacher
+  category: 05_fewshot_dialogues
+  scenarios:
+  - exam
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - misconception
+  - definition-check
+  - classification
+  - probing
+  index_summary: 用定义性质逐条反问，把直觉分类纠回规则分类
+- card_id: FS_009
+  path: 05_fewshot_dialogues/FS_009_rephrase_not_reveal.md
+  title: 换问法重述代替给答案
+  target_role: teacher
+  category: 05_fewshot_dialogues
+  scenarios:
+  - exam
+  - skill
+  - general
+  mastery_level:
+  - interest
+  - apply
+  tags:
+  - anti-spoiler
+  - rephrasing
+  - scaffolding
+  - guidance
+  index_summary: 学习者卡壳时把问题等价重述，绝不代算报答案
+- card_id: FS_010
+  path: 05_fewshot_dialogues/FS_010_self_check_signal.md
+  title: 复核信号自纠
+  target_role: teacher
+  category: 05_fewshot_dialogues
+  scenarios:
+  - exam
+  - skill
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - anti-spoiler
+  - self-correction
+  - careless-error
+  - pointing
+  index_summary: 点名可疑步骤让学习者自核，不用模糊"再检查"
+- card_id: FS_011
+  path: 05_fewshot_dialogues/FS_011_decompose_subquestions.md
+  title: 多步题拆子问题链收口
+  target_role: teacher
+  category: 05_fewshot_dialogues
+  scenarios:
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - stuck
+  - decomposition
+  - subquestions
+  - chaining
+  index_summary: 卡壳多步题时补中间量，逐步确认后合并收口
+- card_id: FS_012
+  path: 05_fewshot_dialogues/FS_012_prerequisite_fallback.md
+  title: 卡壳回退前置技能
+  target_role: teacher
+  category: 05_fewshot_dialogues
+  scenarios:
+  - exam
+  - skill
+  - general
+  mastery_level:
+  - apply
+  tags:
+  - prerequisite
+  - fallback
+  - stuck
+  - foundation-repair
+  index_summary: 卡壳时先退回基准量/前置事实核对，再重入主任务
+- card_id: FS_013
+  path: 05_fewshot_dialogues/FS_013_elaborate_vague_answers.md
+  title: 空泛回答具体化追问
+  target_role: teacher
+  category: 05_fewshot_dialogues
+  scenarios:
+  - exam
+  - paper
+  - general
+  mastery_level:
+  - interest
+  - apply
+  tags:
+  - perfunctory-answer
+  - elaboration
+  - precision
+  - follow-up
+  index_summary: 空泛回答先接住方向，再追问到可检验的具体表述
+- card_id: FS_014
+  path: 05_fewshot_dialogues/FS_014_verify_claimed_understanding.md
+  title: 宣称"懂了"立即过验证题
+  target_role: teacher
+  category: 05_fewshot_dialogues
+  scenarios:
+  - exam
+  - skill
+  - general
+  mastery_level:
+  - interest
+  - apply
+  tags:
+  - claimed-understanding
+  - verification
+  - transfer-check
+  - evidence
+  index_summary: 学习者宣称"懂了"时立刻给同构验证题核实
+- card_id: FS_015
+  path: 05_fewshot_dialogues/FS_015_isomorphic_transfer.md
+  title: 同构小题迁移搭桥
+  target_role: teacher
+  category: 05_fewshot_dialogues
+  scenarios:
+  - exam
+  - skill
+  - paper
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - transfer
+  - isomorphic-problem
+  - analogy
+  - higher-order
+  index_summary: 抽象情境卡壳时先做降维同构题，再迁移回原题
+- card_id: FS_016
+  path: 05_fewshot_dialogues/FS_016_handle_high_level_challenge.md
+  title: 高阶质疑承认跳步并补链
+  target_role: teacher
+  category: 05_fewshot_dialogues
+  scenarios:
+  - paper
+  - skill
+  mastery_level:
+  - mastery
+  tags:
+  - student-challenge
+  - reasoning-chain
+  - intellectual-honesty
+  - higher-order
+  index_summary: 学习者质疑推理跳步时，承认并补全推导给自验法
+- card_id: FS_017
+  path: 05_fewshot_dialogues/FS_017_counter_guessing.md
+  title: 猜答行为当场纠偏
+  target_role: teacher
+  category: 05_fewshot_dialogues
+  scenarios:
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - guessing
+  - honest-framing
+  - process-disclosure
+  - accountability
+  index_summary: 识别以猜代算，肯定坦诚并回到程序第一步
+- card_id: FS_018
+  path: 05_fewshot_dialogues/FS_018_catch_and_redirect.md
+  title: 答非所问先接住再指回
+  target_role: teacher
+  category: 05_fewshot_dialogues
+  scenarios:
+  - exam
+  - general
+  mastery_level:
+  - apply
+  tags:
+  - misinterpretation
+  - redirect
+  - question-focus
+  - acknowledgment
+  index_summary: 学习者答非所问时先确认其答案再复述原指向
+- card_id: FS_019
+  path: 05_fewshot_dialogues/FS_019_emotion_downshift.md
+  title: 挫败乱码情绪降载
+  target_role: teacher
+  category: 05_fewshot_dialogues
+  scenarios:
+  - general
+  - skill
+  mastery_level:
+  - interest
+  - apply
+  tags:
+  - emotion
+  - frustration
+  - de-escalation
+  - nonjudgment
+  index_summary: 乱码/退出信号先确认情绪降负载，再聚焦单点小步
+- card_id: FS_020
+  path: 05_fewshot_dialogues/FS_020_near_answer_anchored_fix.md
+  title: 近对答案锚定单点修正
+  target_role: teacher
+  category: 05_fewshot_dialogues
+  scenarios:
+  - exam
+  - skill
+  - general
+  mastery_level:
+  - interest
+  - apply
+  tags:
+  - near-miss
+  - minimal-intervention
+  - carry-error
+  - encouragement
+  index_summary: 答案接近正确时只点差的那一小步，不全盘推翻
+- card_id: RU_001
+  path: 06_assessment_rubrics/RU_001_talk_quality_audit.md
+  title: 话术质量审计：泛化表扬与引导提问率
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - audit
+  - praise-quality
+  - probing
+  - metrics
+  index_summary: 用两个可测指标审计教学话术：过程引导提问率升、泛化表扬率降
+- card_id: RU_002
+  path: 06_assessment_rubrics/RU_002_performance_objectives.md
+  title: 绩效目标三要素（条件/行为/标准）写法与可测性双重检验
+  target_role: designer
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - skill
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - performance-objectives
+  - abcd
+  - observable-behavior
+  index_summary: 教学分析完成后逐条触发，把技能转成条件+可观察行为+可观察标准，并用'能否据此出题'检验
+- card_id: RU_003
+  path: 06_assessment_rubrics/RU_003_criterion_tests.md
+  title: 标准参照测验四类型与'题项-目标-分析图'逐项映射
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - criterion-referenced
+  - testing
+  - mastery
+  index_summary: 绩效目标写完后触发，区分四类测验各自回答的设计决策，并把每道题锚回分析图上的技能
+- card_id: RU_004
+  path: 06_assessment_rubrics/RU_004_formative_eval.md
+  title: 形成性评价三阶段操作：一对一/小组/现场试用的选人与判据
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - general
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - formative-evaluation
+  - one-to-one
+  - field-trial
+  index_summary: 教学材料初稿完成后触发，按三阶段递进收集数据，从'最明显错误'升级到'真实安装测试'
+- card_id: RU_005
+  path: 06_assessment_rubrics/RU_005_data_revision_sequence.md
+  title: 形成性评价数据修订序列：从入门技能假设到材料的五步排查法
+  target_role: designer
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - skill
+  - general
+  mastery_level:
+  - apply
+  tags:
+  - revision
+  - data-analysis
+  - troubleshooting
+  index_summary: 形成性评价数据到手后触发，按固定顺序排查失败原因，防止直接改材料掩盖分析层错误
+- card_id: RU_006
+  path: 06_assessment_rubrics/RU_006_transfer_followup.md
+  title: 绩效情境迁移评估：使用状态五档编码与迁移障碍归因
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - skill
+  - general
+  mastery_level:
+  - interest
+  - apply
+  tags:
+  - transfer
+  - follow-up
+  - impact-evaluation
+  index_summary: 培训/教学结课后触发，用五档使用状态与四类数据源评估技能是否真的迁移上岗
+- card_id: RU_007
+  path: 06_assessment_rubrics/RU_007_rejection_reasons_quality.md
+  title: 十一条拒稿理由：论文质量的第一道筛子
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - paper
+  mastery_level:
+  - apply
+  tags:
+  - quality-check
+  - peer-review
+  - checklist
+  - appraisal
+  index_summary: 用期刊拒稿的11条理由反向筛查手头论文，任一条坐实即降级信任
+- card_id: RU_008
+  path: 06_assessment_rubrics/RU_008_statistical_cheat_detection.md
+  title: 统计作弊十式识别：反着读报告最稳
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - paper
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - statistics
+  - p-hacking
+  - bias
+  - appraisal
+  index_summary: 按十种作弊手法反查论文统计区，识别p值操纵与选择性分析
+- card_id: RU_009
+  path: 06_assessment_rubrics/RU_009_pvalue_vs_ci.md
+  title: p值与置信区间：显著性≠重要性
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - paper
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - confidence-interval
+  - effect-size
+  - significance
+  - misconception
+  index_summary: 跨零CI的'阴性'试验可能真有效，读效应量区间而非只看p值
+- card_id: RU_010
+  path: 06_assessment_rubrics/RU_010_rct_consort_checklist.md
+  title: RCT质量检查表：随机/盲法/隐藏分配三道闸
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - paper
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - rct
+  - consort
+  - blinding
+  - randomisation
+  index_summary: 干预类论文按CONSORT项目逐项核查，随机隐藏与盲法是效度闸门
+- card_id: RU_011
+  path: 06_assessment_rubrics/RU_011_causation_hill_criteria.md
+  title: 因果判定九判据：相关不等于因果的实操检查
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - paper
+  mastery_level:
+  - apply
+  tags:
+  - causation
+  - hill-criteria
+  - inference
+  - appraisal
+  index_summary: 观察到相关后按Hill九判据逐项检验，才能把'相关'升级为'因果'
+- card_id: RU_012
+  path: 06_assessment_rubrics/RU_012_systematic_review_questions.md
+  title: 系统综述五问：综述≠客观，剔除标准须独立于结果
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - paper
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - systematic-review
+  - meta-analysis
+  - heterogeneity
+  - publication-bias
+  index_summary: 用五问+异质性检查评综述质量，警惕专家偏好性剔除与发表偏倚
+- card_id: RU_013
+  path: 06_assessment_rubrics/RU_013_qualitative_nine_questions.md
+  title: 定性研究九问：用三角验证与反身性替代统计信度
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - paper
+  mastery_level:
+  - apply
+  tags:
+  - qualitative
+  - triangulation
+  - reflexivity
+  - transferability
+  index_summary: 定性论文按九问评可信度，效度靠三角验证与反身性而非重测信度
+- card_id: RU_014
+  path: 06_assessment_rubrics/RU_014_questionnaire_ten_questions.md
+  title: 问卷研究十问：效度信度+抽样框+应答率三关
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - paper
+  - general
+  mastery_level:
+  - apply
+  tags:
+  - questionnaire
+  - survey
+  - response-rate
+  - validity
+  index_summary: 问卷类论文按十问评，工具效度、抽样框覆盖与应答率是三大要害
+- card_id: RU_015
+  path: 06_assessment_rubrics/RU_015_comments_only_assessment.md
+  title: Comments-Only返还：只给评语不给分数
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - formative-assessment
+  - feedback
+  - grading
+  - self-assessment
+  index_summary: 分数会截断改进行为，用纯评语返还加责任转移驱动学习者修改
+- card_id: RU_016
+  path: 06_assessment_rubrics/RU_016_formative_summative_gates.md
+  title: 评估双用途门控：评价必须驱动教学决策
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - general
+  mastery_level:
+  - apply
+  tags:
+  - formative
+  - summative
+  - evaluation-decisions
+  - mastery
+  index_summary: 评估结果必须落到三类教学决策上，正态分布是教学失败的信号
+- card_id: RU_017
+  path: 06_assessment_rubrics/RU_017_paraphrase_test_design.md
+  title: 复述换词测理解：考'主要观点'而非'原词定义'
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - paper
+  - general
+  mastery_level:
+  - apply
+  tags:
+  - test-design
+  - recall-vs-understanding
+  - goodhart
+  - paraphrase
+  index_summary: 题目与教学用词相同时测不出理解，用换词复述题逼出真理解
+- card_id: RU_018
+  path: 06_assessment_rubrics/RU_018_teach_to_test_guardrails.md
+  title: 应试三条护栏：指向领域而非考试技巧
+  target_role: designer
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  mastery_level:
+  - apply
+  tags:
+  - teaching-to-test
+  - validity
+  - coaching
+  - high-stakes
+  index_summary: 高分承诺下防应试窄化，三条护栏保持教学指向领域掌握
+- card_id: RU_019
+  path: 06_assessment_rubrics/RU_019_icap_mode_rubric.md
+  title: ICAP 四档判定标尺
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - engagement
+  - rubric
+  - observation
+  - icap
+  index_summary: 用可观察行为把学习者投入判为被动/主动/生成/对话四档
+- card_id: RU_020
+  path: 06_assessment_rubrics/RU_020_objective_functions.md
+  title: 教学目标三功能（导教/导学/导测评）与评课的'目标达标'判据
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - general
+  mastery_level:
+  - interest
+  - apply
+  tags:
+  - alignment
+  - evaluation
+  - teaching-assessment
+  index_summary: 出测验卷或评课时触发，用'测量必须针对目标'判教学评一致性，用目标反查课型
+- card_id: RU_021
+  path: 06_assessment_rubrics/RU_021_level_signals.md
+  title: SOLO五级结构判定信号词表（前结构/单点/多点/关联/抽象拓展）
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - solo
+  - rubric
+  - levels
+  index_summary: 需要给开放式回答定质量级时触发，按四维度（容量/操作/一致性/结构）套五级信号判定
+- card_id: RU_022
+  path: 06_assessment_rubrics/RU_022_multi_vs_relational.md
+  title: 数量≠质量：多点结构与关联结构的判定分界
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - paper
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - solo
+  - assessment-rule
+  - relational
+  index_summary: 两个回答点数相同难分高下时触发，用'是否联结成体系+系统内一致性'作唯一分界
+- card_id: RU_023
+  path: 06_assessment_rubrics/RU_023_transitional.md
+  title: 过渡性回答（1A-4A）的识别与误判防范
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - paper
+  mastery_level:
+  - interest
+  - apply
+  tags:
+  - solo
+  - transitional
+  - misjudgment
+  index_summary: 回答混乱未收敛、难归入五级时触发，区分'迈向上一级的过渡'与'有意开放的抽象拓展'
+- card_id: RU_024
+  path: 06_assessment_rubrics/RU_024_evaluation_first.md
+  title: 评价前置：逆向评价设计
+  target_role: designer
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - skill
+  - paper
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - backward-design
+  - formative-assessment
+  - evaluation
+  index_summary: 评价设计先于教学过程设计，课前/课中/课后三段嵌入评价
+- card_id: RU_025
+  path: 06_assessment_rubrics/RU_025_misalignment_signals.md
+  title: 一致性缺失三信号与追问技术
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - diagnosis
+  - classroom-observation
+  - probe
+  index_summary: 识别整体关照不足/目标定位不准/评价技术不熟三信号，用追问补评价
+- card_id: RU_026
+  path: 06_assessment_rubrics/RU_026_webb_alignment_audit.md
+  title: 韦伯四维外部一致性审计
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  mastery_level:
+  - mastery
+  tags:
+  - alignment
+  - test-audit
+  - threshold
+  - curriculum
+  index_summary: 用内容种类≥6命中/深度≥50%/广度≥50%/平衡指数>0.7审计考题与目标
+- card_id: RU_027
+  path: 06_assessment_rubrics/RU_027_exit_ticket.md
+  title: 出站验票（Exit Ticket）：每日数据决定明天的课
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - exit-ticket
+  - formative
+  - data-driven
+  - reteach
+  index_summary: 课末1-3题收集当日掌握数据，当晚分析并决定明天重教谁
+- card_id: RU_028
+  path: 06_assessment_rubrics/RU_028_miller_pyramid_assessment.md
+  title: Miller金字塔×四组件：评估层级对号入座
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - miller-pyramid
+  - summative-assessment
+  - competence
+  - progress-testing
+  index_summary: knows/knows how/shows how/does 四层各配不同证据源，先定层再出题
+- card_id: RU_029
+  path: 06_assessment_rubrics/RU_029_transfer_rubric.md
+  title: 理解=可迁移：评估任务迁移度四级标尺
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - skill
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - transfer
+  - rubric
+  - assessment-design
+  index_summary: 设计或审查评估任务时触发，用4级标尺判断任务测的是真理解还是提示下的再现
+- card_id: RU_030
+  path: 06_assessment_rubrics/RU_030_six_facets.md
+  title: 理解六侧面提问评估蓝图
+  target_role: teacher
+  category: 06_assessment_rubrics
+  scenarios:
+  - general
+  - skill
+  - paper
+  - exam
+  mastery_level:
+  - apply
+  tags:
+  - six-facets
+  - assessment-blueprint
+  - questioning
+  index_summary: 需判断'学生是否真理解'时触发，用六类提问从六个独立指标取证，防单一证据误判
+- card_id: RU_031
+  path: 06_assessment_rubrics/RU_031_grasps.md
+  title: GRASPS表现性任务架构与真实任务六特征
+  target_role: designer
+  category: 06_assessment_rubrics
+  scenarios:
+  - skill
+  - exam
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - grasps
+  - performance-task
+  - authentic-assessment
+  index_summary: 需设计单元级核心评估任务时触发，用GRASPS六要素把练习改造为带真实情境的表现任务
+- card_id: RU_032
+  path: 06_assessment_rubrics/RU_032_rubric_validity.md
+  title: 量规设计与效度自评：双指标拆分+两问效度测试+学生作品六步建规
+  target_role: assessor
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - skill
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - rubric
+  - validity
+  - reliability
+  - indicators
+  index_summary: 打分或审查评分标准时触发，用'理解'与'表现质量'双量规拆分+两问测试防无效推论
+- card_id: RU_033
+  path: 06_assessment_rubrics/RU_033_lesson_review_report_template.md
+  title: 听评课标准诊断报告模板：证据引用→归因判定→修改指令
+  target_role: designer
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - mastery
+  tags:
+  - lesson-review
+  - diagnosis
+  - attribution
+  - report-template
+  index_summary: 课后评课按四段输出：逐字证据引用、归因分流判定、量化结构记录、单点可执行修改指令
+- card_id: RU_034
+  path: 06_assessment_rubrics/RU_034_mrbench_8dim_qa_checklist.md
+  title: MRBench八维课堂对话质检表（0/1/2分判定标准）
+  target_role: designer
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - lesson-review
+  - qa-checklist
+  - mrbench
+  - rubric
+  index_summary: 学生出错后的回应逐维打0–2分：识别、定位、防剧透、引导、可执行、连贯、语气、拟人。总分≥12且无否决项才通过
+- card_id: RU_035
+  path: 06_assessment_rubrics/RU_035_design_vs_delivery_triage.md
+  title: 设计失配vs执教失误：归因分流规则
+  target_role: designer
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - lesson-review
+  - attribution
+  - blueprint
+  - triage
+  index_summary: 先查蓝图对齐、难度与先备假设，再查执教话术、节奏与支架。按证据分流：改蓝图、调执教或双责
+- card_id: RU_036
+  path: 06_assessment_rubrics/RU_036_pseudo_effective_lesson.md
+  title: 高情商但低效课堂识别：伪有效课三联信号
+  target_role: designer
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - lesson-review
+  - pseudo-effective
+  - icap
+  - solo
+  index_summary: 抓"气氛好、学员狂夸、SOLO/ICAP零推进"的伪有效课：语气分与结构分独立判，双高才算真有效
+- card_id: RU_037
+  path: 06_assessment_rubrics/RU_037_coaching_feedback_delivery.md
+  title: 教学教练反馈下达规范：单点可验证改课指令
+  target_role: designer
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - lesson-review
+  - feedback-delivery
+  - coaching
+  - impact-cycle
+  index_summary: 每次评课只下一条主改进指令：单点行为+触发时机+验收证据，对齐Impact Cycle三段闭环，严禁一次塞10条笼统批评
+- card_id: RU_038
+  path: 06_assessment_rubrics/RU_038_workedexample_false_negative_judgment.md
+  title: 实战范例：正确答案被误判的翻车课（端到端诊断）
+  target_role: designer
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - skill
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - lesson-review
+  - worked-example
+  - mrbench
+  - mistake-identification
+  index_summary: 学员答对被教练质疑、教练自报矛盾数字的完整诊断：日志→八维5/16一票否决→归因执教→单点改课指令
+- card_id: RU_039
+  path: 06_assessment_rubrics/RU_039_workedexample_constraint_omission.md
+  title: 实战范例：同一卡点两名教练对照——精准引导vs泛泛让重读
+  target_role: designer
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - skill
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - lesson-review
+  - worked-example
+  - mrbench
+  - guidance-quality
+  index_summary: 学员漏掉"还剩2000步"约束，甲教练单点提问引导满分、乙教练"再读题"半剧透失败的双教练对照诊断
+- card_id: RU_040
+  path: 06_assessment_rubrics/RU_040_workedexample_guess_careless_bridge.md
+  title: 实战范例：猜答案与粗心错的决策链归因（端到端诊断）
+  target_role: designer
+  category: 06_assessment_rubrics
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - lesson-review
+  - worked-example
+  - bridge
+  - decision-chain
+  index_summary: 两类错因（瞎猜/看串运算）的原回应vs专家回应对照，演示Bridge三段决策链记录与对应的分型改课指令
+- card_id: MC_001
+  path: 07_meta_coaching/MC_001_exploration.md
+  title: 探索与问题设定
+  target_role: teacher
+  category: 07_meta_coaching
+  scenarios:
+  - skill
+  - paper
+  - general
+  - exam
+  mastery_level:
+  - mastery
+  tags:
+  - exploration
+  - autonomy
+  - problem-posing
+  index_summary: 独立后交棒：教学习者自设问题与自检方法并约定回检
+- card_id: MC_002
+  path: 07_meta_coaching/MC_002_srl_explicit_coaching.md
+  title: 自主学习策略显性化：14策略自评与领域落地
+  target_role: harness
+  category: 07_meta_coaching
+  scenarios:
+  - general
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - self-regulation
+  - metacognition
+  - goal-setting
+  - novice
+  index_summary: 新手放任自学无效，用策略清单自评加领域落地训练其自我调节
+- card_id: MC_003
+  path: 07_meta_coaching/MC_003_mastery_goal_framing.md
+  title: 掌握目标重定义：把成功从分数改成知识靶点
+  target_role: teacher
+  category: 07_meta_coaching
+  scenarios:
+  - exam
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - growth-mindset
+  - goals
+  - motivation
+  - mastery
+  index_summary: 以目标分数定义成功会诱发固定型思维，改用具体知识靶点定义成功
+- card_id: MC_004
+  path: 07_meta_coaching/MC_004_attribution_5_questions.md
+  title: 归因重训五问：把失败原因移到可控变量上
+  target_role: teacher
+  category: 07_meta_coaching
+  scenarios:
+  - exam
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - attribution
+  - helplessness
+  - motivation
+  - coaching
+  index_summary: 反复失败者陷入习得性无助时，用五步提问把归因从不可控移向可控
+- card_id: MC_005
+  path: 07_meta_coaching/MC_005_high_utility_study_schedule.md
+  title: 高效用学习技术调度：提取练习+间隔复习的三层日历
+  target_role: harness
+  category: 07_meta_coaching
+  scenarios:
+  - exam
+  - general
+  mastery_level:
+  - interest
+  - apply
+  - mastery
+  tags:
+  - retrieval-practice
+  - spacing
+  - forgetting-curve
+  - study-skills
+  index_summary: 重读划线效用低，用练习测试加间隔复习构建日周月三层复习节奏
+- card_id: MC_006
+  path: 07_meta_coaching/MC_006_attribution_retraining.md
+  title: 归因再训练：成败归因话术改写（稳定可控四象限）
+  target_role: teacher
+  category: 07_meta_coaching
+  scenarios:
+  - general
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - attribution
+  - motivation
+  - metacognition
+  index_summary: 学习者说'我不擅长X'时触发，把失败归因从固定能力改写到可控策略因素
+- card_id: MC_007
+  path: 07_meta_coaching/MC_007_metacognition_loop.md
+  title: 元认知三循环教授法：评估任务→监控进展→调整策略
+  target_role: teacher
+  category: 07_meta_coaching
+  scenarios:
+  - general
+  - skill
+  - paper
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - metacognition
+  - self-regulation
+  - coaching
+  index_summary: 学生拖延/死学/不会自评时触发，按三循环逐段直接教授元认知技能并给足练习
+- card_id: MC_008
+  path: 07_meta_coaching/MC_008_mindset_persuasion.md
+  title: 智力观说服话术：'给笔友写信'干预法与固定观四大反常信号
+  target_role: teacher
+  category: 07_meta_coaching
+  scenarios:
+  - general
+  - skill
+  mastery_level:
+  - interest
+  - apply
+  tags:
+  - mindset
+  - persuasion
+  - motivation
+  index_summary: 学习者持固定智力观、遇挫即弃时触发，用说服性写作与四信号识别转化其信念
+- card_id: MC_009
+  path: 07_meta_coaching/MC_009_climate_stereotype.md
+  title: 课堂气氛与刻板印象威胁：教师反应是气氛的最终决定因素
+  target_role: teacher
+  category: 07_meta_coaching
+  scenarios:
+  - general
+  mastery_level:
+  - interest
+  - apply
+  tags:
+  - classroom-climate
+  - stereotype-threat
+  - inclusion
+  index_summary: 学习者因身份议题情绪化、退出参与时触发，用气氛连续体定位并微调表述与反应方式
+- card_id: MC_010
+  path: 07_meta_coaching/MC_010_reflection_in_action.md
+  title: 行动中反思：先界定问题再做现场实验
+  target_role: harness
+  category: 07_meta_coaching
+  scenarios:
+  - general
+  - skill
+  mastery_level:
+  - apply
+  tags:
+  - reflection-in-action
+  - problem-framing
+  - experiment
+  - tutoring-loop
+  index_summary: 教学卡壳多为问题框定错误，用命名-框定-现场实验循环替代惯性执行
+- card_id: MC_011
+  path: 07_meta_coaching/MC_011_pretesting_self_test.md
+  title: 先考后学：用无知预演激活学习
+  target_role: harness
+  category: 07_meta_coaching
+  scenarios:
+  - exam
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - pretesting
+  - self-testing
+  - retrieval-practice
+  - fluency-illusion
+  index_summary: 学新内容前先做不会的预演题，失败暴露缺口并给后续学习装挂钩
+- card_id: MC_012
+  path: 07_meta_coaching/MC_012_spacing_ratio_schedule.md
+  title: 间隔比例排程：复习间隔按'距考试时间'折算
+  target_role: harness
+  category: 07_meta_coaching
+  scenarios:
+  - exam
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - spacing
+  - schedule
+  - forgetting-curve
+  - exam-prep
+  index_summary: 二次复习的最佳间隔=距考试时长的10%-40%，按比例生成复习日历
+- card_id: MC_013
+  path: 07_meta_coaching/MC_013_context_variation.md
+  title: 环境变换编码：换房间换时段换方式
+  target_role: harness
+  category: 07_meta_coaching
+  scenarios:
+  - exam
+  - general
+  - skill
+  mastery_level:
+  - interest
+  - apply
+  tags:
+  - context-variation
+  - encoding
+  - retrieval
+  - study-habits
+  index_summary: 同一材料在两个不同环境学两次，提取能力提升约40%
+- card_id: MC_014
+  path: 07_meta_coaching/MC_014_percolation_three_steps.md
+  title: 渗滤三步：早启动、故意中断、反思笔记
+  target_role: harness
+  category: 07_meta_coaching
+  scenarios:
+  - paper
+  - general
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - percolation
+  - ' interruption'
+  - long-project
+  - meta-awareness
+  index_summary: 大项目早开工并在中途故意停顿，让大脑后台持续采集相关素材
+- card_id: MC_015
+  path: 07_meta_coaching/MC_015_sleep_staging.md
+  title: 睡眠阶段配考：记忆考早睡早起，技能考晚睡晚起
+  target_role: harness
+  category: 07_meta_coaching
+  scenarios:
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  tags:
+  - sleep
+  - consolidation
+  - napping
+  - exam-scheduling
+  index_summary: 前半夜深睡眠巩固记忆类，后半夜REM巩固技能与模式识别，按考型排睡眠
+- card_id: MC_016
+  path: 07_meta_coaching/MC_016_fluency_illusion_persuasion.md
+  title: 熟练度错觉劝导：用FAQ话术重立学习契约
+  target_role: harness
+  category: 07_meta_coaching
+  scenarios:
+  - general
+  - exam
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - fluency-illusion
+  - persuasion
+  - contracting
+  - meta-coaching
+  index_summary: 用预置问答话术化解学习者对'乱学法'的六大质疑，重立学习契约
+- card_id: MC_017
+  path: 07_meta_coaching/MC_017_integration.md
+  title: 整合三环节收口
+  target_role: teacher
+  category: 07_meta_coaching
+  scenarios:
+  - skill
+  - exam
+  - paper
+  - general
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - integration
+  - transfer
+  - reflection
+  index_summary: 课末三连：公开演示看我的→反思捍卫→迁移到自己生活，防学完即弃
+- card_id: MC_018
+  path: 07_meta_coaching/MC_018_error_culture.md
+  title: 犯错文化：错误是成功的积极第一步
+  target_role: teacher
+  category: 07_meta_coaching
+  scenarios:
+  - general
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - error-culture
+  - normalize-error
+  - trust
+  - psych-safety
+  index_summary: 让学生坦然暴露错误节省寻找时间，用平静语气与进步表扬建立
+- card_id: MC_019
+  path: 07_meta_coaching/MC_019_no_excuses.md
+  title: 不找借口：不为内容道歉、不归咎外部
+  target_role: teacher
+  category: 07_meta_coaching
+  scenarios:
+  - general
+  - exam
+  mastery_level:
+  - apply
+  tags:
+  - no-excuses
+  - high-expectations
+  - framing
+  - responsibility
+  index_summary: 三种道歉式话术拉低期望，改用'这是重要基础'框架
+- card_id: MC_020
+  path: 07_meta_coaching/MC_020_second_order_scaffolding.md
+  title: 二阶脚手架：从代选任务到自选任务的放权梯度
+  target_role: harness
+  category: 07_meta_coaching
+  scenarios:
+  - general
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - second-order-scaffolding
+  - srl
+  - sdl
+  - task-selection
+  index_summary: 监控与控制必须成对授权，按任务库+发展档案逐步放权学习者自选任务
+- card_id: MC_021
+  path: 07_meta_coaching/MC_021_adult_rebuttals.md
+  title: 面向成人的三大'虽然如此但是'反驳话术（应试/内容过载/没时间）
+  target_role: teacher
+  category: 07_meta_coaching
+  scenarios:
+  - general
+  mastery_level:
+  - interest
+  - apply
+  tags:
+  - adult-persuasion
+  - change-management
+  - rebuttal
+  index_summary: 向教师/家长/管理者推广逆向设计遭抵制时触发，用三个类比+研究证据逐条反驳惯性借口
+- card_id: DP_001
+  path: 08_domain_packs/DP_001_bearings_three_questions.md
+  title: 论文定舵三问：先分类研究类型再匹配评估清单
+  target_role: harness
+  category: 08_domain_packs
+  scenarios:
+  - paper
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - critical-appraisal
+  - paper-reading
+  - study-design
+  - spiral-reading
+  index_summary: 读论文先答研究需要/目的/设计三问，按设计类型路由到对应检查清单
+- card_id: DP_002
+  path: 08_domain_packs/DP_002_pck_six_domains.md
+  title: 教学学科知识PCK六域：诊断与讲解的分工地图
+  target_role: designer
+  category: 08_domain_packs
+  scenarios:
+  - general
+  - exam
+  - skill
+  mastery_level:
+  - apply
+  - mastery
+  tags:
+  - pck
+  - misconception
+  - representation
+  - domain-knowledge
+  index_summary: 备课与诊断时按CCK/SCK/HCK/KCS/KCT/KCC六域组织知识包，缺域即短板
+- card_id: DP_003
+  path: 08_domain_packs/DP_003_reading_explicit_phonics.md
+  title: 阅读教学底线：显性教字母-发音对应
+  target_role: teacher
+  category: 08_domain_packs
+  scenarios:
+  - skill
+  mastery_level:
+  - apply
+  tags:
+  - reading
+  - phonics
+  - literacy
+  - comprehension
+  index_summary: 读不会不是天然缺陷，按拼读显性教学路线补解码再谈理解
+- card_id: DP_004
+  path: 08_domain_packs/DP_004_effect_baseline.md
+  title: 0.37σ证据基线校准
+  target_role: assessor
+  category: 08_domain_packs
+  scenarios:
+  - exam
+  - skill
+  - paper
+  - general
+  mastery_level:
+  - apply
+  tags:
+  - effect-size
+  - benchmark
+  - evaluation
+  index_summary: 以0.37σ为辅导类产品效果基线，考核与宣传不得超越证据

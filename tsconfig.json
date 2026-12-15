@@ -1,0 +1,5 @@
+{
+  "extends": "./contracts/tsconfig.json",
+  "compilerOptions": { "types": ["node"], "skipLibCheck": true },
+  "include": ["runtime/**/*.ts", "services/**/*.ts", "contracts/*.ts"]
+}

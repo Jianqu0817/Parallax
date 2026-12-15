@@ -1,0 +1,268 @@
+{
+  "$defs": {
+    "LearningContract": {
+      "description": "Surface-flexibility + bottom-line verification agreement ('表层迎合，底层立约').",
+      "properties": {
+        "target_depth": {
+          "default": "apply",
+          "enum": [
+            "overview",
+            "apply",
+            "mastery"
+          ],
+          "title": "Target Depth",
+          "type": "string"
+        },
+        "surface_style": {
+          "default": "concise, collaborative, concrete analogies",
+          "title": "Surface Style",
+          "type": "string"
+        },
+        "verification_rule": {
+          "default": "Require own-words explanation or counterexample before advancing mastery.",
+          "title": "Verification Rule",
+          "type": "string"
+        },
+        "session_frequency_note": {
+          "default": "Recommended >= 3 sessions/week (P7).",
+          "title": "Session Frequency Note",
+          "type": "string"
+        },
+        "agreed_by_learner": {
+          "default": true,
+          "title": "Agreed By Learner",
+          "type": "boolean"
+        },
+        "practice_preference": {
+          "default": "dual_track",
+          "enum": [
+            "dual_track",
+            "practice_session",
+            "homework_pack",
+            "oral_teachback",
+            "none"
+          ],
+          "title": "Practice Preference",
+          "type": "string"
+        }
+      },
+      "title": "LearningContract",
+      "type": "object"
+    },
+    "StageSpec": {
+      "description": "Single stage in the runtime-compiled LessonBlueprint state machine.",
+      "properties": {
+        "stage_id": {
+          "title": "Stage Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "objective": {
+          "title": "Objective",
+          "type": "string"
+        },
+        "target_concepts": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Target Concepts",
+          "type": "array"
+        },
+        "bound_card_ids": {
+          "description": "1-2 micro-skill cards from knowledge-base (never full KB).",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 3,
+          "title": "Bound Card Ids",
+          "type": "array"
+        },
+        "fallback_card_ids": {
+          "description": "Hot-swap rescue cards when consecutive failures >= 2.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 2,
+          "title": "Fallback Card Ids",
+          "type": "array"
+        },
+        "exit_criteria": {
+          "title": "Exit Criteria",
+          "type": "string"
+        },
+        "task_class": {
+          "default": "core_concept",
+          "title": "Task Class",
+          "type": "string"
+        },
+        "is_transfer_variant": {
+          "default": false,
+          "title": "Is Transfer Variant",
+          "type": "boolean"
+        },
+        "max_turns_hint": {
+          "default": 8,
+          "maximum": 30,
+          "minimum": 1,
+          "title": "Max Turns Hint",
+          "type": "integer"
+        },
+        "duration_minutes": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration Minutes"
+        }
+      },
+      "required": [
+        "stage_id",
+        "title",
+        "objective",
+        "exit_criteria"
+      ],
+      "title": "StageSpec",
+      "type": "object"
+    }
+  },
+  "description": "Structured LessonBlueprint compiled by Designer AI and enforced by Harness.",
+  "properties": {
+    "schema_version": {
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "blueprint_id": {
+      "title": "Blueprint Id",
+      "type": "string"
+    },
+    "topic": {
+      "title": "Topic",
+      "type": "string"
+    },
+    "scenario": {
+      "default": "paper",
+      "enum": [
+        "exam",
+        "skill",
+        "paper",
+        "general"
+      ],
+      "title": "Scenario",
+      "type": "string"
+    },
+    "paradigm_template": {
+      "default": "cognitive_apprenticeship",
+      "title": "Paradigm Template",
+      "type": "string"
+    },
+    "control_mode": {
+      "default": "guided",
+      "enum": [
+        "guided",
+        "self_directed",
+        "hybrid"
+      ],
+      "title": "Control Mode",
+      "type": "string"
+    },
+    "positioning": {
+      "default": "interleaved_transfer",
+      "enum": [
+        "interleaved_transfer",
+        "blocked_drill"
+      ],
+      "title": "Positioning",
+      "type": "string"
+    },
+    "element_interactivity": {
+      "default": "high",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "title": "Element Interactivity",
+      "type": "string"
+    },
+    "contract": {
+      "$ref": "#/$defs/LearningContract"
+    },
+    "stages": {
+      "items": {
+        "$ref": "#/$defs/StageSpec"
+      },
+      "minItems": 1,
+      "title": "Stages",
+      "type": "array"
+    },
+    "source_doc_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Source Doc Ids",
+      "type": "array"
+    },
+    "plan_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Plan Id"
+    },
+    "lesson_index": {
+      "default": 1,
+      "minimum": 1,
+      "title": "Lesson Index",
+      "type": "integer"
+    },
+    "adaptation_diff": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 2,
+      "title": "Adaptation Diff",
+      "type": "array"
+    },
+    "override_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Required when Designer overrides default paradigm stages.",
+      "title": "Override Reason"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "blueprint_id",
+    "topic"
+  ],
+  "title": "LessonBlueprint",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

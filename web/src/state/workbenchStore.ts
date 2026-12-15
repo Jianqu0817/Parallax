@@ -1,0 +1,2939 @@
+import { currentStance, quickStances, type QuickStance } from './quickStances.ts';
+import { createStore, type StoreApi } from 'zustand';
+import type {
+  Access,
+  Activity,
+  Anchor,
+  AssessmentRequest,
+  Help,
+  Scope,
+  SourceInfo,
+  Turn,
+  WorkbenchHost,
+} from '../../../contracts/v0.ts';
+import type {
+  DocumentInfo,
+  PageRef,
+  PageView,
+  PaperCard,
+  Region,
+  SearchResult,
+  SourceRef,
+} from '../../../contracts/v02.ts';
+import type {
+  Ability,
+  AbilityRecord,
+  AssessmentJudgment,
+  Coaching,
+  ReturnPoint,
+  RouteAction,
+  RouteSnapshot,
+} from '../../../contracts/v03.ts';
+import type {
+  Question,
+  ResearchAction,
+  ResearchRequest,
+  ResearchSnapshot,
+} from '../../../contracts/v04.ts';
+import type {
+  MemoryAction,
+  MemorySnapshot,
+} from '../../../contracts/v05.ts';
+import {
+  applyTurnEvent,
+  createTurnRecord,
+  failTurnRecord,
+  markApprovalDecision,
+  type TurnRecord,
+} from '../host/eventReducer.ts';
+import type {
+  Space,
+  SpaceEdit,
+  WorkspaceState,
+} from '../../../contracts/rc2.ts';
+import { playTaskDoneSound } from '../brand/soundEngine.ts';
+import {
+  loadPreferences,
+  updateStoredPreferences,
+  type FontScaleId,
+  type LayoutPreset,
+  type PaletteId,
+  type ThemeMode,
+  type XiaoZMode,
+} from './preferences.ts';
+
+export type DisplayMode = 'focus' | 'immersive' | 'research';
+export type { FontScaleId, LayoutPreset, PaletteId, ThemeMode, XiaoZMode };
+export type SceneId = 'clean_white' | 'seminar_day' | 'study_warm';
+export type WorkspaceTab = 'library' | 'reader' | 'roadmap' | 'research' | 'memory' | 'board' | 'dialectica' | 'notes';
+export type ImmersiveTab = 'board' | 'reader' | 'library' | 'roadmap' | 'research' | 'memory' | 'dialectica' | 'transcript';
+
+let splashPlayedInRuntime = false;
+
+export function resetSplashGuardForTests(): void {
+  splashPlayedInRuntime = false;
+}
+
+export function docKeyOf(resourceId: string, revision: string): string {
+  return `${resourceId}@${revision}`;
+}
+
+export function docPageKeyOf(resourceId: string, revision: string, page: number): string {
+  return `${resourceId}@${revision}#${page}`;
+}
+
+export type SourceMeta = SourceInfo;
+
+export interface TurnAssessmentState {
+  status: 'loading' | 'completed' | 'failed';
+  request: AssessmentRequest;
+  report?: string;
+  judgment?: AssessmentJudgment;
+  error?: string;
+  updatedAt: number;
+}
+
+export interface ReadingBookmark {
+  resourceId: string;
+  revision: string;
+  title: string;
+  page: number;
+  scrollTop: number;
+  quote?: string;
+}
+
+export interface BoardBlockState {
+  blockId: string;
+  markdown: string;
+  turnId: string;
+  updatedAt: number;
+}
+
+export interface LocalNote {
+  id: string;
+  resourceId?: string;
+  revision?: string;
+  sourceTitle?: string;
+  page?: number;
+  quote?: string;
+  text: string;
+  savedToMemory?: boolean;
+  createdAt: number;
+}
+
+export interface ReaderHighlight {
+  id: string;
+  resourceId: string;
+  revision: string;
+  page: number;
+  quote: string;
+  note?: string;
+  createdAt: number;
+}
+
+export interface DialecticaEvidence {
+  text: string;
+  anchor?: Anchor;
+}
+
+export interface DialecticaRevision {
+  text: string;
+  note: string;
+  at: number;
+}
+
+export interface DialecticaEntry {
+  id: string;
+  originalClaim: string;
+  createdAt: number;
+  relatedAnchor?: Anchor;
+  aiTurnId?: string;
+  aiJudgment: string;
+  consensus: string[];
+  disputedPremises: string[];
+  supportingEvidence: DialecticaEvidence[];
+  opposingEvidence: DialecticaEvidence[];
+  verificationQuestions: string[];
+  status: 'draft' | 'comparing' | 'open' | 'revised' | 'suspended';
+  revisions: DialecticaRevision[];
+}
+
+export interface ConversationEntry {
+  conversationId: string;
+  title: string;
+  scope: Scope;
+  updatedAt: string;
+  preview: string;
+  sourceTitle?: string;
+}
+
+export interface WorkbenchOptions {
+  isDemoMode?: boolean;
+  initialConversations?: ConversationEntry[];
+  initialConversationId?: string;
+  initialScope?: Scope;
+}
+
+export interface SessionSnapshot {
+  source: SourceMeta | null;
+  secondarySource: SourceMeta | null;
+  dualReadEnabled: boolean;
+  openTabs: SourceMeta[];
+  pageByDoc: Record<string, number>;
+  scrollByDocPage: Record<string, number>;
+  currentPage: number;
+  secondaryPage: number;
+  pageText: string;
+  pageView: PageView | null;
+  secondaryPageView: PageView | null;
+  scrollByPage: Record<number, number>;
+  selectedAnchor: Anchor | null;
+  highlightedQuote: string | null;
+  readingBookmark: ReadingBookmark | null;
+  returnBookmark: ReadingBookmark | null;
+  localNotes: LocalNote[];
+  readerHighlights: ReaderHighlight[];
+  dialecticaItems: DialecticaEntry[];
+  activeDialecticaId: string | null;
+  draftText: string;
+  activity: Activity;
+  customInstruction: string;
+  helpCeiling?: Help;
+  composerAction: Turn['action'];
+  selectedCompareSources: SourceRef[];
+  disableAutoRetrieval: boolean;
+  assessmentsByTurn: Record<string, TurnAssessmentState>;
+  assessmentEditorTurnId: string | null;
+  searchQuery: string;
+  searchResult: SearchResult | null;
+  activePaperCard: PaperCard | null;
+  workspaceTab?: WorkspaceTab;
+}
+
+function emptySessionSnapshot(): SessionSnapshot {
+  return {
+    source: null,
+    secondarySource: null,
+    dualReadEnabled: false,
+    openTabs: [],
+    pageByDoc: {},
+    scrollByDocPage: {},
+    currentPage: 1,
+    secondaryPage: 1,
+    pageText: '',
+    pageView: null,
+    secondaryPageView: null,
+    scrollByPage: {},
+    selectedAnchor: null,
+    highlightedQuote: null,
+    readingBookmark: null,
+    returnBookmark: null,
+    localNotes: [],
+    readerHighlights: [],
+    dialecticaItems: [],
+    activeDialecticaId: null,
+    workspaceTab: 'reader',
+    draftText: '',
+    activity: 'auto',
+    customInstruction: '',
+    helpCeiling: undefined,
+    composerAction: 'ask',
+    selectedCompareSources: [],
+    disableAutoRetrieval: false,
+    assessmentsByTurn: {},
+    assessmentEditorTurnId: null,
+    searchQuery: '',
+    searchResult: null,
+    activePaperCard: null,
+  };
+}
+
+export interface WorkbenchState {
+  host: WorkbenchHost;
+  isDemoMode: boolean;
+
+  // RC2 Workspace persistence & spaces
+  workspaceHydratedId: string | null;
+  workspaceSaveStatus: 'idle' | 'saving' | 'saved' | 'error' | 'unsupported';
+  workspaceSavedAt: string | null;
+  workspaceSaveError: string | null;
+  spaces: Space[];
+  spacesLoaded: boolean;
+  spacesError: string | null;
+  modelSettingsOpen: boolean;
+  disableAutoRetrieval: boolean;
+
+  // Layout & appearance (preserved across mode switches)
+  displayMode: DisplayMode;
+  theme: ThemeMode;
+  palette: PaletteId;
+  fontScale: FontScaleId;
+  reducedMotion: boolean;
+  soundEnabled: boolean;
+  splashEnabled: boolean;
+  splashActive: boolean;
+  splashMode: 'full' | 'short' | null;
+  aboutOpen: boolean;
+  scene: SceneId;
+  sidebarCollapsed: boolean;
+  splitRatio: number;
+  layoutPreset: LayoutPreset;
+  workspaceTab: WorkspaceTab;
+  immersiveTab: ImmersiveTab;
+  closeup: boolean;
+  soloCleanView: boolean;
+  customSpaces: Scope[];
+
+  // XiaoZ floating/docked/hidden preference in workbench mode
+  xiaoZMode: XiaoZMode;
+  xiaoZPos: { x: number; y: number } | null;
+  xiaoZScale: number;
+
+  // Session & host state
+  conversationId: string;
+  scope: Scope;
+  access: Access;
+  accessNotice: string | null;
+  openingConversation: boolean;
+  openError: string | null;
+  conversations: ConversationEntry[];
+  sessionsById: Record<string, SessionSnapshot>;
+  boundSources: SourceInfo[];
+  modelInfo: { currentModelId: string | null; displayName: string } | null;
+
+  // v0.2 Library, cross-paper search & cards
+  libraryDocs: DocumentInfo[];
+  libraryLoaded: boolean;
+  libraryLoading: boolean;
+  libraryError: string | null;
+  searchQuery: string;
+  searchLoading: boolean;
+  searchError: string | null;
+  searchResult: SearchResult | null;
+  selectedCompareSources: SourceRef[];
+  activePaperCard: PaperCard | null;
+  cardLoading: boolean;
+  cardError: string | null;
+
+  // v0.3 Learning Route, Branching & Cognitive Evidence
+  routeSnapshot: RouteSnapshot | null;
+  routeLoading: boolean;
+  routeError: string | null;
+  coachingHint: Coaching | null;
+  abilityFilter: Ability | 'all';
+  dueOnlyFilter: boolean;
+  filteredAbilities: AbilityRecord[];
+
+  // v0.4 Research Questions, Background Tasks & Experiments
+  researchSnapshot: ResearchSnapshot | null;
+  researchLoading: boolean;
+  researchError: string | null;
+  backgroundExitPolicy: 'continue' | 'pause_on_exit';
+
+  // v0.5 Aufheben Memory Center, Scope Isolation & External Diffs
+  memorySnapshot: MemorySnapshot | null;
+  memoryQuery: string;
+  memoryLoading: boolean;
+  memoryError: string | null;
+  memoryNotice: string | null;
+
+  // Turns, assessment & board
+  turns: TurnRecord[];
+  activeTurnId: string | null;
+  assessmentsByTurn: Record<string, TurnAssessmentState>;
+  assessmentEditorTurnId: string | null;
+  boardBlocks: Record<string, BoardBlockState>;
+  boardOrder: string[];
+  highlightedBlockId: string | null;
+
+  // Reading & quiet-read state (Primary + Secondary dual read)
+  source: SourceMeta | null;
+  openTabs: SourceMeta[];
+  pageByDoc: Record<string, number>;
+  scrollByDocPage: Record<string, number>;
+  currentPage: number;
+  pageText: string;
+  pageView: PageView | null;
+  pageLoading: boolean;
+  pageError: string | null;
+  secondarySource: SourceMeta | null;
+  secondaryPage: number;
+  secondaryPageView: PageView | null;
+  secondaryPageLoading: boolean;
+  secondaryPageError: string | null;
+  dualReadEnabled: boolean;
+  readerZoom: number;
+  readerFitWidth: boolean;
+  readerViewMode: 'paged' | 'continuous';
+  readerSplitBoard: boolean;
+  readerHighlights: ReaderHighlight[];
+  scrollByPage: Record<number, number>;
+  selectedAnchor: Anchor | null;
+  highlightedQuote: string | null;
+  readingBookmark: ReadingBookmark | null;
+  returnBookmark: ReadingBookmark | null;
+  localNotes: LocalNote[];
+
+  // Dialectica
+  dialecticaItems: DialecticaEntry[];
+  activeDialecticaId: string | null;
+
+  // Composer
+  draftText: string;
+  activity: Activity;
+  customInstruction: string;
+  helpCeiling?: Help;
+  composerAction: Turn['action'];
+  plainEnterSubmit: boolean;
+
+  // Actions
+  setDisplayMode: (mode: DisplayMode) => void;
+  setTheme: (theme: ThemeMode) => void;
+  setPalette: (palette: PaletteId) => void;
+  setFontScale: (scale: FontScaleId) => void;
+  setReducedMotion: (reduced: boolean) => void;
+  setSoundEnabled: (enabled: boolean) => void;
+  setSplashEnabled: (enabled: boolean) => void;
+  dismissSplash: () => void;
+  replaySplash: (mode: 'full' | 'short') => void;
+  setAboutOpen: (open: boolean) => void;
+  setScene: (scene: SceneId) => void;
+  toggleSidebar: () => void;
+  setSidebarCollapsed: (collapsed: boolean) => void;
+  setSplitRatio: (ratio: number) => void;
+  applyLayoutPreset: (preset: LayoutPreset) => void;
+  setWorkspaceTab: (tab: WorkspaceTab) => void;
+  setImmersiveTab: (tab: ImmersiveTab) => void;
+  setCloseup: (closeup: boolean) => void;
+  setSoloCleanView: (solo: boolean) => void;
+  addCustomSpace: (scope: Scope) => Promise<void>;
+  refreshSpaces: () => Promise<void>;
+  mutateSpace: (edit: SpaceEdit) => Promise<Space | null>;
+  setModelSettingsOpen: (open: boolean) => void;
+  refreshModelInfo: () => Promise<void>;
+  setDisableAutoRetrieval: (disable: boolean) => void;
+  flushWorkspaceSave: (targetConversationId?: string, opts?: { throwOnError?: boolean }) => Promise<void>;
+  disposeStore: () => void;
+  setXiaoZMode: (mode: XiaoZMode) => void;
+  setXiaoZPos: (pos: { x: number; y: number } | null) => void;
+  setXiaoZScale: (scale: number) => void;
+  resetXiaoZLayout: () => void;
+
+  setDraftText: (text: string) => void;
+  setActivity: (activity: Activity) => void;
+  setCustomInstruction: (instruction: string) => void;
+  setHelpCeiling: (ceiling: Help | undefined) => void;
+  setComposerAction: (action: Turn['action']) => void;
+  applyQuickStance: (stance: QuickStance) => void;
+  setPlainEnterSubmit: (plain: boolean) => void;
+
+  openConversation: (scope: Scope, conversationId?: string, title?: string) => Promise<void>;
+  startNewConversation: (targetScope?: Scope) => Promise<void>;
+  requestAccess: (requested: Access) => Promise<void>;
+  clearAccessNotice: () => void;
+
+  pickAndOpenSource: (initialPage?: number) => Promise<void>;
+  openKnownSource: (meta: SourceMeta, page?: number, slot?: 'primary' | 'secondary') => Promise<void>;
+  closeDocTab: (resourceId: string, revision: string) => void;
+  setDualReadEnabled: (enabled: boolean) => void;
+  setReaderZoom: (zoom: number) => void;
+  setReaderFitWidth: (fit: boolean) => void;
+  setReaderViewMode: (mode: 'paged' | 'continuous') => void;
+  setReaderSplitBoard: (split: boolean) => void;
+  addReaderHighlight: (anchor: Anchor, note?: string) => void;
+  removeReaderHighlight: (id: string) => void;
+  goToPage: (page: number, slot?: 'primary' | 'secondary') => Promise<void>;
+  selectRegionOnPage: (ref: PageRef, region: Region) => Promise<Anchor | null>;
+  savePageScroll: (page: number, scrollTop: number) => void;
+  setSelectedAnchor: (anchor: Anchor | null) => void;
+  jumpToCitation: (anchor: Anchor) => Promise<void>;
+  returnToBookmark: () => Promise<void>;
+  addLocalNote: (text: string, anchor?: Anchor | null) => void;
+  markNoteSavedToMemory: (noteId: string) => void;
+
+  refreshLibrary: () => Promise<void>;
+  importLibrarySources: (mode: 'files' | 'directory' | 'refresh', grant?: 'conversation' | 'project') => Promise<void>;
+  revokeLibrarySource: (resourceId: string) => Promise<void>;
+  setSearchQuery: (query: string) => void;
+  toggleCompareSource: (ref: SourceRef) => void;
+  runLibrarySearch: (query?: string, sources?: SourceRef[]) => Promise<void>;
+  performPaperCardAction: (source: SourceRef, action: 'read' | 'initial' | 'deep' | 'correct' | 'verify', correction?: string) => Promise<void>;
+
+  submitTurn: (overrides?: Partial<Pick<Turn, 'text' | 'activity' | 'action' | 'selection' | 'customInstruction' | 'helpCeiling' | 'sources' | 'intent' | 'ownReasoning' | 'recall'>>) => Promise<TurnRecord | null>;
+  cancelActiveTurn: () => Promise<void>;
+  decideApproval: (turnId: string, requestId: string, allow: boolean) => Promise<void>;
+
+  openAssessmentEditor: (turnId: string | null) => void;
+  requestAssessment: (request: AssessmentRequest) => Promise<void>;
+
+  refreshRoute: () => Promise<void>;
+  dispatchRouteAction: (action: RouteAction) => Promise<void>;
+  branchToShortLesson: (title: string) => Promise<void>;
+  refreshAbilities: (ability?: Ability | 'all', dueOnly?: boolean) => Promise<void>;
+  fetchCoaching: (turn: Turn) => Promise<void>;
+
+  refreshResearch: () => Promise<void>;
+  saveResearchQuestion: (original: string, questionId?: string) => Promise<Question | null>;
+  startResearchTask: (request: ResearchRequest) => Promise<void>;
+  controlResearchTask: (taskId: string, action: ResearchAction) => Promise<void>;
+  setBackgroundExitPolicy: (policy: 'continue' | 'pause_on_exit') => void;
+
+  refreshMemory: (query?: string) => Promise<void>;
+  setMemoryQuery: (query: string) => void;
+  dispatchMemoryAction: (action: MemoryAction) => Promise<void>;
+  clearMemoryNotice: () => void;
+
+  createDialectica: (claim: string, anchor?: Anchor | null) => string;
+  setActiveDialectica: (id: string | null) => void;
+  runDialecticaCompare: (id: string) => Promise<void>;
+  addDialecticaRevision: (id: string, text: string, note: string) => void;
+  setDialecticaStatus: (id: string, status: DialecticaEntry['status']) => void;
+}
+
+function parseDialecticaResponse(text: string, fallbackAnchor?: Anchor): {
+  aiJudgment: string;
+  consensus: string[];
+  disputedPremises: string[];
+  supportingEvidence: DialecticaEvidence[];
+  opposingEvidence: DialecticaEvidence[];
+  verificationQuestions: string[];
+} {
+  const sections = new Map<string, string[]>();
+  let current = 'judgment';
+  for (const rawLine of text.split(/\r?\n/)) {
+    const headingMatch = /^#{1,4}\s*(.+)$/.exec(rawLine.trim());
+    if (headingMatch) {
+      const h = headingMatch[1];
+      if (h.includes('共识')) current = 'consensus';
+      else if (h.includes('分歧')) current = 'disputed';
+      else if (h.includes('证据')) current = 'evidence';
+      else if (h.includes('验证')) current = 'verify';
+      else current = 'judgment';
+      continue;
+    }
+    const list = sections.get(current) ?? [];
+    list.push(rawLine);
+    sections.set(current, list);
+  }
+
+  const bullets = (key: string): string[] =>
+    (sections.get(key) ?? [])
+      .map((l) => l.trim().replace(/^[-*•\d.)]+\s*/, '').trim())
+      .filter(Boolean);
+
+  const evidenceLines = bullets('evidence');
+  const supporting: DialecticaEvidence[] = [];
+  const opposing: DialecticaEvidence[] = [];
+  for (const line of evidenceLines) {
+    if (line.includes('反对') || line.includes('反例')) {
+      opposing.push({ text: line.replace(/^\*\*[^*]+\*\*[:：]?\s*/, ''), anchor: fallbackAnchor });
+    } else {
+      supporting.push({ text: line.replace(/^\*\*[^*]+\*\*[:：]?\s*/, ''), anchor: fallbackAnchor });
+    }
+  }
+
+  const judgmentLines = (sections.get('judgment') ?? []).join('\n').trim();
+
+  return {
+    aiJudgment: judgmentLines || text.trim(),
+    consensus: bullets('consensus'),
+    disputedPremises: bullets('disputed'),
+    supportingEvidence: supporting,
+    opposingEvidence: opposing,
+    verificationQuestions: bullets('verify'),
+  };
+}
+
+const VALID_WORKSPACE_TABS = new Set<WorkspaceTab>([
+  'library',
+  'reader',
+  'roadmap',
+  'research',
+  'memory',
+  'board',
+  'dialectica',
+  'notes',
+]);
+
+function isValidWorkspaceTab(value: unknown): value is WorkspaceTab {
+  return typeof value === 'string' && VALID_WORKSPACE_TABS.has(value as WorkspaceTab);
+}
+
+function hasWorkspaceKeys(ws: WorkspaceState | null | undefined): ws is WorkspaceState {
+  return !!ws && typeof ws === 'object' && Object.keys(ws).length > 0;
+}
+
+export function createWorkbenchStore(
+  host: WorkbenchHost,
+  options?: WorkbenchOptions,
+): StoreApi<WorkbenchState> {
+  const prefs = loadPreferences();
+  const initialConversations = options?.initialConversations ?? [];
+  const initialId = options?.initialConversationId ?? initialConversations[0]?.conversationId ?? 'demo-01';
+  const initialScope = options?.initialScope ?? initialConversations[0]?.scope ?? { kind: 'free' };
+
+  const shouldShowSplash =
+    typeof window !== 'undefined' && prefs.splashEnabled && !splashPlayedInRuntime;
+  const initialSplashMode: 'full' | 'short' | null = shouldShowSplash
+    ? prefs.hasSeenFirstLaunch
+      ? 'short'
+      : 'full'
+    : null;
+
+  const PRESET_SPLIT: Record<LayoutPreset, number> = {
+    balanced: 0.56,
+    reading: 0.68,
+    discussion: 0.40,
+    experiment: 0.62,
+  };
+
+  const initialWorkspaceKey =
+    initialScope.kind === 'free' ? 'free' : `${initialScope.kind}:${initialScope.id}`;
+  const initialPreset = prefs.layoutPresetsByWorkspace[initialWorkspaceKey] ?? 'balanced';
+
+  let openGeneration = 0;
+  let dirtyConvId: string | null = null;
+  const dirtyKeys = new Set<keyof WorkspaceState>();
+  let saveTimer: ReturnType<typeof setTimeout> | null = null;
+  let inflightSave: Promise<void> | null = null;
+
+  function buildWorkspacePatch(
+    snap: Pick<
+      WorkbenchState,
+      | 'draftText'
+      | 'activity'
+      | 'customInstruction'
+      | 'helpCeiling'
+      | 'composerAction'
+      | 'selectedCompareSources'
+      | 'disableAutoRetrieval'
+      | 'source'
+      | 'secondarySource'
+      | 'dualReadEnabled'
+      | 'openTabs'
+      | 'pageByDoc'
+      | 'scrollByDocPage'
+      | 'currentPage'
+      | 'secondaryPage'
+      | 'selectedAnchor'
+      | 'readingBookmark'
+      | 'returnBookmark'
+      | 'localNotes'
+      | 'readerHighlights'
+      | 'dialecticaItems'
+      | 'activeDialecticaId'
+    > & { workspaceTab?: WorkspaceTab },
+    keys: Iterable<keyof WorkspaceState>,
+  ): WorkspaceState {
+    const patch: WorkspaceState = {};
+    for (const k of keys) {
+      switch (k) {
+        case 'draftText':
+          patch.draftText = snap.draftText;
+          break;
+        case 'activity':
+          patch.activity = snap.activity;
+          break;
+        case 'customInstruction':
+          patch.customInstruction = snap.customInstruction;
+          break;
+        case 'helpCeiling':
+          patch.helpCeiling = snap.helpCeiling ?? null;
+          break;
+        case 'composerAction':
+          patch.composerAction = snap.composerAction;
+          break;
+        case 'selectedCompareSources':
+          patch.selectedCompareSources = snap.selectedCompareSources;
+          break;
+        case 'disableAutoRetrieval':
+          patch.disableAutoRetrieval = snap.disableAutoRetrieval;
+          break;
+        case 'source':
+          patch.source = snap.source ?? null;
+          break;
+        case 'secondarySource':
+          patch.secondarySource = snap.secondarySource ?? null;
+          break;
+        case 'dualReadEnabled':
+          patch.dualReadEnabled = snap.dualReadEnabled;
+          break;
+        case 'openTabs':
+          patch.openTabs = snap.openTabs;
+          break;
+        case 'pageByDoc':
+          patch.pageByDoc = snap.pageByDoc;
+          break;
+        case 'scrollByDocPage':
+          patch.scrollByDocPage = snap.scrollByDocPage;
+          break;
+        case 'currentPage':
+          patch.currentPage = snap.currentPage;
+          break;
+        case 'secondaryPage':
+          patch.secondaryPage = snap.secondaryPage;
+          break;
+        case 'selectedAnchor':
+          patch.selectedAnchor = snap.selectedAnchor ?? null;
+          break;
+        case 'readingBookmark':
+          patch.readingBookmark = snap.readingBookmark ?? null;
+          break;
+        case 'returnBookmark':
+          patch.returnBookmark = snap.returnBookmark ?? null;
+          break;
+        case 'localNotes':
+          patch.localNotes = snap.localNotes;
+          break;
+        case 'readerHighlights':
+          patch.readerHighlights = snap.readerHighlights;
+          break;
+        case 'dialecticaItems':
+          patch.dialecticaItems = snap.dialecticaItems;
+          break;
+        case 'activeDialecticaId':
+          patch.activeDialecticaId = snap.activeDialecticaId ?? null;
+          break;
+        case 'workspaceTab':
+          patch.workspaceTab = snap.workspaceTab;
+          break;
+      }
+    }
+    return patch;
+  }
+
+  let storeApi!: StoreApi<WorkbenchState>;
+
+  const markWorkspaceDirty = (keys: (keyof WorkspaceState)[], immediate = false) => {
+    const state = storeApi.getState();
+    if (!state.host.saveWorkspace) return;
+    if (state.workspaceHydratedId !== state.conversationId) return;
+    if (dirtyConvId && dirtyConvId !== state.conversationId) {
+      dirtyKeys.clear();
+    }
+    dirtyConvId = state.conversationId;
+    for (const key of keys) dirtyKeys.add(key);
+    storeApi.setState({ workspaceSaveStatus: 'saving', workspaceSaveError: null });
+    if (saveTimer !== null) {
+      clearTimeout(saveTimer);
+    }
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      void state.flushWorkspaceSave(dirtyConvId ?? undefined);
+    }, immediate ? 60 : 320);
+  };
+
+  storeApi = createStore<WorkbenchState>((set, get) => ({
+    host,
+    isDemoMode: options?.isDemoMode ?? false,
+
+    workspaceHydratedId: null,
+    workspaceSaveStatus: host.saveWorkspace ? 'idle' : 'unsupported',
+    workspaceSavedAt: null,
+    workspaceSaveError: null,
+    spaces: [],
+    spacesLoaded: false,
+    spacesError: null,
+    modelSettingsOpen: false,
+    disableAutoRetrieval: false,
+
+    displayMode: 'focus',
+    theme: prefs.theme,
+    palette: prefs.palette,
+    fontScale: prefs.fontScale,
+    reducedMotion: prefs.reducedMotion,
+    soundEnabled: prefs.soundEnabled,
+    splashEnabled: prefs.splashEnabled,
+    splashActive: shouldShowSplash,
+    splashMode: initialSplashMode,
+    aboutOpen: false,
+    scene: 'clean_white',
+    sidebarCollapsed: false,
+    splitRatio: PRESET_SPLIT[initialPreset],
+    layoutPreset: initialPreset,
+    workspaceTab: 'reader',
+    immersiveTab: 'board',
+    closeup: false,
+    soloCleanView: false,
+    customSpaces: prefs.customSpaces,
+
+    xiaoZMode: prefs.xiaoZMode,
+    xiaoZPos: prefs.xiaoZPos,
+    xiaoZScale: prefs.xiaoZScale,
+
+    conversationId: initialId,
+    scope: initialScope,
+    access: 'autonomous',
+    accessNotice: null,
+    openingConversation: false,
+    openError: null,
+    conversations: initialConversations,
+    sessionsById: {},
+    boundSources: [],
+    modelInfo: null,
+
+    libraryDocs: [],
+    libraryLoaded: false,
+    libraryLoading: false,
+    libraryError: null,
+    searchQuery: '',
+    searchLoading: false,
+    searchError: null,
+    searchResult: null,
+    selectedCompareSources: [],
+    activePaperCard: null,
+    cardLoading: false,
+    cardError: null,
+
+    routeSnapshot: null,
+    routeLoading: false,
+    routeError: null,
+    coachingHint: null,
+    abilityFilter: 'all',
+    dueOnlyFilter: false,
+    filteredAbilities: [],
+
+    researchSnapshot: null,
+    researchLoading: false,
+    researchError: null,
+    backgroundExitPolicy: 'pause_on_exit',
+
+    memorySnapshot: null,
+    memoryQuery: '',
+    memoryLoading: false,
+    memoryError: null,
+    memoryNotice: null,
+
+    turns: [],
+    activeTurnId: null,
+    assessmentsByTurn: {},
+    assessmentEditorTurnId: null,
+    boardBlocks: {},
+    boardOrder: [],
+    highlightedBlockId: null,
+
+    source: null,
+    openTabs: [],
+    pageByDoc: {},
+    scrollByDocPage: {},
+    currentPage: 1,
+    pageText: '',
+    pageView: null,
+    pageLoading: false,
+    pageError: null,
+    secondarySource: null,
+    secondaryPage: 1,
+    secondaryPageView: null,
+    secondaryPageLoading: false,
+    secondaryPageError: null,
+    dualReadEnabled: false,
+    readerZoom: 1,
+    readerFitWidth: false,
+    readerViewMode: 'paged',
+    readerSplitBoard: false,
+    readerHighlights: [],
+    scrollByPage: {},
+    selectedAnchor: null,
+    highlightedQuote: null,
+    readingBookmark: null,
+    returnBookmark: null,
+    localNotes: [],
+
+    dialecticaItems: [],
+    activeDialecticaId: null,
+
+    draftText: '',
+    activity: 'auto',
+    customInstruction: '',
+    helpCeiling: undefined,
+    composerAction: 'ask',
+    plainEnterSubmit: true,
+
+    setDisplayMode: (mode) =>
+      set((state) => ({
+        displayMode: mode,
+        soloCleanView: mode === 'immersive' ? state.soloCleanView : false,
+        workspaceTab:
+          mode !== 'immersive' && state.immersiveTab === 'dialectica'
+            ? 'dialectica'
+            : mode !== 'immersive' && state.immersiveTab === 'board'
+              ? state.workspaceTab
+              : state.workspaceTab,
+      })),
+
+    setTheme: (theme) => {
+      updateStoredPreferences({ theme });
+      set({ theme });
+    },
+    setPalette: (palette) => {
+      updateStoredPreferences({ palette });
+      set({ palette });
+    },
+    setFontScale: (fontScale) => {
+      updateStoredPreferences({ fontScale });
+      set({ fontScale });
+    },
+    setReducedMotion: (reducedMotion) => {
+      updateStoredPreferences({ reducedMotion });
+      set({ reducedMotion });
+    },
+    setSoundEnabled: (soundEnabled) => {
+      updateStoredPreferences({ soundEnabled });
+      set({ soundEnabled });
+    },
+    setSplashEnabled: (splashEnabled) => {
+      updateStoredPreferences({ splashEnabled });
+      set({ splashEnabled });
+    },
+    dismissSplash: () => {
+      splashPlayedInRuntime = true;
+      updateStoredPreferences({ hasSeenFirstLaunch: true });
+      set({ splashActive: false, splashMode: null });
+    },
+    replaySplash: (mode) => {
+      set({ splashActive: true, splashMode: mode });
+    },
+    setAboutOpen: (aboutOpen) => set({ aboutOpen }),
+    setScene: (scene) => set({ scene }),
+    toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
+    setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
+    setSplitRatio: (ratio) => set({ splitRatio: Math.max(0.32, Math.min(0.74, ratio)) }),
+    applyLayoutPreset: (preset) => {
+      const s = get().scope;
+      const key = s.kind === 'free' ? 'free' : `${s.kind}:${s.id}`;
+      const existing = loadPreferences().layoutPresetsByWorkspace;
+      updateStoredPreferences({
+        layoutPresetsByWorkspace: { ...existing, [key]: preset },
+      });
+      set({ layoutPreset: preset, splitRatio: PRESET_SPLIT[preset] });
+    },
+    setWorkspaceTab: (workspaceTab) => {
+      set({ workspaceTab });
+      markWorkspaceDirty(['workspaceTab'], true);
+    },
+    setImmersiveTab: (immersiveTab) => set({ immersiveTab }),
+    setCloseup: (closeup) => set({ closeup }),
+    setSoloCleanView: (soloCleanView) => set({ soloCleanView }),
+    setModelSettingsOpen: (modelSettingsOpen) => set({ modelSettingsOpen }),
+    setDisableAutoRetrieval: (disableAutoRetrieval) => {
+      set({ disableAutoRetrieval });
+      markWorkspaceDirty(['disableAutoRetrieval'], true);
+    },
+    async refreshModelInfo() {
+      const h = get().host;
+      if (!h.getModelInfo) return;
+      try {
+        const modelInfo = await h.getModelInfo();
+        set({ modelInfo });
+      } catch {
+        // ignore transient refresh errors
+      }
+    },
+    async refreshSpaces() {
+      const h = get().host;
+      if (!h.listSpaces) return;
+      try {
+        const spaces = await h.listSpaces();
+        set({ spaces, spacesLoaded: true, spacesError: null });
+      } catch (error) {
+        set({
+          spacesLoaded: true,
+          spacesError: error instanceof Error ? error.message : '读取空间列表失败',
+        });
+      }
+    },
+    async mutateSpace(edit) {
+      const h = get().host;
+      if (!h.changeSpace) {
+        set({ spacesError: '当前宿主未提供空间管理接口。' });
+        return null;
+      }
+      try {
+        const updated = await h.changeSpace(edit);
+        if (h.listSpaces) {
+          const spaces = await h.listSpaces();
+          set({ spaces, spacesLoaded: true, spacesError: null });
+        } else {
+          set((prev) => {
+            const exists = prev.spaces.some((s) => s.id === updated.id && s.kind === updated.kind);
+            return {
+              spaces: exists
+                ? prev.spaces.map((s) => (s.id === updated.id && s.kind === updated.kind ? updated : s))
+                : [...prev.spaces, updated],
+              spacesLoaded: true,
+              spacesError: null,
+            };
+          });
+        }
+        return updated;
+      } catch (error) {
+        set({
+          spacesError: error instanceof Error ? error.message : '更新空间失败',
+        });
+        return null;
+      }
+    },
+    async addCustomSpace(scope) {
+      if (scope.kind !== 'free') {
+        const h = get().host;
+        if (h.changeSpace) {
+          const created = await get().mutateSpace({
+            type: 'create',
+            kind: scope.kind,
+            name: scope.id,
+          });
+          if (created) {
+            await get().openConversation({ kind: created.kind, id: created.id }, undefined, created.name);
+            return;
+          }
+          return;
+        }
+        const current = get().customSpaces;
+        const exists = current.some((item) => item.kind === scope.kind && item.id === scope.id);
+        if (!exists) {
+          const next = [...current, scope];
+          updateStoredPreferences({ customSpaces: next });
+          set({ customSpaces: next });
+        }
+      }
+      await get().openConversation(scope, undefined, scope.kind === 'free' ? undefined : scope.id);
+    },
+    async flushWorkspaceSave(targetConversationId, opts) {
+      if (saveTimer !== null) {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+      }
+      if (inflightSave) {
+        try {
+          await inflightSave;
+        } catch {
+          // continue to flush remaining keys below
+        }
+      }
+      const state = get();
+      if (!state.host.saveWorkspace) {
+        set({ workspaceSaveStatus: 'unsupported' });
+        return;
+      }
+      const convId = targetConversationId ?? dirtyConvId ?? state.conversationId;
+      if (!convId || dirtyKeys.size === 0 || (dirtyConvId && dirtyConvId !== convId)) {
+        return;
+      }
+      const keysToSend = Array.from(dirtyKeys);
+      const snapSource =
+        convId === state.conversationId ? state : state.sessionsById[convId];
+      if (!snapSource) return;
+      const patch = buildWorkspacePatch(snapSource, keysToSend);
+      dirtyKeys.clear();
+
+      let runSave!: Promise<void>;
+      runSave = (async () => {
+        try {
+          const res = await state.host.saveWorkspace!(convId, patch);
+          if (dirtyKeys.size === 0) {
+            set({
+              workspaceSaveStatus: 'saved',
+              workspaceSavedAt: res.savedAt,
+              workspaceSaveError: null,
+            });
+          }
+        } catch (error) {
+          // Re-queue failed keys so content is never lost and retry works cleanly
+          if (!dirtyConvId || dirtyConvId === convId) {
+            dirtyConvId = convId;
+            for (const k of keysToSend) dirtyKeys.add(k);
+          }
+          const msg = error instanceof Error ? error.message : '保存工作区状态失败';
+          set({
+            workspaceSaveStatus: 'error',
+            workspaceSaveError: msg,
+          });
+          if (opts?.throwOnError) {
+            throw error;
+          }
+        } finally {
+          if (inflightSave === runSave) {
+            inflightSave = null;
+          }
+        }
+      })();
+      inflightSave = runSave;
+      await runSave;
+    },
+    disposeStore() {
+      if (saveTimer !== null) {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+      }
+    },
+    setXiaoZMode: (xiaoZMode) => {
+      updateStoredPreferences({ xiaoZMode });
+      set({ xiaoZMode });
+    },
+    setXiaoZPos: (xiaoZPos) => {
+      updateStoredPreferences({ xiaoZPos });
+      set({ xiaoZPos });
+    },
+    setXiaoZScale: (scale) => {
+      const xiaoZScale = Math.max(0.75, Math.min(1.4, scale));
+      updateStoredPreferences({ xiaoZScale });
+      set({ xiaoZScale });
+    },
+    resetXiaoZLayout: () => {
+      updateStoredPreferences({ xiaoZPos: null, xiaoZScale: 1, xiaoZMode: 'floating' });
+      set({ xiaoZPos: null, xiaoZScale: 1, xiaoZMode: 'floating' });
+    },
+
+    setDraftText: (draftText) => {
+      set({ draftText });
+      markWorkspaceDirty(['draftText']);
+    },
+    setActivity: (activity) => {
+      set({ activity });
+      markWorkspaceDirty(['activity'], true);
+    },
+    setCustomInstruction: (customInstruction) => {
+      set({ customInstruction });
+      markWorkspaceDirty(['customInstruction']);
+    },
+    setHelpCeiling: (helpCeiling) => {
+      set({ helpCeiling });
+      markWorkspaceDirty(['helpCeiling'], true);
+    },
+    setComposerAction: (composerAction) => {
+      set({ composerAction });
+      markWorkspaceDirty(['composerAction'], true);
+    },
+    applyQuickStance: (id) => {
+      const choice = quickStances.find(s => s.id === id)!;
+      set({ activity: choice.activity, composerAction: choice.action, helpCeiling: choice.helpCeiling });
+      markWorkspaceDirty(['activity', 'composerAction', 'helpCeiling'], true);
+    },
+    setPlainEnterSubmit: (plainEnterSubmit) => set({ plainEnterSubmit }),
+
+    async openConversation(scope, conversationId, title) {
+      const prev = get();
+      const prevId = prev.conversationId;
+      const savedPrev: SessionSnapshot = {
+        source: prev.source,
+        secondarySource: prev.secondarySource,
+        dualReadEnabled: prev.dualReadEnabled,
+        openTabs: prev.openTabs,
+        pageByDoc: prev.pageByDoc,
+        scrollByDocPage: prev.scrollByDocPage,
+        currentPage: prev.currentPage,
+        secondaryPage: prev.secondaryPage,
+        pageText: prev.pageText,
+        pageView: prev.pageView,
+        secondaryPageView: prev.secondaryPageView,
+        scrollByPage: prev.scrollByPage,
+        selectedAnchor: prev.selectedAnchor,
+        highlightedQuote: prev.highlightedQuote,
+        readingBookmark: prev.readingBookmark,
+        returnBookmark: prev.returnBookmark,
+        localNotes: prev.localNotes,
+        readerHighlights: prev.readerHighlights,
+        dialecticaItems: prev.dialecticaItems,
+        activeDialecticaId: prev.activeDialecticaId,
+        draftText: prev.draftText,
+        activity: prev.activity,
+        customInstruction: prev.customInstruction,
+        helpCeiling: prev.helpCeiling,
+        composerAction: prev.composerAction,
+        selectedCompareSources: prev.selectedCompareSources,
+        disableAutoRetrieval: prev.disableAutoRetrieval,
+        assessmentsByTurn: prev.assessmentsByTurn,
+        assessmentEditorTurnId: prev.assessmentEditorTurnId,
+        searchQuery: prev.searchQuery,
+        searchResult: prev.searchResult,
+        activePaperCard: prev.activePaperCard,
+      };
+
+      // Flush pending edits under the PREVIOUS conversationId before switching away
+      if (prev.workspaceHydratedId === prevId && dirtyConvId === prevId && dirtyKeys.size > 0) {
+        try {
+          await get().flushWorkspaceSave(prevId);
+        } catch {
+          // keep error state visible without deadlocking conversation switch
+        }
+      }
+      if (saveTimer !== null) {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+      }
+      dirtyKeys.clear();
+      dirtyConvId = null;
+
+      const gen = ++openGeneration;
+      set({
+        openingConversation: true,
+        openError: null,
+        accessNotice: null,
+        workspaceHydratedId: null,
+      });
+
+      try {
+        const result = await get().host.open(scope, conversationId);
+        if (gen !== openGeneration) return;
+
+        // Hydrate persisted WorkspaceState BEFORE committing turns so initial render is complete
+        const loadedWs = get().host.loadWorkspace
+          ? await get()
+              .host.loadWorkspace!(result.conversationId)
+              .catch(() => null)
+          : null;
+        if (gen !== openGeneration) return;
+
+        const turns: TurnRecord[] = [];
+        const boardBlocks: Record<string, BoardBlockState> = {};
+        const boardOrder: string[] = [];
+
+        for (const item of result.history) {
+          let record = createTurnRecord(item.turn);
+          for (const ev of item.events) {
+            const applied = applyTurnEvent(record, ev);
+            record = applied.record;
+            if (applied.boardPatch) {
+              const { blockId, markdown, turnId } = applied.boardPatch;
+              boardBlocks[blockId] = { blockId, markdown, turnId, updatedAt: Date.now() };
+              if (!boardOrder.includes(blockId)) boardOrder.push(blockId);
+            }
+          }
+          turns.push(record);
+        }
+
+        let restoredPrimary: SourceMeta | null = null;
+        let restoredPrimaryPage = 1;
+        let restoredSecondary: SourceMeta | null = null;
+        let restoredSecondaryPage = 1;
+        let restoredDual = false;
+
+        set((state) => {
+          const sessionsById = prevId
+            ? { ...state.sessionsById, [prevId]: savedPrev }
+            : state.sessionsById;
+          const baseRestored =
+            result.conversationId === prevId
+              ? savedPrev
+              : sessionsById[result.conversationId] ?? emptySessionSnapshot();
+
+          const merged: SessionSnapshot = { ...baseRestored };
+          if (hasWorkspaceKeys(loadedWs)) {
+            if (loadedWs.draftText !== undefined) merged.draftText = loadedWs.draftText;
+            if (loadedWs.activity !== undefined) merged.activity = loadedWs.activity;
+            if (loadedWs.customInstruction !== undefined) merged.customInstruction = loadedWs.customInstruction;
+            if (loadedWs.helpCeiling !== undefined) {
+              merged.helpCeiling = loadedWs.helpCeiling === null ? undefined : loadedWs.helpCeiling;
+            }
+            if (loadedWs.composerAction !== undefined) merged.composerAction = loadedWs.composerAction;
+            if (loadedWs.selectedCompareSources !== undefined) {
+              merged.selectedCompareSources = loadedWs.selectedCompareSources;
+            }
+            if (loadedWs.disableAutoRetrieval !== undefined) {
+              merged.disableAutoRetrieval = loadedWs.disableAutoRetrieval;
+            }
+            if (loadedWs.source !== undefined) merged.source = loadedWs.source;
+            if (loadedWs.secondarySource !== undefined) merged.secondarySource = loadedWs.secondarySource;
+            if (loadedWs.dualReadEnabled !== undefined) merged.dualReadEnabled = loadedWs.dualReadEnabled;
+            if (loadedWs.openTabs !== undefined) merged.openTabs = loadedWs.openTabs;
+            if (loadedWs.pageByDoc !== undefined) merged.pageByDoc = loadedWs.pageByDoc;
+            if (loadedWs.scrollByDocPage !== undefined) merged.scrollByDocPage = loadedWs.scrollByDocPage;
+            if (loadedWs.currentPage !== undefined) merged.currentPage = loadedWs.currentPage;
+            if (loadedWs.secondaryPage !== undefined) merged.secondaryPage = loadedWs.secondaryPage;
+            if (loadedWs.selectedAnchor !== undefined) merged.selectedAnchor = loadedWs.selectedAnchor;
+            if (loadedWs.readingBookmark !== undefined) merged.readingBookmark = loadedWs.readingBookmark;
+            if (loadedWs.returnBookmark !== undefined) merged.returnBookmark = loadedWs.returnBookmark;
+            if (loadedWs.localNotes !== undefined) merged.localNotes = loadedWs.localNotes;
+            if (loadedWs.readerHighlights !== undefined) merged.readerHighlights = loadedWs.readerHighlights;
+            if (loadedWs.dialecticaItems !== undefined) merged.dialecticaItems = loadedWs.dialecticaItems;
+            if (loadedWs.activeDialecticaId !== undefined) {
+              merged.activeDialecticaId = loadedWs.activeDialecticaId;
+            }
+            if (merged.source) {
+              const docKey = docKeyOf(merged.source.resourceId, merged.source.revision);
+              const page = merged.currentPage || merged.pageByDoc[docKey] || 1;
+              merged.currentPage = page;
+              const scrollVal = merged.scrollByDocPage[docPageKeyOf(merged.source.resourceId, merged.source.revision, page)];
+              if (typeof scrollVal === 'number') {
+                merged.scrollByPage = { ...merged.scrollByPage, [page]: scrollVal };
+              }
+              if (!merged.openTabs.some((t) => t.resourceId === merged.source!.resourceId && t.revision === merged.source!.revision)) {
+                merged.openTabs = [...merged.openTabs, merged.source];
+              }
+            }
+          }
+
+          restoredPrimary = merged.source;
+          restoredPrimaryPage = merged.currentPage;
+          restoredSecondary = merged.secondarySource;
+          restoredSecondaryPage = merged.secondaryPage;
+          restoredDual = merged.dualReadEnabled;
+
+          const restoredTab: WorkspaceTab =
+            hasWorkspaceKeys(loadedWs) && isValidWorkspaceTab(loadedWs.workspaceTab)
+              ? loadedWs.workspaceTab
+              : state.workspaceTab;
+
+          const exists = state.conversations.some((c) => c.conversationId === result.conversationId);
+          const spaceName =
+            scope.kind === 'free'
+              ? undefined
+              : state.spaces.find((s) => s.kind === scope.kind && s.id === scope.id)?.name;
+          const conversations = exists
+            ? state.conversations
+            : [
+                {
+                  conversationId: result.conversationId,
+                  title:
+                    title ||
+                    (scope.kind === 'free' ? '新的自由对话' : `${spaceName ?? scope.id} · 新对话`),
+                  scope,
+                  updatedAt: '刚刚',
+                  preview: '尚无对话消息',
+                },
+                ...state.conversations,
+              ];
+          const workspaceKey = scope.kind === 'free' ? 'free' : `${scope.kind}:${scope.id}`;
+          const savedPreset = loadPreferences().layoutPresetsByWorkspace[workspaceKey] ?? 'balanced';
+          return {
+            ...merged,
+            sessionsById,
+            conversationId: result.conversationId,
+            scope,
+            access: result.access,
+            turns,
+            activeTurnId: null,
+            boardBlocks,
+            boardOrder,
+            conversations,
+            openingConversation: false,
+            workspaceHydratedId: result.conversationId,
+            workspaceSaveStatus: state.host.saveWorkspace ? 'idle' : 'unsupported',
+            workspaceSaveError: null,
+            workspaceTab: restoredTab,
+            pageLoading: !!restoredPrimary,
+            pageError: null,
+            boundSources: [],
+            libraryDocs: [],
+            libraryLoaded: false,
+            libraryError: null,
+            routeSnapshot: null,
+            filteredAbilities: [],
+            researchSnapshot: null,
+            memorySnapshot: null,
+            layoutPreset: savedPreset,
+            splitRatio: PRESET_SPLIT[savedPreset],
+          };
+        });
+
+        const h = get().host;
+
+        // Silently restore active reading page(s) without marking workspace dirty
+        if (restoredPrimary) {
+          const target: SourceMeta = restoredPrimary;
+          const safePage = Math.max(1, Math.min(target.pages || restoredPrimaryPage, restoredPrimaryPage));
+          void (async () => {
+            try {
+              if (h.pageView) {
+                const pv = await h.pageView(result.conversationId, {
+                  resourceId: target.resourceId,
+                  revision: target.revision,
+                  page: safePage,
+                });
+                if (gen !== openGeneration || get().conversationId !== result.conversationId) return;
+                set({
+                  pageText: pv.text,
+                  pageView: pv,
+                  pageLoading: false,
+                  pageError: pv.status === 'failed' ? pv.detail || '资料不可用' : null,
+                });
+              } else {
+                const text = await h.readPage(target.resourceId, target.revision, safePage);
+                if (gen !== openGeneration || get().conversationId !== result.conversationId) return;
+                set({
+                  pageText: text,
+                  pageView: {
+                    resourceId: target.resourceId,
+                    revision: target.revision,
+                    page: safePage,
+                    text,
+                    status: text.trim() ? 'text' : 'empty',
+                    spans: [],
+                  },
+                  pageLoading: false,
+                  pageError: null,
+                });
+              }
+            } catch (error) {
+              if (gen !== openGeneration || get().conversationId !== result.conversationId) return;
+              set({
+                pageText: '',
+                pageView: null,
+                pageLoading: false,
+                pageError: error instanceof Error ? error.message : '资料不可用',
+              });
+            }
+          })();
+        }
+
+        if (restoredDual && restoredSecondary) {
+          const sec: SourceMeta = restoredSecondary;
+          const safeSecPage = Math.max(1, Math.min(sec.pages || restoredSecondaryPage, restoredSecondaryPage));
+          void (async () => {
+            try {
+              if (h.pageView) {
+                const pv = await h.pageView(result.conversationId, {
+                  resourceId: sec.resourceId,
+                  revision: sec.revision,
+                  page: safeSecPage,
+                });
+                if (gen !== openGeneration || get().conversationId !== result.conversationId) return;
+                set({
+                  secondaryPageView: pv,
+                  secondaryPageLoading: false,
+                  secondaryPageError: pv.status === 'failed' ? pv.detail || '资料不可用' : null,
+                });
+              } else {
+                const text = await h.readPage(sec.resourceId, sec.revision, safeSecPage);
+                if (gen !== openGeneration || get().conversationId !== result.conversationId) return;
+                set({
+                  secondaryPageView: {
+                    resourceId: sec.resourceId,
+                    revision: sec.revision,
+                    page: safeSecPage,
+                    text,
+                    status: text.trim() ? 'text' : 'empty',
+                    spans: [],
+                  },
+                  secondaryPageLoading: false,
+                  secondaryPageError: null,
+                });
+              }
+            } catch (error) {
+              if (gen !== openGeneration || get().conversationId !== result.conversationId) return;
+              set({
+                secondaryPageView: null,
+                secondaryPageLoading: false,
+                secondaryPageError: error instanceof Error ? error.message : '资料不可用',
+              });
+            }
+          })();
+        }
+
+        const [sourcesRes, modelRes, libRes, routeRes, resRes, memRes, spacesRes] =
+          await Promise.allSettled([
+            h.listSources ? h.listSources(result.conversationId) : Promise.resolve(undefined),
+            h.getModelInfo ? h.getModelInfo() : Promise.resolve(undefined),
+            h.library ? h.library(result.conversationId) : Promise.resolve(undefined),
+            h.route ? h.route(result.conversationId) : Promise.resolve(undefined),
+            h.research ? h.research(result.conversationId) : Promise.resolve(undefined),
+            h.memory ? h.memory(result.conversationId) : Promise.resolve(undefined),
+            h.listSpaces ? h.listSpaces() : Promise.resolve(undefined),
+          ]);
+        if (gen === openGeneration && get().conversationId === result.conversationId) {
+          set((curr) => ({
+            boundSources:
+              sourcesRes.status === 'fulfilled' && Array.isArray(sourcesRes.value)
+                ? sourcesRes.value
+                : curr.boundSources,
+            modelInfo:
+              modelRes.status === 'fulfilled' && modelRes.value
+                ? modelRes.value
+                : curr.modelInfo,
+            libraryDocs:
+              libRes.status === 'fulfilled' && Array.isArray(libRes.value)
+                ? libRes.value
+                : curr.libraryDocs,
+            libraryLoaded: h.library ? true : curr.libraryLoaded,
+            libraryError:
+              libRes.status === 'rejected'
+                ? libRes.reason instanceof Error
+                  ? libRes.reason.message
+                  : '读取资料库失败'
+                : curr.libraryError,
+            routeSnapshot:
+              routeRes.status === 'fulfilled' && routeRes.value
+                ? routeRes.value
+                : curr.routeSnapshot,
+            filteredAbilities:
+              routeRes.status === 'fulfilled' && routeRes.value
+                ? routeRes.value.evidence
+                : curr.filteredAbilities,
+            researchSnapshot:
+              resRes.status === 'fulfilled' && resRes.value
+                ? resRes.value
+                : curr.researchSnapshot,
+            memorySnapshot:
+              memRes.status === 'fulfilled' && memRes.value
+                ? memRes.value
+                : curr.memorySnapshot,
+            spaces:
+              spacesRes.status === 'fulfilled' && Array.isArray(spacesRes.value)
+                ? spacesRes.value
+                : curr.spaces,
+            spacesLoaded: h.listSpaces ? true : curr.spacesLoaded,
+          }));
+        }
+      } catch (error) {
+        if (gen !== openGeneration) return;
+        set({
+          openingConversation: false,
+          openError: error instanceof Error ? error.message : '打开对话失败',
+        });
+      }
+    },
+
+    async startNewConversation(targetScope) {
+      const state = get();
+      const scope = targetScope ?? state.scope;
+      const spaceName =
+        scope.kind === 'free'
+          ? '自由对话'
+          : state.spaces.find((s) => s.kind === scope.kind && s.id === scope.id)?.name ?? scope.id;
+      const title = scope.kind === 'free' ? '新的自由对话' : `${spaceName} · 新对话`;
+      await get().openConversation(scope, undefined, title);
+      set({ workspaceTab: 'reader', readerSplitBoard: false });
+    },
+
+    async requestAccess(requested) {
+      const { host, conversationId } = get();
+      try {
+        const actual = await host.setAccess(conversationId, requested);
+        set({
+          access: actual,
+          accessNotice:
+            actual !== requested
+              ? `宿主未授予「${requested === 'full' ? '完全访问' : requested === 'autonomous' ? '自主权限' : '仅阅读'}」，当前仍为「${actual === 'full' ? '完全访问' : actual === 'autonomous' ? '自主权限' : '仅阅读'}」。`
+              : null,
+        });
+      } catch (error) {
+        set({
+          accessNotice: error instanceof Error ? error.message : '权限更改失败，保持当前宿主权限。',
+        });
+      }
+    },
+
+    clearAccessNotice: () => set({ accessNotice: null }),
+
+    async pickAndOpenSource(initialPage = 1) {
+      const { host, conversationId } = get();
+      try {
+        const picked = await host.pickSource(conversationId);
+        if (!picked) return; // User cancelled source picker honestly
+        if (host.listSources) {
+          try {
+            const list = await host.listSources(conversationId);
+            set({ boundSources: list });
+          } catch {
+            // keep local list fallback below
+          }
+        }
+        set((prev) => ({
+          boundSources: prev.boundSources.some(
+            (item) => item.resourceId === picked.resourceId && item.revision === picked.revision,
+          )
+            ? prev.boundSources
+            : [...prev.boundSources, picked],
+        }));
+        await get().openKnownSource(picked, initialPage);
+      } catch (error) {
+        set({
+          pageError: error instanceof Error ? error.message : '选择资料失败',
+        });
+      }
+    },
+
+    async openKnownSource(meta, page, slot = 'primary') {
+      const key = docKeyOf(meta.resourceId, meta.revision);
+      const targetPage = page ?? get().pageByDoc[key] ?? 1;
+      const safePage = Math.max(1, Math.min(meta.pages || targetPage, targetPage));
+      const { host, conversationId } = get();
+      if (slot === 'secondary') {
+        set({
+          secondarySource: meta,
+          secondaryPage: safePage,
+          secondaryPageLoading: true,
+          secondaryPageError: null,
+          dualReadEnabled: true,
+          workspaceTab: 'reader',
+          immersiveTab: 'reader',
+        });
+        try {
+          if (host.pageView) {
+            const pv = await host.pageView(conversationId, {
+              resourceId: meta.resourceId,
+              revision: meta.revision,
+              page: safePage,
+            });
+            set({
+              secondaryPageView: pv,
+              secondaryPageLoading: false,
+              secondaryPageError: pv.status === 'failed' ? pv.detail || '资料不可用' : null,
+            });
+        markWorkspaceDirty(['secondarySource', 'secondaryPage', 'dualReadEnabled', 'workspaceTab'], true);
+      } else {
+        const text = await host.readPage(meta.resourceId, meta.revision, safePage);
+        set({
+          secondaryPageView: {
+            resourceId: meta.resourceId,
+            revision: meta.revision,
+            page: safePage,
+            text,
+            status: text.trim() ? 'text' : 'empty',
+            spans: [],
+          },
+          secondaryPageLoading: false,
+          secondaryPageError: null,
+        });
+        markWorkspaceDirty(['secondarySource', 'secondaryPage', 'dualReadEnabled', 'workspaceTab'], true);
+      }
+        } catch (error) {
+          set({
+            secondaryPageView: null,
+            secondaryPageLoading: false,
+            secondaryPageError: error instanceof Error ? error.message : '资料不可用',
+          });
+        }
+        return;
+      }
+
+      set((state) => {
+        const exists = state.openTabs.some(
+          (t) => t.resourceId === meta.resourceId && t.revision === meta.revision,
+        );
+        const restoredScroll =
+          state.scrollByDocPage[docPageKeyOf(meta.resourceId, meta.revision, safePage)] ??
+          state.scrollByPage[safePage] ??
+          0;
+        return {
+          source: meta,
+          openTabs: exists ? state.openTabs : [...state.openTabs, meta],
+          pageByDoc: { ...state.pageByDoc, [key]: safePage },
+          scrollByPage: { ...state.scrollByPage, [safePage]: restoredScroll },
+          currentPage: safePage,
+          pageLoading: true,
+          pageError: null,
+          highlightedQuote: null,
+          selectedAnchor: null,
+          workspaceTab: 'reader',
+          immersiveTab: 'reader',
+        };
+      });
+      markWorkspaceDirty(
+        ['source', 'openTabs', 'pageByDoc', 'currentPage', 'selectedAnchor', 'workspaceTab'],
+        true,
+      );
+      try {
+        if (host.pageView) {
+          const pv = await host.pageView(conversationId, {
+            resourceId: meta.resourceId,
+            revision: meta.revision,
+            page: safePage,
+          });
+          set((state) => ({
+            pageText: pv.text,
+            pageView: pv,
+            pageLoading: false,
+            pageError: pv.status === 'failed' ? pv.detail || '资料不可用' : null,
+            readingBookmark: {
+              resourceId: meta.resourceId,
+              revision: meta.revision,
+              title: meta.title,
+              page: safePage,
+              scrollTop: state.scrollByPage[safePage] ?? 0,
+            },
+          }));
+          markWorkspaceDirty(['readingBookmark'], true);
+        } else {
+          const text = await host.readPage(meta.resourceId, meta.revision, safePage);
+          set((state) => ({
+            pageText: text,
+            pageView: {
+              resourceId: meta.resourceId,
+              revision: meta.revision,
+              page: safePage,
+              text,
+              status: text.trim() ? 'text' : 'empty',
+              spans: [],
+            },
+            pageLoading: false,
+            pageError: null,
+            readingBookmark: {
+              resourceId: meta.resourceId,
+              revision: meta.revision,
+              title: meta.title,
+              page: safePage,
+              scrollTop: state.scrollByPage[safePage] ?? 0,
+            },
+          }));
+          markWorkspaceDirty(['readingBookmark'], true);
+        }
+      } catch (error) {
+        set({
+          pageText: '',
+          pageView: null,
+          pageLoading: false,
+          pageError: error instanceof Error ? error.message : '资料不可用',
+        });
+      }
+    },
+
+    closeDocTab(resourceId, revision) {
+      const state = get();
+      const remaining = state.openTabs.filter(
+        (t) => !(t.resourceId === resourceId && t.revision === revision),
+      );
+      const closingActive =
+        state.source?.resourceId === resourceId && state.source?.revision === revision;
+      if (!closingActive) {
+        set({ openTabs: remaining });
+        markWorkspaceDirty(['openTabs'], true);
+        return;
+      }
+      if (remaining.length === 0) {
+        set({
+          openTabs: [],
+          source: null,
+          pageText: '',
+          pageView: null,
+          pageError: null,
+          selectedAnchor: null,
+          highlightedQuote: null,
+          dualReadEnabled: false,
+        });
+        markWorkspaceDirty(['openTabs', 'source', 'selectedAnchor', 'dualReadEnabled'], true);
+        return;
+      }
+      set({ openTabs: remaining });
+      markWorkspaceDirty(['openTabs'], true);
+      const nextDoc = remaining[remaining.length - 1];
+      void get().openKnownSource(nextDoc);
+    },
+
+    setDualReadEnabled: (dualReadEnabled) => {
+      set({ dualReadEnabled });
+      markWorkspaceDirty(['dualReadEnabled'], true);
+    },
+    setReaderZoom: (zoom) => set({ readerZoom: Math.max(0.75, Math.min(1.6, Number(zoom.toFixed(2)))) }),
+    setReaderFitWidth: (readerFitWidth) => set({ readerFitWidth }),
+    setReaderViewMode: (readerViewMode) => set({ readerViewMode }),
+    setReaderSplitBoard: (readerSplitBoard) => set({ readerSplitBoard }),
+    addReaderHighlight: (anchor, note) => {
+      set((state) => ({
+        readerHighlights: [
+          {
+            id: `hl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+            resourceId: anchor.resourceId,
+            revision: anchor.revision,
+            page: anchor.page,
+            quote: anchor.quote,
+            ...(note?.trim() ? { note: note.trim() } : {}),
+            createdAt: Date.now(),
+          },
+          ...state.readerHighlights,
+        ],
+      }));
+      markWorkspaceDirty(['readerHighlights'], true);
+    },
+    removeReaderHighlight: (id) => {
+      set((state) => ({
+        readerHighlights: state.readerHighlights.filter((h) => h.id !== id),
+      }));
+      markWorkspaceDirty(['readerHighlights'], true);
+    },
+
+    async goToPage(page, slot = 'primary') {
+      const { source, secondarySource, host, conversationId } = get();
+      const target = slot === 'secondary' ? secondarySource : source;
+      if (!target) return;
+      const safePage = Math.max(1, Math.min(target.pages || page, page));
+      if (slot === 'secondary') {
+        set({
+          secondaryPage: safePage,
+          secondaryPageLoading: true,
+          secondaryPageError: null,
+        });
+        markWorkspaceDirty(['secondaryPage'], true);
+        try {
+          if (host.pageView) {
+            const pv = await host.pageView(conversationId, {
+              resourceId: target.resourceId,
+              revision: target.revision,
+              page: safePage,
+            });
+            set({
+              secondaryPageView: pv,
+              secondaryPageLoading: false,
+              secondaryPageError: pv.status === 'failed' ? pv.detail || '资料不可用' : null,
+            });
+          } else {
+            const text = await host.readPage(target.resourceId, target.revision, safePage);
+            set({
+              secondaryPageView: {
+                resourceId: target.resourceId,
+                revision: target.revision,
+                page: safePage,
+                text,
+                status: text.trim() ? 'text' : 'empty',
+                spans: [],
+              },
+              secondaryPageLoading: false,
+              secondaryPageError: null,
+            });
+          }
+        } catch (error) {
+          set({
+            secondaryPageView: null,
+            secondaryPageLoading: false,
+            secondaryPageError: error instanceof Error ? error.message : '资料不可用',
+          });
+        }
+        return;
+      }
+
+      const key = docKeyOf(target.resourceId, target.revision);
+      set((state) => {
+        const restoredScroll =
+          state.scrollByDocPage[docPageKeyOf(target.resourceId, target.revision, safePage)] ??
+          state.scrollByPage[safePage] ??
+          0;
+        return {
+          currentPage: safePage,
+          pageByDoc: { ...state.pageByDoc, [key]: safePage },
+          scrollByPage: { ...state.scrollByPage, [safePage]: restoredScroll },
+          pageLoading: true,
+          pageError: null,
+          highlightedQuote: null,
+        };
+      });
+      markWorkspaceDirty(['currentPage', 'pageByDoc'], true);
+      try {
+        // Quiet reading: ONLY calls host.pageView / host.readPage, NEVER host.run!
+        if (host.pageView) {
+          const pv = await host.pageView(conversationId, {
+            resourceId: target.resourceId,
+            revision: target.revision,
+            page: safePage,
+          });
+          set((state) => ({
+            pageText: pv.text,
+            pageView: pv,
+            pageLoading: false,
+            pageError: pv.status === 'failed' ? pv.detail || '资料不可用' : null,
+            readingBookmark: {
+              resourceId: target.resourceId,
+              revision: target.revision,
+              title: target.title,
+              page: safePage,
+              scrollTop: state.scrollByPage[safePage] ?? 0,
+            },
+          }));
+          markWorkspaceDirty(['readingBookmark'], true);
+        } else {
+          const text = await host.readPage(target.resourceId, target.revision, safePage);
+          set((state) => ({
+            pageText: text,
+            pageView: {
+              resourceId: target.resourceId,
+              revision: target.revision,
+              page: safePage,
+              text,
+              status: text.trim() ? 'text' : 'empty',
+              spans: [],
+            },
+            pageLoading: false,
+            pageError: null,
+            readingBookmark: {
+              resourceId: target.resourceId,
+              revision: target.revision,
+              title: target.title,
+              page: safePage,
+              scrollTop: state.scrollByPage[safePage] ?? 0,
+            },
+          }));
+          markWorkspaceDirty(['readingBookmark'], true);
+        }
+      } catch (error) {
+        set({
+          pageText: '',
+          pageView: null,
+          pageLoading: false,
+          pageError: error instanceof Error ? error.message : '资料不可用',
+        });
+      }
+    },
+
+    async selectRegionOnPage(ref, region) {
+      const { host, conversationId } = get();
+      if (!host.selectRegion) {
+        const fallback: Anchor = { ...ref, quote: '', region };
+        set({ selectedAnchor: fallback });
+        markWorkspaceDirty(['selectedAnchor'], true);
+        return fallback;
+      }
+      try {
+        const anchor = await host.selectRegion(conversationId, ref, region);
+        set({ selectedAnchor: anchor });
+        markWorkspaceDirty(['selectedAnchor'], true);
+        return anchor;
+      } catch (error) {
+        set({
+          pageError: error instanceof Error ? error.message : '区域框选失败',
+        });
+        return null;
+      }
+    },
+
+    savePageScroll: (page, scrollTop) => {
+      set((state) => {
+        const docPageKey = state.source
+          ? docPageKeyOf(state.source.resourceId, state.source.revision, page)
+          : null;
+        return {
+          scrollByPage: { ...state.scrollByPage, [page]: scrollTop },
+          ...(docPageKey
+            ? { scrollByDocPage: { ...state.scrollByDocPage, [docPageKey]: scrollTop } }
+            : {}),
+          readingBookmark:
+            state.readingBookmark && state.readingBookmark.page === page
+              ? { ...state.readingBookmark, scrollTop }
+              : state.readingBookmark,
+        };
+      });
+      markWorkspaceDirty(['scrollByDocPage', 'readingBookmark']);
+    },
+
+    setSelectedAnchor: (selectedAnchor) => {
+      set({ selectedAnchor });
+      markWorkspaceDirty(['selectedAnchor'], true);
+    },
+
+    async jumpToCitation(anchor) {
+      const state = get();
+      // Preserve where the user came from so they can return in 1 click
+      const savedReturn =
+        state.returnBookmark ??
+        state.readingBookmark ??
+        (state.source
+          ? {
+              resourceId: state.source.resourceId,
+              revision: state.source.revision,
+              title: state.source.title,
+              page: state.currentPage,
+              scrollTop: state.scrollByPage[state.currentPage] ?? 0,
+            }
+          : null);
+
+      const matchedMeta =
+        state.libraryDocs.find(
+          (d) => d.resourceId === anchor.resourceId && d.revision === anchor.revision,
+        ) ??
+        state.boundSources.find(
+          (d) => d.resourceId === anchor.resourceId && d.revision === anchor.revision,
+        ) ??
+        state.boundSources.find((d) => d.resourceId === anchor.resourceId);
+
+      const targetSource: SourceMeta =
+        state.source && state.source.resourceId === anchor.resourceId && state.source.revision === anchor.revision
+          ? state.source
+          : matchedMeta
+            ? {
+                resourceId: matchedMeta.resourceId,
+                revision: matchedMeta.revision,
+                title: matchedMeta.title,
+                pages: matchedMeta.pages,
+              }
+            : {
+                resourceId: anchor.resourceId,
+                revision: anchor.revision,
+                title: anchor.resourceId,
+                pages: Math.max(anchor.page, 1),
+              };
+
+      set((prev) => {
+        const exists = prev.openTabs.some(
+          (t) => t.resourceId === targetSource.resourceId && t.revision === targetSource.revision,
+        );
+        return {
+          returnBookmark: savedReturn,
+          source: targetSource,
+          openTabs: exists ? prev.openTabs : [...prev.openTabs, targetSource],
+          pageByDoc: {
+            ...prev.pageByDoc,
+            [docKeyOf(targetSource.resourceId, targetSource.revision)]: anchor.page,
+          },
+          currentPage: anchor.page,
+          pageLoading: true,
+          pageError: null,
+          highlightedQuote: anchor.quote,
+          workspaceTab: 'reader',
+          immersiveTab: 'reader',
+        };
+      });
+      markWorkspaceDirty(
+        ['returnBookmark', 'source', 'openTabs', 'pageByDoc', 'currentPage', 'workspaceTab'],
+        true,
+      );
+
+      try {
+        const host = get().host;
+        if (host.pageView) {
+          const pv = await host.pageView(state.conversationId, {
+            resourceId: anchor.resourceId,
+            revision: anchor.revision,
+            page: anchor.page,
+          });
+          set({
+            pageText: pv.text,
+            pageView: pv,
+            pageLoading: false,
+            pageError: pv.status === 'failed' ? pv.detail || '资料不可用' : null,
+          });
+        } else {
+          const text = await host.readPage(anchor.resourceId, anchor.revision, anchor.page);
+          set({
+            pageText: text,
+            pageView: {
+              resourceId: anchor.resourceId,
+              revision: anchor.revision,
+              page: anchor.page,
+              text,
+              status: text.trim() ? 'text' : 'empty',
+              spans: [],
+            },
+            pageLoading: false,
+            pageError: null,
+          });
+        }
+      } catch (error) {
+        set({
+          pageText: '',
+          pageView: null,
+          pageLoading: false,
+          pageError: error instanceof Error ? error.message : '资料不可用',
+        });
+      }
+    },
+
+    async returnToBookmark() {
+      const state = get();
+      const target = state.returnBookmark ?? state.readingBookmark;
+      if (!target) {
+        set({ workspaceTab: 'reader', immersiveTab: 'reader' });
+        return;
+      }
+      const matchedMeta =
+        state.libraryDocs.find((d) => d.resourceId === target.resourceId && d.revision === target.revision) ??
+        state.boundSources.find((d) => d.resourceId === target.resourceId && d.revision === target.revision);
+      set({
+        source: matchedMeta
+          ? {
+              resourceId: matchedMeta.resourceId,
+              revision: matchedMeta.revision,
+              title: matchedMeta.title,
+              pages: matchedMeta.pages,
+            }
+          : {
+              resourceId: target.resourceId,
+              revision: target.revision,
+              title: target.title,
+              pages: Math.max(target.page, state.source?.pages ?? target.page),
+            },
+        workspaceTab: 'reader',
+        immersiveTab: 'reader',
+        currentPage: target.page,
+        highlightedQuote: target.quote ?? null,
+        returnBookmark: null,
+        pageLoading: true,
+        pageError: null,
+      });
+      markWorkspaceDirty(['source', 'workspaceTab', 'currentPage', 'returnBookmark'], true);
+      try {
+        const host = get().host;
+        if (host.pageView) {
+          const pv = await host.pageView(state.conversationId, {
+            resourceId: target.resourceId,
+            revision: target.revision,
+            page: target.page,
+          });
+          set({
+            pageText: pv.text,
+            pageView: pv,
+            pageLoading: false,
+            pageError: pv.status === 'failed' ? pv.detail || '资料不可用' : null,
+          });
+        } else {
+          const text = await host.readPage(target.resourceId, target.revision, target.page);
+          set({ pageText: text, pageLoading: false, pageError: null });
+        }
+      } catch (error) {
+        set({
+          pageText: '',
+          pageView: null,
+          pageLoading: false,
+          pageError: error instanceof Error ? error.message : '资料不可用',
+        });
+      }
+    },
+
+    async refreshLibrary() {
+      const { host, conversationId } = get();
+      if (!host.library) {
+        set({ libraryLoaded: true, libraryError: '当前宿主未提供资料库接口。' });
+        return;
+      }
+      set({ libraryLoading: true, libraryError: null });
+      try {
+        const docs = await host.library(conversationId);
+        set({ libraryDocs: docs, libraryLoaded: true, libraryLoading: false, libraryError: null });
+      } catch (error) {
+        set({
+          libraryLoaded: true,
+          libraryLoading: false,
+          libraryError: error instanceof Error ? error.message : '读取资料库失败',
+        });
+      }
+    },
+
+    async importLibrarySources(mode, grant) {
+      const { host, conversationId } = get();
+      if (!host.importSources) {
+        set({ libraryError: '当前宿主未提供批量导入接口。' });
+        return;
+      }
+      set({ libraryLoading: true, libraryError: null });
+      try {
+        await host.importSources(conversationId, mode, grant);
+        if (host.library) {
+          const docs = await host.library(conversationId);
+          set({ libraryDocs: docs, libraryLoaded: true, libraryLoading: false });
+        } else {
+          set({ libraryLoaded: true, libraryLoading: false });
+        }
+        if (host.listSources) {
+          const boundSources = await host.listSources(conversationId);
+          set({ boundSources });
+        }
+      } catch (error) {
+        set({
+          libraryLoaded: true,
+          libraryLoading: false,
+          libraryError: error instanceof Error ? error.message : '导入或刷新资料失败',
+        });
+      }
+    },
+
+    async revokeLibrarySource(resourceId) {
+      const { host, conversationId } = get();
+      if (!host.revokeSource) {
+        set({ libraryError: '当前宿主未提供撤销授权接口。' });
+        return;
+      }
+      set({ libraryLoading: true, libraryError: null });
+      try {
+        await host.revokeSource(conversationId, resourceId);
+        const [docs, bound] = await Promise.all([
+          host.library ? host.library(conversationId) : Promise.resolve(get().libraryDocs.filter((d) => d.resourceId !== resourceId)),
+          host.listSources ? host.listSources(conversationId) : Promise.resolve(get().boundSources.filter((d) => d.resourceId !== resourceId)),
+        ]);
+        const invalidatedActive = get().source?.resourceId === resourceId;
+        const invalidatedSecondary = get().secondarySource?.resourceId === resourceId;
+        let nextWorkspaceTab = get().workspaceTab;
+        let fallbackDoc: SourceMeta | null = null;
+        set((state) => {
+          const nextTabs = state.openTabs.filter((t) => t.resourceId !== resourceId);
+          const nextCompare = state.selectedCompareSources.filter((s) => s.resourceId !== resourceId);
+          const nextHighlights = state.readerHighlights.filter((h) => h.resourceId !== resourceId);
+          const nextSearchResult = state.searchResult
+            ? {
+                ...state.searchResult,
+                evidence: state.searchResult.evidence.filter((ev) => ev.anchor.resourceId !== resourceId),
+                gaps: state.searchResult.gaps.filter((g) => g.resourceId !== resourceId),
+              }
+            : null;
+          if (invalidatedActive && nextTabs.length > 0) {
+            fallbackDoc = nextTabs[nextTabs.length - 1];
+          } else if (invalidatedActive && state.workspaceTab === 'reader') {
+            nextWorkspaceTab = 'library';
+          }
+          return {
+            libraryDocs: docs,
+            libraryLoaded: true,
+            libraryLoading: false,
+            boundSources: bound,
+            openTabs: nextTabs,
+            selectedCompareSources: nextCompare,
+            readerHighlights: nextHighlights,
+            searchResult: nextSearchResult,
+            ...(invalidatedActive
+              ? {
+                  source: null,
+                  pageText: '',
+                  pageView: null,
+                  pageError: null,
+                  selectedAnchor: null,
+                  highlightedQuote: null,
+                  dualReadEnabled: false,
+                  workspaceTab: nextWorkspaceTab,
+                }
+              : {}),
+            ...(invalidatedSecondary
+              ? {
+                  secondarySource: null,
+                  secondaryPageView: null,
+                  secondaryPageError: null,
+                  dualReadEnabled: false,
+                }
+              : {}),
+            ...(state.selectedAnchor?.resourceId === resourceId ? { selectedAnchor: null } : {}),
+            ...(state.readingBookmark?.resourceId === resourceId ? { readingBookmark: null } : {}),
+            ...(state.returnBookmark?.resourceId === resourceId ? { returnBookmark: null } : {}),
+            ...(state.activePaperCard?.resourceId === resourceId ? { activePaperCard: null } : {}),
+          };
+        });
+        markWorkspaceDirty(
+          [
+            'openTabs',
+            'selectedCompareSources',
+            'readerHighlights',
+            'source',
+            'secondarySource',
+            'dualReadEnabled',
+            'selectedAnchor',
+            'readingBookmark',
+            'returnBookmark',
+            'workspaceTab',
+          ],
+          true,
+        );
+        if (fallbackDoc) {
+          await get().openKnownSource(fallbackDoc);
+        }
+      } catch (error) {
+        set({
+          libraryLoading: false,
+          libraryError: error instanceof Error ? error.message : '撤销资料授权失败',
+        });
+      }
+    },
+
+    setSearchQuery: (searchQuery) => set({ searchQuery }),
+
+    toggleCompareSource: (ref) => {
+      set((state) => {
+        const exists = state.selectedCompareSources.some(
+          (item) => item.resourceId === ref.resourceId && item.revision === ref.revision,
+        );
+        return {
+          selectedCompareSources: exists
+            ? state.selectedCompareSources.filter(
+                (item) => !(item.resourceId === ref.resourceId && item.revision === ref.revision),
+              )
+            : [...state.selectedCompareSources, ref],
+        };
+      });
+      markWorkspaceDirty(['selectedCompareSources'], true);
+    },
+
+    async runLibrarySearch(queryArg, sourcesArg) {
+      const state = get();
+      const query = (queryArg ?? state.searchQuery).trim();
+      const sources = sourcesArg ?? state.selectedCompareSources;
+      if (!state.host.searchSources) {
+        set({ searchError: '当前宿主未提供跨资料检索接口。' });
+        return;
+      }
+      set({ searchQuery: query, searchLoading: true, searchError: null });
+      try {
+        const res = await state.host.searchSources(state.conversationId, { query, sources });
+        set({ searchResult: res, searchLoading: false, searchError: null });
+      } catch (error) {
+        set({
+          searchLoading: false,
+          searchError: error instanceof Error ? error.message : '跨资料检索失败',
+        });
+      }
+    },
+
+    async performPaperCardAction(source, action, correction) {
+      const { host, conversationId } = get();
+      if (!host.paperCard) {
+        set({ cardError: '当前宿主未提供论文卡接口。' });
+        return;
+      }
+      set({ cardLoading: true, cardError: null });
+      try {
+        const card = await host.paperCard(conversationId, source, action, correction);
+        set({ activePaperCard: card, cardLoading: false, cardError: null });
+        if (action !== 'read' && host.library) {
+          const docs = await host.library(conversationId);
+          set({ libraryDocs: docs });
+        }
+      } catch (error) {
+        set({
+          cardLoading: false,
+          cardError: error instanceof Error ? error.message : '论文卡操作失败',
+        });
+      }
+    },
+
+    addLocalNote: (text, anchor) => {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      set((state) => ({
+        localNotes: [
+          {
+            id: `note-${Date.now().toString(36)}`,
+            resourceId: anchor?.resourceId ?? state.source?.resourceId,
+            revision: anchor?.revision ?? state.source?.revision,
+            sourceTitle: state.source?.title,
+            page: anchor?.page ?? (state.source ? state.currentPage : undefined),
+            quote: anchor?.quote,
+            text: trimmed,
+            savedToMemory: false,
+            createdAt: Date.now(),
+          },
+          ...state.localNotes,
+        ],
+      }));
+      markWorkspaceDirty(['localNotes'], true);
+    },
+
+    markNoteSavedToMemory: (noteId) => {
+      set((state) => ({
+        localNotes: state.localNotes.map((n) =>
+          n.id === noteId ? { ...n, savedToMemory: true } : n,
+        ),
+      }));
+      markWorkspaceDirty(['localNotes'], true);
+    },
+
+    async submitTurn(overrides) {
+      const state = get();
+      const text = (overrides?.text ?? state.draftText).trim();
+      if (!text || state.activeTurnId) return null;
+
+      const turnId = `t-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const activity = overrides?.activity ?? state.activity;
+      const action = overrides?.action ?? state.composerAction;
+      const selection = overrides?.selection !== undefined ? overrides.selection : state.selectedAnchor ?? undefined;
+      const helpCeiling = overrides?.helpCeiling !== undefined ? overrides.helpCeiling : state.helpCeiling;
+      const selected = state.selectedCompareSources.length ? state.selectedCompareSources : undefined;
+      const sources = state.disableAutoRetrieval ? [] : overrides?.sources ?? selected;
+      const customInstruction =
+        overrides?.customInstruction ?? (activity === 'custom' && state.customInstruction.trim() ? state.customInstruction.trim() : undefined);
+      const stance = currentStance({activity, action, helpCeiling});
+      const intent = overrides?.intent ?? stance?.intent ??
+        (activity === 'auto' && action === 'ask' && sources?.length ? 'direct' : undefined);
+      const ownReasoning = overrides?.ownReasoning;
+
+      const turn: Turn = {
+        turnId,
+        conversationId: state.conversationId,
+        scope: state.scope,
+        text,
+        activity,
+        action,
+        ...(customInstruction ? { customInstruction } : {}),
+        ...(helpCeiling !== undefined ? { helpCeiling } : {}),
+        ...(intent ? { intent } : {}),
+        ...(ownReasoning ? { ownReasoning } : {}),
+        ...(selection ? { selection } : {}),
+        ...(sources !== undefined ? { sources } : {}),
+        ...(overrides?.recall ? { recall: overrides.recall } : {}),
+      };
+
+      const initialRecord = createTurnRecord(turn);
+      set((prev) => ({
+        turns: [...prev.turns, initialRecord],
+        activeTurnId: turnId,
+        draftText: overrides?.text !== undefined ? prev.draftText : '',
+        conversations: prev.conversations.map((c) =>
+          c.conversationId === prev.conversationId ? { ...c, preview: text, updatedAt: '刚刚' } : c,
+        ),
+      }));
+      if (overrides?.text === undefined) {
+        markWorkspaceDirty(['draftText'], true);
+      }
+
+      try {
+        for await (const event of get().host.run(turn)) {
+          set((prev) => {
+            const idx = prev.turns.findIndex((t) => t.turn.turnId === turnId);
+            if (idx < 0) return prev;
+            const applied = applyTurnEvent(prev.turns[idx], event);
+            if (applied.ignored) return prev;
+            const nextTurns = prev.turns.slice();
+            nextTurns[idx] = applied.record;
+
+            let boardBlocks = prev.boardBlocks;
+            let boardOrder = prev.boardOrder;
+            let highlightedBlockId = prev.highlightedBlockId;
+            if (applied.boardPatch) {
+              const { blockId, markdown } = applied.boardPatch;
+              boardBlocks = {
+                ...prev.boardBlocks,
+                [blockId]: { blockId, markdown, turnId, updatedAt: Date.now() },
+              };
+              boardOrder = prev.boardOrder.includes(blockId)
+                ? prev.boardOrder
+                : [...prev.boardOrder, blockId];
+              highlightedBlockId = blockId;
+            }
+
+            const isTerminal = event.type === 'end';
+            return {
+              turns: nextTurns,
+              boardBlocks,
+              boardOrder,
+              highlightedBlockId,
+              activeTurnId: isTerminal ? null : prev.activeTurnId,
+            };
+          });
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : '流式通道异常中断';
+        set((prev) => ({
+          activeTurnId: prev.activeTurnId === turnId ? null : prev.activeTurnId,
+          turns: prev.turns.map((t) =>
+            t.turn.turnId === turnId ? failTurnRecord(t, message) : t,
+          ),
+        }));
+      } finally {
+        set((prev) => ({
+          activeTurnId: prev.activeTurnId === turnId ? null : prev.activeTurnId,
+        }));
+      }
+
+      return get().turns.find((t) => t.turn.turnId === turnId) ?? null;
+    },
+
+    async cancelActiveTurn() {
+      const { activeTurnId, host } = get();
+      if (!activeTurnId) return;
+      try {
+        await host.cancel(activeTurnId);
+      } catch {
+        // Host stream handles final terminal state
+      }
+    },
+
+    async decideApproval(turnId, requestId, allow) {
+      set((prev) => ({
+        turns: prev.turns.map((t) =>
+          t.turn.turnId === turnId ? markApprovalDecision(t, requestId, 'deciding') : t,
+        ),
+      }));
+      try {
+        await get().host.decide(requestId, allow);
+        set((prev) => ({
+          turns: prev.turns.map((t) =>
+            t.turn.turnId === turnId
+              ? markApprovalDecision(t, requestId, allow ? 'allowed' : 'denied')
+              : t,
+          ),
+        }));
+      } catch (error) {
+        set((prev) => ({
+          turns: prev.turns.map((t) =>
+            t.turn.turnId === turnId
+              ? markApprovalDecision(
+                  t,
+                  requestId,
+                  'error',
+                  error instanceof Error ? error.message : '授权回执失败',
+                )
+              : t,
+          ),
+        }));
+      }
+    },
+
+    openAssessmentEditor: (assessmentEditorTurnId) => set({ assessmentEditorTurnId }),
+
+    async requestAssessment(request) {
+      const host = get().host;
+      if (typeof host.assess !== 'function') {
+        set((prev) => ({
+          assessmentsByTurn: {
+            ...prev.assessmentsByTurn,
+            [request.turnId]: {
+              status: 'failed',
+              request,
+              error: '当前宿主未提供独立评估接口。',
+              updatedAt: Date.now(),
+            },
+          },
+        }));
+        return;
+      }
+
+      set((prev) => ({
+        assessmentEditorTurnId: null,
+        assessmentsByTurn: {
+          ...prev.assessmentsByTurn,
+          [request.turnId]: {
+            status: 'loading',
+            request,
+            updatedAt: Date.now(),
+          },
+        },
+      }));
+
+      try {
+        const result = await host.assess(request);
+        set((prev) => ({
+          assessmentsByTurn: {
+            ...prev.assessmentsByTurn,
+            [request.turnId]: {
+              status: 'completed',
+              request,
+              report: result.report,
+              judgment: result.judgment,
+              updatedAt: Date.now(),
+            },
+          },
+        }));
+        await get().refreshRoute();
+        await get().refreshAbilities();
+      } catch (error) {
+        set((prev) => ({
+          assessmentsByTurn: {
+            ...prev.assessmentsByTurn,
+            [request.turnId]: {
+              status: 'failed',
+              request,
+              error: error instanceof Error ? error.message : '独立评估未能完成。',
+              updatedAt: Date.now(),
+            },
+          },
+        }));
+      }
+    },
+
+    async refreshRoute() {
+      const { host, conversationId } = get();
+      if (!host.route) return;
+      set({ routeLoading: true, routeError: null });
+      try {
+        const snap = await host.route(conversationId);
+        set({
+          routeSnapshot: snap,
+          routeLoading: false,
+          routeError: null,
+          filteredAbilities: snap.evidence,
+        });
+      } catch (error) {
+        set({
+          routeLoading: false,
+          routeError: error instanceof Error ? error.message : '读取学习路线失败',
+        });
+      }
+    },
+
+    async dispatchRouteAction(action) {
+      const { host, conversationId } = get();
+      if (!host.changeRoute) {
+        set({ routeError: '当前宿主未提供路线调整接口。' });
+        return;
+      }
+      set({ routeLoading: true, routeError: null });
+      try {
+        const snap = await host.changeRoute(conversationId, action);
+        set({
+          routeSnapshot: snap,
+          routeLoading: false,
+          routeError: null,
+          filteredAbilities: snap.evidence,
+        });
+        if (snap.restored) {
+          const r: ReturnPoint = snap.restored;
+          set((prev) => ({
+            draftText: r.draft,
+            activity: r.activity,
+            customInstruction: r.customInstruction ?? '',
+            helpCeiling: r.helpCeiling,
+            selectedAnchor: r.selection ?? null,
+            scrollByPage: r.page ? { ...prev.scrollByPage, [r.page.page]: r.scrollTop } : prev.scrollByPage,
+            ...(r.page
+              ? {
+                  scrollByDocPage: {
+                    ...prev.scrollByDocPage,
+                    [docPageKeyOf(r.page.resourceId, r.page.revision, r.page.page)]: r.scrollTop,
+                  },
+                }
+              : {}),
+          }));
+          markWorkspaceDirty(
+            ['draftText', 'activity', 'customInstruction', 'helpCeiling', 'selectedAnchor', 'scrollByDocPage'],
+            true,
+          );
+          if (r.page) {
+            const matchedMeta =
+              get().libraryDocs.find(
+                (d) => d.resourceId === r.page!.resourceId && d.revision === r.page!.revision,
+              ) ??
+              get().boundSources.find((d) => d.resourceId === r.page!.resourceId);
+            await get().openKnownSource(
+              matchedMeta ?? {
+                resourceId: r.page.resourceId,
+                revision: r.page.revision,
+                title: r.page.resourceId,
+                pages: r.page.page,
+              },
+              r.page.page,
+              'primary',
+            );
+            set({
+              selectedAnchor: r.selection ?? null,
+              highlightedQuote: r.selection?.quote ?? null,
+            });
+          }
+        }
+      } catch (error) {
+        set({
+          routeLoading: false,
+          routeError: error instanceof Error ? error.message : '更新学习路线失败',
+        });
+      }
+    },
+
+    async branchToShortLesson(title) {
+      const s = get();
+      const point: ReturnPoint = {
+        ...(s.source
+          ? {
+              page: {
+                resourceId: s.source.resourceId,
+                revision: s.source.revision,
+                page: s.currentPage,
+              },
+            }
+          : {}),
+        ...(s.selectedAnchor ? { selection: s.selectedAnchor } : {}),
+        scrollTop: s.scrollByPage[s.currentPage] ?? 0,
+        draft: s.draftText,
+        activity: s.activity,
+        ...(s.customInstruction.trim() ? { customInstruction: s.customInstruction.trim() } : {}),
+        ...(s.helpCeiling !== undefined ? { helpCeiling: s.helpCeiling } : {}),
+      };
+      await get().dispatchRouteAction({
+        type: 'branch',
+        title: title.trim() || '临时补课短课',
+        point,
+      });
+    },
+
+    async refreshAbilities(abilityArg, dueOnlyArg) {
+      const state = get();
+      const ability = abilityArg !== undefined ? abilityArg : state.abilityFilter;
+      const dueOnly = dueOnlyArg !== undefined ? dueOnlyArg : state.dueOnlyFilter;
+      set({ abilityFilter: ability, dueOnlyFilter: dueOnly });
+      if (!state.host.abilities) {
+        const list = state.routeSnapshot?.evidence ?? [];
+        const nowIso = new Date().toISOString();
+        set({
+          filteredAbilities: list.filter((ev) => {
+            if (ability !== 'all' && ev.ability !== ability) return false;
+            if (dueOnly && (!ev.due || ev.due > nowIso)) return false;
+            return true;
+          }),
+        });
+        return;
+      }
+      try {
+        const records = await state.host.abilities(state.conversationId, {
+          scope: state.scope,
+          ...(ability !== 'all' ? { ability } : {}),
+          ...(dueOnly ? { dueOnly: true } : {}),
+        });
+        set({ filteredAbilities: records });
+      } catch (error) {
+        set({
+          routeError: error instanceof Error ? error.message : '查询能力证据失败',
+        });
+      }
+    },
+
+    async fetchCoaching(turn) {
+      const { host } = get();
+      if (!host.coaching) return;
+      try {
+        const coachingHint = await host.coaching(turn);
+        set({ coachingHint });
+      } catch {
+        // non-blocking hint
+      }
+    },
+
+    async refreshResearch() {
+      const { host, conversationId, researchSnapshot: prevSnap, soundEnabled } = get();
+      if (!host.research) return;
+      set({ researchLoading: true, researchError: null });
+      try {
+        const snap = await host.research(conversationId);
+        if (prevSnap) {
+          for (const task of snap.tasks) {
+            const old = prevSnap.tasks.find((t) => t.id === task.id);
+            if (task.status === 'completed' && old && old.status !== 'completed') {
+              playTaskDoneSound(task.id, soundEnabled);
+            }
+          }
+        }
+        set({ researchSnapshot: snap, researchLoading: false, researchError: null });
+      } catch (error) {
+        set({
+          researchLoading: false,
+          researchError: error instanceof Error ? error.message : '获取研究与任务状态失败',
+        });
+      }
+    },
+
+    async saveResearchQuestion(original, questionId) {
+      const { host, conversationId } = get();
+      if (!host.saveQuestion) {
+        set({ researchError: '当前宿主未提供独立问题保存接口。' });
+        return null;
+      }
+      set({ researchLoading: true, researchError: null });
+      try {
+        const saved = await host.saveQuestion(conversationId, original, questionId);
+        await get().refreshResearch();
+        return saved;
+      } catch (error) {
+        set({
+          researchLoading: false,
+          researchError: error instanceof Error ? error.message : '保存问题失败',
+        });
+        return null;
+      }
+    },
+
+    async startResearchTask(request) {
+      const { host, conversationId } = get();
+      if (!host.startResearch) {
+        set({ researchError: '当前宿主未提供后台研究接口。' });
+        return;
+      }
+      set({ researchLoading: true, researchError: null });
+      try {
+        await host.startResearch(conversationId, request);
+        await get().refreshResearch();
+      } catch (error) {
+        set({
+          researchLoading: false,
+          researchError: error instanceof Error ? error.message : '启动研究任务失败',
+        });
+      }
+    },
+
+    async controlResearchTask(taskId, action) {
+      const { host, conversationId } = get();
+      if (!host.controlResearch) {
+        set({ researchError: '当前宿主未提供任务控制接口。' });
+        return;
+      }
+      set({ researchLoading: true, researchError: null });
+      try {
+        await host.controlResearch(conversationId, taskId, action);
+        await get().refreshResearch();
+      } catch (error) {
+        set({
+          researchLoading: false,
+          researchError: error instanceof Error ? error.message : '控制任务失败',
+        });
+      }
+    },
+
+    setBackgroundExitPolicy(backgroundExitPolicy) {
+      set({ backgroundExitPolicy });
+      void get().host.setExitPolicy?.(backgroundExitPolicy)?.catch((error) => {
+        set({ researchError: error instanceof Error ? error.message : '同步退出策略到宿主失败' });
+      });
+    },
+
+    async refreshMemory(queryArg) {
+      const state = get();
+      const query = queryArg !== undefined ? queryArg : state.memoryQuery;
+      if (!state.host.memory) return;
+      set({ memoryQuery: query, memoryLoading: true, memoryError: null });
+      try {
+        const snap = await state.host.memory(state.conversationId, query.trim() || undefined);
+        set({ memorySnapshot: snap, memoryLoading: false, memoryError: null });
+      } catch (error) {
+        set({
+          memoryLoading: false,
+          memoryError: error instanceof Error ? error.message : '读取记忆中心失败',
+        });
+      }
+    },
+
+    setMemoryQuery: (memoryQuery) => set({ memoryQuery }),
+
+    async dispatchMemoryAction(action) {
+      const { host, conversationId } = get();
+      if (!host.updateMemory) {
+        set({ memoryError: '当前宿主未提供记忆更新接口。' });
+        return;
+      }
+      set({ memoryLoading: true, memoryError: null, memoryNotice: null });
+      try {
+        const snap = await host.updateMemory(conversationId, action);
+        const noticeMap: Partial<Record<MemoryAction['type'], string>> = {
+          withdraw: '已撤回该条记忆，重建索引时不会再召回。',
+          revokeSource: '已撤销该来源的证据支持，保留其他独立来源。',
+          rebuild: '已完成索引重建，已撤回记忆保持隐藏。',
+          acceptEdit: '已采纳外部文件修改并同步缓存。',
+          discardEdit: '已放弃该外部差异，保留当前记忆版本。',
+          export: '已触发开放格式导出。',
+          import: '已触发外部手稿目录导入检查。',
+        };
+        set({
+          memorySnapshot: snap,
+          memoryLoading: false,
+          memoryError: null,
+          memoryNotice: noticeMap[action.type] ?? null,
+        });
+      } catch (error) {
+        set({
+          memoryLoading: false,
+          memoryError: error instanceof Error ? error.message : '更新记忆状态失败',
+        });
+      }
+    },
+
+    clearMemoryNotice: () => set({ memoryNotice: null }),
+
+    createDialectica(claim, anchor) {
+      const trimmed = claim.trim();
+      const id = `dia-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+      const entry: DialecticaEntry = {
+        id,
+        originalClaim: trimmed,
+        createdAt: Date.now(),
+        relatedAnchor: anchor ?? get().selectedAnchor ?? undefined,
+        aiJudgment: '',
+        consensus: [],
+        disputedPremises: [],
+        supportingEvidence: [],
+        opposingEvidence: [],
+        verificationQuestions: [],
+        status: 'draft',
+        revisions: [],
+      };
+      set((prev) => ({
+        dialecticaItems: [entry, ...prev.dialecticaItems],
+        activeDialecticaId: id,
+        workspaceTab: 'dialectica',
+        immersiveTab: prev.displayMode === 'immersive' ? 'dialectica' : prev.immersiveTab,
+      }));
+      markWorkspaceDirty(['dialecticaItems', 'activeDialecticaId', 'workspaceTab'], true);
+      return id;
+    },
+
+    setActiveDialectica: (activeDialecticaId) => {
+      set({ activeDialecticaId });
+      markWorkspaceDirty(['activeDialecticaId'], true);
+    },
+
+    async runDialecticaCompare(id) {
+      const entry = get().dialecticaItems.find((item) => item.id === id);
+      if (!entry || !entry.originalClaim.trim()) return;
+
+      set((prev) => ({
+        dialecticaItems: prev.dialecticaItems.map((item) =>
+          item.id === id ? { ...item, status: 'comparing' } : item,
+        ),
+      }));
+
+      const turnResult = await get().submitTurn({
+        text: entry.originalClaim,
+        activity: 'debate',
+        action: 'compare',
+        intent: 'review',
+        ownReasoning: 'shared',
+        selection: entry.relatedAnchor,
+      });
+
+      if (!turnResult) {
+        set((prev) => ({
+          dialecticaItems: prev.dialecticaItems.map((item) =>
+            item.id === id ? { ...item, status: 'draft' } : item,
+          ),
+        }));
+        markWorkspaceDirty(['dialecticaItems'], true);
+        return;
+      }
+
+      if (turnResult.status === 'failed' || turnResult.status === 'cancelled') {
+        set((prev) => ({
+          dialecticaItems: prev.dialecticaItems.map((item) =>
+            item.id === id
+              ? {
+                  ...item,
+                  aiTurnId: turnResult.turn.turnId,
+                  aiJudgment:
+                    turnResult.text ||
+                    (turnResult.status === 'cancelled' ? '辨析已由用户中断。' : `辨析失败：${turnResult.error ?? '未知错误'}`),
+                  status: 'open',
+                }
+              : item,
+          ),
+        }));
+        markWorkspaceDirty(['dialecticaItems'], true);
+        return;
+      }
+
+      const parsed = parseDialecticaResponse(
+        turnResult.text,
+        turnResult.sources[0],
+      );
+
+      set((prev) => ({
+        dialecticaItems: prev.dialecticaItems.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                aiTurnId: turnResult.turn.turnId,
+                aiJudgment: parsed.aiJudgment,
+                consensus: parsed.consensus,
+                disputedPremises: parsed.disputedPremises,
+                supportingEvidence: parsed.supportingEvidence,
+                opposingEvidence: parsed.opposingEvidence,
+                verificationQuestions: parsed.verificationQuestions,
+                status: 'open',
+              }
+            : item,
+        ),
+      }));
+      markWorkspaceDirty(['dialecticaItems'], true);
+    },
+
+    addDialecticaRevision(id, text, note) {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      set((prev) => ({
+        dialecticaItems: prev.dialecticaItems.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                status: 'revised',
+                revisions: [...item.revisions, { text: trimmed, note: note.trim(), at: Date.now() }],
+              }
+            : item,
+        ),
+      }));
+      markWorkspaceDirty(['dialecticaItems'], true);
+    },
+
+    setDialecticaStatus(id, status) {
+      set((prev) => ({
+        dialecticaItems: prev.dialecticaItems.map((item) =>
+          item.id === id ? { ...item, status } : item,
+        ),
+      }));
+      markWorkspaceDirty(['dialecticaItems'], true);
+    },
+  }));
+  return storeApi;
+}

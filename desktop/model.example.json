@@ -1,0 +1,6 @@
+{
+  "baseUrl": "https://api.z.ai/api/anthropic",
+  "api": "anthropic-messages",
+  "model": "GLM-5.3-flash",
+  "maxTokens": 8192
+}

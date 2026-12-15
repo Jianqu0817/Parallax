@@ -1,0 +1,686 @@
+{
+  "$defs": {
+    "EvidenceRecord": {
+      "description": "Atomic performance evidence backing a knowledge state update (P2 Evidence Gate).",
+      "properties": {
+        "evidence_id": {
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "concept_id": {
+          "title": "Concept Id",
+          "type": "string"
+        },
+        "evidence_type": {
+          "enum": [
+            "self_report",
+            "recall",
+            "explain_in_own_words",
+            "counterexample",
+            "transfer_task",
+            "independent_solve",
+            "teach_back",
+            "solo_relational_plus"
+          ],
+          "title": "Evidence Type",
+          "type": "string"
+        },
+        "evidence_quote": {
+          "minLength": 1,
+          "title": "Evidence Quote",
+          "type": "string"
+        },
+        "solo_level": {
+          "anyOf": [
+            {
+              "maximum": 5,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Solo Level"
+        },
+        "session_id": {
+          "title": "Session Id",
+          "type": "string"
+        },
+        "turn_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Turn Id"
+        },
+        "verified_at": {
+          "format": "date-time",
+          "title": "Verified At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "concept_id",
+        "evidence_type",
+        "evidence_quote",
+        "session_id"
+      ],
+      "title": "EvidenceRecord",
+      "type": "object"
+    },
+    "KnowledgeConceptState": {
+      "description": "L2 per-concept mastery status and spaced-repetition tracking.",
+      "properties": {
+        "concept_id": {
+          "title": "Concept Id",
+          "type": "string"
+        },
+        "concept_name": {
+          "title": "Concept Name",
+          "type": "string"
+        },
+        "status": {
+          "default": "unseen",
+          "enum": [
+            "unseen",
+            "tentative",
+            "mastered"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "confidence": {
+          "default": 0.0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "solo_level": {
+          "default": 1,
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Solo Level",
+          "type": "integer"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "misconception_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Misconception Ids",
+          "type": "array"
+        },
+        "next_review_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Next Review At"
+        },
+        "interval_days": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Interval Days",
+          "type": "integer"
+        },
+        "review_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Review Count",
+          "type": "integer"
+        },
+        "last_assessed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Assessed At"
+        }
+      },
+      "required": [
+        "concept_id",
+        "concept_name"
+      ],
+      "title": "KnowledgeConceptState",
+      "type": "object"
+    },
+    "LearnerProfile": {
+      "description": "L1 learner static & evolving cognitive profile.",
+      "properties": {
+        "learner_id": {
+          "title": "Learner Id",
+          "type": "string"
+        },
+        "display_name": {
+          "default": "Learner",
+          "title": "Display Name",
+          "type": "string"
+        },
+        "background": {
+          "default": "",
+          "title": "Background",
+          "type": "string"
+        },
+        "learning_goals": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Learning Goals",
+          "type": "array"
+        },
+        "target_depth": {
+          "default": "apply",
+          "enum": [
+            "overview",
+            "apply",
+            "mastery"
+          ],
+          "title": "Target Depth",
+          "type": "string"
+        },
+        "preferred_control_mode": {
+          "default": "guided",
+          "enum": [
+            "guided",
+            "self_directed",
+            "hybrid"
+          ],
+          "title": "Preferred Control Mode",
+          "type": "string"
+        },
+        "pace_preference": {
+          "default": "balanced",
+          "enum": [
+            "gentle",
+            "balanced",
+            "fast"
+          ],
+          "title": "Pace Preference",
+          "type": "string"
+        },
+        "cognitive_style_summary": {
+          "default": "",
+          "title": "Cognitive Style Summary",
+          "type": "string"
+        },
+        "style_notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Style Notes",
+          "type": "array"
+        },
+        "practice_preference": {
+          "default": "dual_track",
+          "enum": [
+            "dual_track",
+            "practice_session",
+            "homework_pack",
+            "oral_teachback",
+            "none"
+          ],
+          "title": "Practice Preference",
+          "type": "string"
+        },
+        "interests": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Interests",
+          "type": "array"
+        },
+        "personality_notes": {
+          "default": "",
+          "title": "Personality Notes",
+          "type": "string"
+        },
+        "teaching_style_preferences": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Teaching Style Preferences",
+          "type": "array"
+        },
+        "learning_habits": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Learning Habits",
+          "type": "array"
+        },
+        "friction_points": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Friction Points",
+          "type": "array"
+        },
+        "self_reported_knowledge": {
+          "items": {
+            "$ref": "#/$defs/SelfReportedDomain"
+          },
+          "title": "Self Reported Knowledge",
+          "type": "array"
+        },
+        "onboarding_completed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Onboarding Completed At"
+        },
+        "onboarding_skipped_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Onboarding Skipped At"
+        }
+      },
+      "required": [
+        "learner_id"
+      ],
+      "title": "LearnerProfile",
+      "type": "object"
+    },
+    "MisconceptionRecord": {
+      "description": "L2 misconception ledger entry tracking wrong mental models and repairs.",
+      "properties": {
+        "misconception_id": {
+          "title": "Misconception Id",
+          "type": "string"
+        },
+        "concept_id": {
+          "title": "Concept Id",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "repair_strategy": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Repair Strategy"
+        },
+        "resolved": {
+          "default": false,
+          "title": "Resolved",
+          "type": "boolean"
+        },
+        "recurrence_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Recurrence Count",
+          "type": "integer"
+        },
+        "evidence_quote": {
+          "title": "Evidence Quote",
+          "type": "string"
+        },
+        "first_seen_at": {
+          "format": "date-time",
+          "title": "First Seen At",
+          "type": "string"
+        },
+        "resolved_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Resolved At"
+        }
+      },
+      "required": [
+        "misconception_id",
+        "concept_id",
+        "description",
+        "evidence_quote"
+      ],
+      "title": "MisconceptionRecord",
+      "type": "object"
+    },
+    "PropositionGraph": {
+      "description": "L3 persistent cross-session proposition and reasoning chain graph.",
+      "properties": {
+        "propositions": {
+          "items": {
+            "$ref": "#/$defs/PropositionNode"
+          },
+          "title": "Propositions",
+          "type": "array"
+        },
+        "chains": {
+          "items": {
+            "$ref": "#/$defs/ReasoningChain"
+          },
+          "title": "Chains",
+          "type": "array"
+        }
+      },
+      "title": "PropositionGraph",
+      "type": "object"
+    },
+    "PropositionNode": {
+      "description": "L3 objective proposition learned across sessions (LearnHarness-inspired).",
+      "properties": {
+        "prop_id": {
+          "title": "Prop Id",
+          "type": "string"
+        },
+        "statement": {
+          "title": "Statement",
+          "type": "string"
+        },
+        "domain_tag": {
+          "default": "general",
+          "title": "Domain Tag",
+          "type": "string"
+        },
+        "source_session_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Session Id"
+        },
+        "source_anchor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Anchor"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "prop_id",
+        "statement"
+      ],
+      "title": "PropositionNode",
+      "type": "object"
+    },
+    "ReasoningChain": {
+      "description": "L3 directed entailment link from premise propositions to a conclusion proposition.",
+      "properties": {
+        "chain_id": {
+          "title": "Chain Id",
+          "type": "string"
+        },
+        "premise_prop_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Premise Prop Ids",
+          "type": "array"
+        },
+        "conclusion_prop_id": {
+          "title": "Conclusion Prop Id",
+          "type": "string"
+        },
+        "justification": {
+          "default": "",
+          "title": "Justification",
+          "type": "string"
+        },
+        "source_session_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Session Id"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chain_id",
+        "conclusion_prop_id"
+      ],
+      "title": "ReasoningChain",
+      "type": "object"
+    },
+    "SelfReportedDomain": {
+      "description": "A domain the learner says they know. It is a self-report: never evidence of mastery (P2).",
+      "properties": {
+        "domain": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Domain",
+          "type": "string"
+        },
+        "level": {
+          "default": "basic",
+          "enum": [
+            "heard_of",
+            "basic",
+            "working",
+            "advanced"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "domain"
+      ],
+      "title": "SelfReportedDomain",
+      "type": "object"
+    },
+    "UserInsight": {
+      "description": "L4 transparent, evidence-backed user-understanding insight (user-inspectable/editable).",
+      "properties": {
+        "insight_id": {
+          "title": "Insight Id",
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "cognitive_style",
+            "effective_analogy",
+            "interest_topic",
+            "friction_trigger",
+            "goal_context",
+            "preference"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "evidence_quote": {
+          "minLength": 1,
+          "title": "Evidence Quote",
+          "type": "string"
+        },
+        "confidence": {
+          "default": 0.7,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "pinned": {
+          "default": false,
+          "title": "Pinned",
+          "type": "boolean"
+        },
+        "user_edited": {
+          "default": false,
+          "title": "User Edited",
+          "type": "boolean"
+        },
+        "deleted": {
+          "default": false,
+          "title": "Deleted",
+          "type": "boolean"
+        },
+        "source_session_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Session Id"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "insight_id",
+        "category",
+        "summary",
+        "evidence_quote"
+      ],
+      "title": "UserInsight",
+      "type": "object"
+    }
+  },
+  "description": "Top-level 4-layer Learner State contract.",
+  "properties": {
+    "schema_version": {
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "profile": {
+      "$ref": "#/$defs/LearnerProfile"
+    },
+    "knowledge_states": {
+      "additionalProperties": {
+        "$ref": "#/$defs/KnowledgeConceptState"
+      },
+      "title": "Knowledge States",
+      "type": "object"
+    },
+    "misconceptions": {
+      "items": {
+        "$ref": "#/$defs/MisconceptionRecord"
+      },
+      "title": "Misconceptions",
+      "type": "array"
+    },
+    "evidence_records": {
+      "items": {
+        "$ref": "#/$defs/EvidenceRecord"
+      },
+      "title": "Evidence Records",
+      "type": "array"
+    },
+    "proposition_graph": {
+      "$ref": "#/$defs/PropositionGraph"
+    },
+    "user_insights": {
+      "items": {
+        "$ref": "#/$defs/UserInsight"
+      },
+      "title": "User Insights",
+      "type": "array"
+    },
+    "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "profile"
+  ],
+  "title": "LearnerState",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

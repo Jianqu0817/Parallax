@@ -1,0 +1,126 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { isolatedReview, openPi, saveModelSettings } from "../runtime/pi.ts";
+import { learningTools } from "../runtime/tools.ts";
+import { turn } from "../contracts/examples.ts";
+
+export async function messagesFixture(t, reply) {
+  const dataDir = await mkdtemp(join(tmpdir(), "parallax-messages-"));
+  const requests = [];
+  const server = createServer(async (req, res) => {
+    let raw = "";
+    req.setEncoding("utf8");
+    for await (const chunk of req) raw += chunk;
+    const request = JSON.parse(raw);
+    requests.push(request);
+    const { text, tool, stop } = reply(request, requests.length);
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    function send(type, fields = {}) {
+      res.write("event: " + type + "\ndata: " + JSON.stringify({ type, ...fields }) + "\n\n");
+    }
+    send("message_start", { message: { id: "msg_" + requests.length, type: "message", role: "assistant",
+      model: request.model, content: [], usage: { input_tokens: 1, output_tokens: 0 } } });
+    if (tool || text) {
+      const content_block = tool ? { type: "tool_use", id: "check_1", name: "math_check", input: {} }
+        : { type: "text", text: "" };
+      send("content_block_start", { index: 0, content_block });
+      const delta = tool ? { type: "input_json_delta", partial_json: JSON.stringify(tool) }
+        : { type: "text_delta", text };
+      send("content_block_delta", { index: 0, delta });
+      send("content_block_stop", { index: 0 });
+    }
+    send("message_delta", { delta: { stop_reason: stop ?? (tool ? "tool_use" : "end_turn") },
+      usage: { output_tokens: 1 } });
+    send("message_stop");
+    res.end();
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(async () => {
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+    await rm(dataDir, { recursive: true, force: true });
+  });
+  await writeFile(join(dataDir, "model.json"), JSON.stringify({
+    baseUrl: "http://127.0.0.1:" + server.address().port, api: "anthropic-messages",
+    model: "GLM-5.3-flash", useEnvironment: false,
+  }));
+  return { requests, dataDir };
+}
+
+test("Anthropic：课堂与工具续答尊重端点默认，独立结构化评估单独关闭思考，保留预算和隔离", async t => {
+  const { requests, dataDir } = await messagesFixture(t, (_, count) => {
+    if (count === 1) return { tool: { operation: "calculate", expression: "2+3" } };
+    if (count === 4) return { text: "残缺", stop: "max_tokens" };
+    return { text: count === 2 ? "等于五。" : "独立核查" };
+  });
+  const signal = new AbortController().signal;
+  const tools = learningTools({ turn: { ...turn, selection: undefined }, access: () => "read", signal });
+  const session = await openPi(dataDir, "class", "课堂", tools, undefined, "课堂专属资料");
+  try {
+    await session.prompt("验算 2+3");
+    assert.equal(session.getLastAssistantText(), "等于五。");
+  } finally {
+    session.dispose();
+  }
+  assert.equal(await isolatedReview(dataDir, "核查", "证据", signal), "独立核查");
+  await assert.rejects(isolatedReview(dataDir, "核查", "证据", signal), /输出上限/);
+  assert.equal(requests.length, 4);
+  t.diagnostic(JSON.stringify(requests.map(({ thinking, max_tokens, tools }) =>
+    ({ thinking: thinking ?? null, max_tokens, tools: tools?.map(tool => tool.name) ?? [] }))));
+  assert.match(JSON.stringify(requests[1].messages.at(-1)), /tool_result/);
+  assert.equal(JSON.parse(requests[1].messages.at(-1).content[0].content).result, "5");
+  assert.doesNotMatch(JSON.stringify(requests[2]), /课堂|math_check/);
+  for (const request of requests.slice(0, 2)) assert.equal(request.thinking, undefined);
+  for (const request of requests.slice(2)) assert.deepEqual(request.thinking, { type: "disabled" });
+  for (const request of requests) {
+    assert.equal(request.max_tokens, 4096);
+  }
+});
+
+test("空召回标记仅投影到当轮，不写入 Pi 历史或独立核查", async t => {
+  const { requests, dataDir } = await messagesFixture(t, () => ({ text: "收到。" }));
+  const marker = "本轮未找到可引用的历史记忆。";
+  const session = await openPi(dataDir, "empty", "课堂", [], async () => "");
+  try {
+    await session.prompt("上次提到什么？");
+  } finally {
+    session.dispose();
+  }
+  const transcript = await readFile(join(dataDir, "pi", "sessions", "empty.jsonl"), "utf8");
+  assert.ok(transcript.includes("上次提到什么？"));
+  assert.ok(!transcript.includes(marker));
+  assert.ok(JSON.stringify(requests[0].messages).includes(marker));
+  await isolatedReview(dataDir, "核查", "证据", new AbortController().signal);
+  assert.ok(!JSON.stringify(requests[1]).includes(marker));
+});
+
+test("500K Anthropic：首答、工具续答、评估与交接均留足生成空间且不强制禁用思考", async t => {
+  const { requests, dataDir } = await messagesFixture(t, (_, count) =>
+    count === 1 ? { tool:{ operation:"calculate", expression:"2+3" } } : {text:"收到。"});
+  const original = JSON.parse(await readFile(join(dataDir, "model.json"), "utf8"));
+  saveModelSettings(dataDir, {...original, contextProfile:"study-500k", maxTokens:8192 });
+  const signal = new AbortController().signal;
+  const tools = learningTools({ turn:{...turn,selection:undefined}, access:()=>"read", signal });
+  const session = await openPi(dataDir, "class", "课堂", tools);
+  try {
+    await session.prompt("验算 2+3");
+  } finally { session.dispose(); }
+  await isolatedReview(dataDir,"评估","原答",signal);
+  await isolatedReview(dataDir,"交接","核对原话",signal,true);
+  assert.equal(requests.length,4);
+  assert.match(JSON.stringify(requests[1].messages.at(-1)), /tool_result/);
+  for (const request of requests) {
+    assert.equal(request.max_tokens,65536);
+    assert.equal(request.thinking,undefined);
+  }
+  for (const request of requests.slice(2)) {
+    assert.equal(request.tools?.length ?? 0,0);
+    assert.doesNotMatch(JSON.stringify(request), /课堂|math_check/);
+  }
+});

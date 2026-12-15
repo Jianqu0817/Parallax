@@ -1,0 +1,424 @@
+/* ==================== Clair · 澄明 Immersive Classroom Stage (Zero Blur) ==================== */
+.vn-stage {
+  --vn-hud-height: 42px;
+  --vn-edge: clamp(10px, 1.4vw, 20px);
+  --vn-gap: clamp(8px, 1.3dvh, 14px);
+  --vn-paper-width: var(--vn-user-width, 64vw);
+  --vn-rail: clamp(54px, 4.6vw, 66px);
+  --vn-chrome-fill: var(--clair-chrome-strong);
+  --vn-chrome-border: var(--color-border-strong);
+  --vn-chrome-ink: var(--color-ink);
+  --vn-chrome-muted: var(--color-ink-soft);
+  --vn-chrome-hover: var(--clair-chrome-hover);
+  --vn-emphasis: var(--color-accent-ink);
+  --vn-focus: var(--color-accent);
+  --vn-composer: var(--color-surface);
+  --vn-shadow: var(--shadow-sm);
+
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  row-gap: var(--vn-gap);
+  padding-block: var(--vn-gap);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 86% 18%, var(--orb-1), transparent 54%),
+    radial-gradient(ellipse at 16% 88%, var(--orb-2), transparent 52%),
+    var(--color-canvas);
+  color: var(--color-ink);
+}
+
+.vn-stage[data-scene-tone="evening"] {
+  --vn-chrome-fill: rgba(24, 24, 28, 0.88);
+  --vn-chrome-border: rgba(245, 232, 208, 0.18);
+  --vn-chrome-ink: #F2ECE0;
+  --vn-chrome-muted: #D5C8B5;
+  --vn-chrome-hover: rgba(255, 248, 235, 0.10);
+  --vn-emphasis: #F3D39B;
+  --vn-focus: #F3D39B;
+  --vn-composer: rgba(16, 18, 22, 0.72);
+  --vn-shadow: 0 4px 16px rgba(12, 10, 8, 0.28);
+}
+
+.vn-stage[data-setting="illustrated"] {
+  background: var(--stage-backdrop);
+}
+
+.vn-stage__backdrop,
+.vn-stage__backdrop::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.vn-stage__backdrop {
+  background-position: center;
+  background-size: cover;
+}
+
+.vn-stage__backdrop::after {
+  content: "";
+  background: linear-gradient(0deg, rgb(12 20 28 / 26%), transparent 50%, rgb(12 20 28 / 18%));
+}
+
+[data-theme="light"] .vn-stage[data-scene="seminar_day"] .vn-stage__backdrop::after {
+  background: linear-gradient(0deg, rgb(237 247 250 / 28%), transparent 50%, rgb(237 247 250 / 28%));
+}
+
+/* Zero backdrop-filter — clean, transparent cyan-blue surfaces */
+.vn-stage :is(.vn-hud__group, .stage-desk__toolbar, .vn-stage__dock) {
+  --color-focus: var(--vn-focus);
+  background: var(--vn-chrome-fill);
+  color: var(--vn-chrome-ink);
+  border: 1px solid var(--vn-chrome-border);
+  box-shadow: var(--vn-shadow);
+}
+
+/* ---------- Top HUD ---------- */
+.vn-hud {
+  grid-row: 1;
+  margin-inline: var(--vn-edge);
+  z-index: 6;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.vn-hud__group {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 3px 6px;
+  border-radius: var(--radius-md);
+  min-height: var(--vn-hud-height);
+}
+
+.vn-hud__group--right {
+  flex: none;
+}
+
+.vn-hud__button {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-inline-size: 30px;
+  min-block-size: 30px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  color: var(--vn-chrome-ink);
+  font-size: var(--text-ui-sm);
+  font-weight: 600;
+  transition: background var(--dur-fast);
+}
+
+.vn-hud__button:hover,
+.vn-hud__button[aria-pressed="true"] {
+  background: var(--vn-chrome-hover);
+}
+
+.vn-hud__button[aria-pressed="true"] {
+  color: var(--vn-emphasis);
+}
+
+.vn-hud__button[data-access="full"] {
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+}
+
+.vn-hud__course {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  border-inline-start: 1px solid var(--vn-chrome-border);
+  padding-inline-start: 9px;
+}
+
+.vn-hud__course > span {
+  font-size: var(--text-ui-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 28ch;
+}
+
+/* ---------- Central Reading Desk ---------- */
+.stage-reading-desk {
+  position: relative;
+  z-index: 2;
+  grid-area: 2 / 1;
+  margin-left: var(--vn-edge);
+  display: grid;
+  grid-template: minmax(0, 1fr) / var(--vn-rail) minmax(0, 1fr);
+  gap: 10px;
+  width: var(--vn-paper-width);
+  min-width: 0;
+  min-height: 0;
+  color: var(--desk-paper-ink);
+  --color-ink: var(--desk-paper-ink);
+  --color-ink-soft: var(--desk-paper-muted);
+  --color-surface: var(--desk-paper-bg);
+  --color-canvas: var(--desk-paper-subtle);
+  --color-border: var(--desk-paper-border);
+}
+
+.vn-stage[data-cast="false"] .stage-reading-desk {
+  width: calc(100% - 2 * var(--vn-edge));
+}
+
+.stage-desk__toolbar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px;
+  border-radius: var(--radius-paper);
+  overflow: auto;
+  scrollbar-width: none;
+}
+
+.stage-desk__tabs,
+.stage-desk__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.stage-desk__actions {
+  padding-top: 6px;
+  border-top: 1px solid var(--vn-chrome-border);
+}
+
+.stage-desk__toolbar button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 44px;
+  padding: 5px 3px;
+  border-radius: var(--radius-sm);
+  color: var(--vn-chrome-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  z-index: 1;
+}
+
+.stage-desk__toolbar button:hover {
+  color: var(--vn-chrome-ink);
+  background: var(--vn-chrome-hover);
+}
+
+.stage-desk__toolbar button[aria-selected="true"] {
+  color: var(--vn-emphasis);
+  font-weight: 700;
+  background: var(--color-accent-soft);
+}
+
+.stage-desk__panel {
+  min-width: 0;
+  min-height: 0;
+  border-radius: var(--radius-paper);
+  background: var(--desk-paper-bg);
+  border: 1px solid var(--desk-paper-border);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.stage-desk__resize {
+  position: absolute;
+  z-index: 4;
+  inset: 12px -6px 12px auto;
+  width: 12px;
+  cursor: ew-resize;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+}
+
+.stage-desk__resize::after {
+  content: "";
+  opacity: 0.24;
+  width: 3px;
+  height: 72px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  transition: opacity var(--dur-fast);
+}
+
+.stage-desk__resize:hover::after {
+  opacity: 0.78;
+}
+
+/* ---------- Standing Xiao Z Cast ---------- */
+.vn-stage__cast {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  left: calc((100% + var(--vn-edge) + var(--vn-paper-width)) / 2);
+  top: 5%;
+  width: min(46%, 66dvh, calc(100% - var(--vn-paper-width) - var(--vn-edge)));
+  height: 97%;
+  transform: translateX(-50%);
+}
+
+/* Frame the full figure between the HUD and the clear dialogue dock.
+   Leave the model's transparent head/foot margins outside the middle row. */
+.vn-stage:not([data-solo]) .vn-stage__cast {
+  grid-row: 2 / 3;
+  top: -10%;
+  height: 111%;
+}
+
+.vn-stage:not([data-solo]) .vn-stage__cast:has([data-closeup]) {
+  top: 0;
+  height: calc(100% + var(--vn-gap));
+}
+
+.vn-stage[data-scene="clean_white"] .vn-stage__cast::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 46% 54% at 54% 48%, var(--orb-1), transparent);
+}
+
+/* ---------- Bottom Dialogue & Ask Dock ---------- */
+.vn-stage__dock {
+  grid-area: 3 / 1;
+  z-index: 6;
+  margin-inline: var(--vn-edge);
+  border-radius: var(--radius-paper);
+  padding: 8px 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.vn-dock__line-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.vn-dock__meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.vn-dock__speaker {
+  font-size: var(--text-ui-sm);
+  font-weight: 700;
+  color: var(--vn-emphasis);
+}
+
+.vn-dock__emotion {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--vn-chrome-hover);
+  color: var(--vn-chrome-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.vn-dock__speech {
+  min-width: 0;
+  max-height: 14dvh;
+  overflow-y: auto;
+  font-size: var(--text-ui-base);
+  line-height: 1.55;
+  color: var(--vn-chrome-ink);
+}
+
+.vn-dock__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.vn-dock__composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 10px;
+  border-radius: var(--radius-md);
+  background: var(--vn-composer);
+  border: 1px solid var(--vn-chrome-border);
+}
+
+.vn-dock__composer textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 28px;
+  max-height: 76px;
+  border: 0;
+  background: transparent;
+  resize: none;
+  outline: none;
+  color: var(--vn-chrome-ink);
+  font-size: var(--text-ui-sm);
+  line-height: 1.45;
+}
+
+.vn-stage__solo-restore {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: transparent;
+}
+
+@media (max-width: 860px) {
+  .vn-stage {
+    --vn-edge: 8px;
+    --vn-paper-width: calc(100% - 2 * var(--vn-edge));
+  }
+  .vn-stage__cast,
+  .stage-desk__resize {
+    display: none;
+  }
+  .stage-reading-desk {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+    gap: 6px;
+  }
+  .stage-desk__toolbar,
+  .stage-desk__tabs,
+  .stage-desk__actions {
+    flex-direction: row;
+    gap: 4px;
+  }
+  .stage-desk__actions {
+    padding-top: 0;
+    border-top: 0;
+    border-left: 1px solid var(--vn-chrome-border);
+    padding-left: 6px;
+  }
+  .stage-desk__toolbar button {
+    min-height: 32px;
+    padding: 4px 8px;
+    flex-direction: row;
+  }
+  .vn-dock__line-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+}

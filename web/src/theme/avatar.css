@@ -1,0 +1,151 @@
+.lesson-avatar {
+  --avatar-shift-x: 0;
+  --avatar-shift-y: 0;
+  --avatar-turn: 0deg;
+  --avatar-scale: 1;
+  --avatar-light: 1;
+  --avatar-color: 1;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  place-items: end center;
+  pointer-events: none;
+}
+
+[data-welcome-scene="clean_white"] .galgame-stage__cast:has([data-persona="zhipu_xiaoz"])::before,
+.vn-stage[data-scene="clean_white"] .vn-stage__cast:has([data-persona="zhipu_xiaoz"])::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 48% 56% at 56% 48%, var(--orb-1), transparent);
+}
+
+.lesson-avatar__layers {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: end center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  transform-origin: 50% 100%;
+}
+
+.lesson-avatar__inochi {
+  display: block;
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  filter: drop-shadow(var(--shadow-avatar));
+}
+
+.lesson-avatar__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+  object-position: center bottom;
+  user-select: none;
+}
+
+.lesson-avatar:not(.lesson-avatar--compact) .lesson-avatar__image {
+  grid-area: 1 / 1;
+  transform: translate(var(--avatar-shift-x), var(--avatar-shift-y))
+    rotate(var(--avatar-turn)) scale(var(--avatar-scale));
+  transform-origin: 50% 100%;
+  filter: brightness(var(--avatar-light)) saturate(var(--avatar-color))
+    drop-shadow(var(--shadow-avatar));
+  transition: transform 360ms cubic-bezier(.2, .7, .3, 1);
+}
+
+.lesson-avatar__image--current { animation: lesson-avatar-enter 180ms ease both; }
+.lesson-avatar__image--outgoing { animation: lesson-avatar-leave 180ms ease both; }
+
+.lesson-avatar:not(.lesson-avatar--compact):not([data-pose="point"]) .lesson-avatar__layers {
+  animation: lesson-avatar-breath 5s ease-in-out infinite;
+}
+
+@keyframes lesson-avatar-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes lesson-avatar-leave {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes lesson-avatar-breath {
+  50% { transform: scaleY(1.008); }
+}
+
+.lesson-avatar[data-emotion="warm"] {
+  --avatar-light: 1.035;
+  --avatar-color: 1.08;
+}
+
+.lesson-avatar[data-emotion="encouraging"] {
+  --avatar-light: 1.09;
+  --avatar-color: 1.13;
+  --avatar-shift-y: -0.8%;
+}
+
+.lesson-avatar[data-emotion="focused"] {
+  --avatar-color: 0.9;
+}
+
+.lesson-avatar[data-pose="explain"] {
+  --avatar-scale: 1.025;
+  --avatar-turn: 0.8deg;
+}
+
+.lesson-avatar[data-pose="point"] {
+  --avatar-shift-x: -2.5%;
+  --avatar-scale: 1.02;
+  --avatar-turn: -3deg;
+}
+
+.lesson-avatar[data-pose="think"] {
+  --avatar-shift-x: 1.25%;
+  --avatar-scale: 0.99;
+  --avatar-turn: 2.4deg;
+}
+
+.lesson-avatar--compact {
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--color-canvas);
+}
+
+.lesson-avatar--compact .lesson-avatar__image {
+  object-fit: cover;
+  object-position: center 28%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lesson-avatar:not(.lesson-avatar--compact) .lesson-avatar__image,
+  .lesson-avatar:not(.lesson-avatar--compact):not([data-pose="point"]) .lesson-avatar__layers {
+    animation: none;
+    transition: none;
+  }
+
+  .lesson-avatar__image--outgoing { display: none; }
+}
+
+[data-reduced-motion="true"] .lesson-avatar:not(.lesson-avatar--compact) .lesson-avatar__image,
+[data-reduced-motion="true"] .lesson-avatar:not(.lesson-avatar--compact):not([data-pose="point"]) .lesson-avatar__layers {
+  animation: none;
+  transition: none;
+}
+
+[data-reduced-motion="true"] .lesson-avatar__image--outgoing {
+  display: none;
+}

@@ -1,0 +1,697 @@
+[
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m1",
+    "seq": 1,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.785340Z",
+    "type": "run_started",
+    "visibility": "user",
+    "payload": {
+      "session_id": "mock_paper_session",
+      "turn_id": "mock_turn_1",
+      "scenario": "paper"
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m2",
+    "seq": 2,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.785340Z",
+    "type": "stage_change",
+    "visibility": "user",
+    "payload": {
+      "stage_id": "stage_qkv",
+      "stage_title": "缩放点积注意力",
+      "stage_index": 1,
+      "total_stages": 3,
+      "control_mode": "guided",
+      "reason": "进入论文第 3.2.1 节。"
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m3",
+    "seq": 3,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.785340Z",
+    "type": "source_highlight",
+    "visibility": "user",
+    "payload": {
+      "doc_id": "doc_attention_2017",
+      "anchor_id": "doc_attention_2017#p4:c2",
+      "quote": "We suspect that for large values of d_k, the dot products grow large in magnitude, pushing the softmax function into regions where it has extremely small gradients.",
+      "page": 4,
+      "tier": "tier1"
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m4",
+    "seq": 4,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.785340Z",
+    "type": "text_message_start",
+    "visibility": "user",
+    "payload": {
+      "message_id": "msg_mock_1",
+      "role": "assistant"
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m5",
+    "seq": 5,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "whiteboard_patch",
+    "visibility": "user",
+    "payload": {
+      "operation": "add_node",
+      "nodes": [],
+      "edges": [],
+      "note": "",
+      "page_id": "page_1",
+      "page_title": "缩放点积注意力",
+      "action": "upsert_block",
+      "block": {
+        "element_id": "attention-flow",
+        "kind": "svg_figure",
+        "title": "注意力如何把分数变成权重",
+        "data": {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 38 760 216\" font-family=\"sans-serif\">\n  <defs>\n    <marker id=\"attention-arrow\" viewBox=\"0 0 8 8\" refX=\"7\" refY=\"4\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto\">\n      <path d=\"M 0 0 L 8 4 L 0 8 Z\" fill=\"#91D2BC\" />\n    </marker>\n  </defs>\n  <g data-board-id=\"score-product\">\n    <rect x=\"18\" y=\"54\" width=\"208\" height=\"119\" rx=\"11\" fill=\"#173D34\" stroke=\"#91D2BC\" />\n    <text x=\"36\" y=\"84\" fill=\"#91D2BC\" font-size=\"14\">01  计算匹配</text>\n    <text x=\"36\" y=\"120\" fill=\"#F5EBD8\" font-size=\"26\" font-weight=\"700\">QKᵀ</text>\n    <text x=\"36\" y=\"151\" fill=\"#F5EBD8\" font-size=\"15\">点积 · 得到原始分数</text>\n  </g>\n  <path d=\"M 236 112 H 266\" fill=\"none\" stroke=\"#91D2BC\" stroke-width=\"2\" marker-end=\"url(#attention-arrow)\" />\n  <g data-board-id=\"score-scale\">\n    <rect x=\"276\" y=\"54\" width=\"208\" height=\"119\" rx=\"11\" fill=\"#294638\" stroke=\"#E4BC77\" />\n    <text x=\"294\" y=\"84\" fill=\"#E4BC77\" font-size=\"14\">02  缩放分数</text>\n    <text x=\"294\" y=\"120\" fill=\"#F5EBD8\" font-size=\"26\" font-weight=\"700\">÷ √dₖ</text>\n    <text x=\"294\" y=\"151\" fill=\"#F5EBD8\" font-size=\"15\">让分数落入合适的范围</text>\n  </g>\n  <path d=\"M 494 112 H 524\" fill=\"none\" stroke=\"#91D2BC\" stroke-width=\"2\" marker-end=\"url(#attention-arrow)\" />\n  <g data-board-id=\"score-softmax\">\n    <rect x=\"534\" y=\"54\" width=\"208\" height=\"119\" rx=\"11\" fill=\"#173D34\" stroke=\"#91D2BC\" />\n    <text x=\"552\" y=\"84\" fill=\"#91D2BC\" font-size=\"14\">03  分配权重</text>\n    <text x=\"552\" y=\"120\" fill=\"#F5EBD8\" font-size=\"26\" font-weight=\"700\">Softmax</text>\n    <text x=\"552\" y=\"151\" fill=\"#F5EBD8\" font-size=\"15\">用权重对 V 加权求和</text>\n  </g>\n  <path d=\"M 18 202 H 742\" stroke=\"#518674\" />\n  <text x=\"18\" y=\"232\" fill=\"#F5EBD8\" font-size=\"17\">缩放保留分数排序，改变分数之间的差距。</text>\n</svg>",
+          "alt": "QK 转成分数，缩放后用 Softmax 得到权重。"
+        }
+      }
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m6",
+    "seq": 6,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "stage_directive",
+    "visibility": "user",
+    "payload": {
+      "emotion": "neutral",
+      "pose": "idle",
+      "pointer": null,
+      "beat_index": 0,
+      "recommended_layout": "stage"
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m7",
+    "seq": 7,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "text_message_content",
+    "visibility": "user",
+    "payload": {
+      "message_id": "msg_mock_1",
+      "delta": "今天只拆一个根号。把它从黑板中间擦掉，变的是排名，还是每个词分到的权重？"
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m8",
+    "seq": 8,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "stage_directive",
+    "visibility": "user",
+    "payload": {
+      "emotion": "focused",
+      "pose": "point",
+      "pointer": {
+        "target_id": "score-product",
+        "style": "pointer_stick",
+        "label": "点积的方差"
+      },
+      "beat_index": 1,
+      "recommended_layout": null
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m9",
+    "seq": 9,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "text_message_content",
+    "visibility": "user",
+    "payload": {
+      "message_id": "msg_mock_1",
+      "delta": "\n\n看左边，点积是把一项项乘积加起来。按论文的假设，每项的方差都是 1，又彼此独立，加 dₖ 项，方差就是 dₖ。"
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m10",
+    "seq": 10,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "stage_directive",
+    "visibility": "user",
+    "payload": {
+      "emotion": "focused",
+      "pose": "point",
+      "pointer": {
+        "target_id": "score-scale",
+        "style": "chalk_circle",
+        "label": "缩放分数"
+      },
+      "beat_index": 2,
+      "recommended_layout": null
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m11",
+    "seq": 11,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "text_message_content",
+    "visibility": "user",
+    "payload": {
+      "message_id": "msg_mock_1",
+      "delta": "\n\n看教杆尖：分数除以 √dₖ，方差就除以 dₖ。刚才加到了 dₖ，这一步正好把它拉回 1。"
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m12",
+    "seq": 12,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "whiteboard_patch",
+    "visibility": "user",
+    "payload": {
+      "operation": "add_node",
+      "nodes": [],
+      "edges": [],
+      "note": "",
+      "page_id": "page_1",
+      "page_title": "",
+      "action": "upsert_block",
+      "block": {
+        "element_id": "attention-compare",
+        "kind": "comparison_table",
+        "title": "做不做缩放，差在哪？",
+        "data": {
+          "columns": [
+            "输入方式",
+            "点积分数的方差¹",
+            "Softmax 的表现"
+          ],
+          "rows": [
+            [
+              "不缩放",
+              "dₖ",
+              "分数差容易拉大，权重容易集中"
+            ],
+            [
+              "除以 √dₖ",
+              "1",
+              "分数差更稳定，较不易饱和"
+            ]
+          ],
+          "caption": "¹ 假设 Q、K 分量相互独立，均值为 0、方差为 1。"
+        }
+      }
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m13",
+    "seq": 13,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "stage_directive",
+    "visibility": "user",
+    "payload": {
+      "emotion": "focused",
+      "pose": "point",
+      "pointer": {
+        "target_id": "attention-compare",
+        "style": "chalk_underline",
+        "label": "比较两行"
+      },
+      "beat_index": 3,
+      "recommended_layout": null
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m14",
+    "seq": 14,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "text_message_content",
+    "visibility": "user",
+    "payload": {
+      "message_id": "msg_mock_1",
+      "delta": "\n\n两行里都是同一个词排第一。别只看名次，看它领先了多少。"
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m15",
+    "seq": 15,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "whiteboard_patch",
+    "visibility": "user",
+    "payload": {
+      "operation": "add_node",
+      "nodes": [],
+      "edges": [],
+      "note": "",
+      "page_id": "page_2",
+      "page_title": "换例验收",
+      "action": "new_page",
+      "block": null
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m16",
+    "seq": 16,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "whiteboard_patch",
+    "visibility": "user",
+    "payload": {
+      "operation": "add_node",
+      "nodes": [],
+      "edges": [],
+      "note": "",
+      "page_id": "page_2",
+      "page_title": "",
+      "action": "upsert_block",
+      "block": {
+        "element_id": "attention-transfer",
+        "kind": "markdown_math",
+        "title": "把分数差拉大",
+        "data": {
+          "markdown": "比较两组原始分数：**[1, 2]** 与 **[10, 20]**。\n\n排序相同，差距不同。"
+        }
+      }
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m17",
+    "seq": 17,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "whiteboard_patch",
+    "visibility": "user",
+    "payload": {
+      "operation": "add_node",
+      "nodes": [],
+      "edges": [],
+      "note": "",
+      "page_id": "page_2",
+      "page_title": "",
+      "action": "upsert_block",
+      "block": {
+        "element_id": "attention-weights",
+        "kind": "chart_spec",
+        "title": "分数 [1, 2]：缩放前后的注意力权重",
+        "data": {
+          "type": "bar",
+          "labels": [
+            "第一个 Key",
+            "第二个 Key"
+          ],
+          "y_label": "Softmax 权重",
+          "series": [
+            {
+              "name": "未缩放 · [1, 2]",
+              "values": [
+                0.269,
+                0.731
+              ]
+            },
+            {
+              "name": "dₖ=4 · [0.5, 1]",
+              "values": [
+                0.378,
+                0.622
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m18",
+    "seq": 18,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "stage_directive",
+    "visibility": "user",
+    "payload": {
+      "emotion": "curious",
+      "pose": "think",
+      "pointer": null,
+      "beat_index": 4,
+      "recommended_layout": null
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m19",
+    "seq": 19,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "text_message_content",
+    "visibility": "user",
+    "payload": {
+      "message_id": "msg_mock_1",
+      "delta": "\n\n换两组数，两次都是第二项大。现在想比它分到的权重，你要看哪两个数的差？"
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m20",
+    "seq": 20,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "text_message_end",
+    "visibility": "user",
+    "payload": {
+      "message_id": "msg_mock_1",
+      "guard_violations": 0
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m21",
+    "seq": 21,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "interaction_card",
+    "visibility": "user",
+    "payload": {
+      "card_kind": "comprehension_check",
+      "card_id": "card_mock_check",
+      "title": "用新例子验真",
+      "prompt": "分别对 [1, 2] 和 [10, 20] 做 Softmax，哪一组把更多权重给较大的数？为什么？",
+      "options": [],
+      "hint_level": 0,
+      "concept_id": "scaled_dot_product_attention"
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m22",
+    "seq": 22,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "text_message_start",
+    "visibility": "user",
+    "payload": {
+      "message_id": "msg_mock_student",
+      "role": "user",
+      "simulated": true
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m23",
+    "seq": 23,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "text_message_content",
+    "visibility": "user",
+    "payload": {
+      "message_id": "msg_mock_student",
+      "delta": "第二组分数差是 10，不是 1。取指数以后，大分数比小分数高得更多，分走的权重也更多。"
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m24",
+    "seq": 24,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "text_message_end",
+    "visibility": "user",
+    "payload": {
+      "message_id": "msg_mock_student"
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m25",
+    "seq": 25,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "evidence_logged",
+    "visibility": "user",
+    "payload": {
+      "concept_id": "scaled_dot_product_attention",
+      "concept_name": "Scaled Dot-Product Attention",
+      "requested_status": "tentative",
+      "final_status": "tentative",
+      "evidence_type": "explain_in_own_words",
+      "gate_passed": true,
+      "simulated": true,
+      "evidence_quote": "第二组分数差是 10，不是 1。取指数以后，大分数比小分数高得更多，分走的权重也更多。",
+      "gate_reason": "示范学生用新例子说明了分数差与权重集中的关系。"
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m26",
+    "seq": 26,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "whiteboard_patch",
+    "visibility": "user",
+    "payload": {
+      "operation": "add_node",
+      "nodes": [],
+      "edges": [],
+      "note": "",
+      "page_id": "page_3",
+      "page_title": "实现与复核",
+      "action": "new_page",
+      "block": null
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m27",
+    "seq": 27,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "whiteboard_patch",
+    "visibility": "user",
+    "payload": {
+      "operation": "add_node",
+      "nodes": [],
+      "edges": [],
+      "note": "",
+      "page_id": "page_3",
+      "page_title": "",
+      "action": "upsert_block",
+      "block": {
+        "element_id": "attention-code",
+        "kind": "code_block",
+        "title": "用 Python 复算图中的权重",
+        "data": {
+          "language": "python",
+          "code": "from math import exp, sqrt\n\ndef attention_weights(scores, d_k):\n    scale, largest = sqrt(d_k), max(scores)\n    terms = [exp((score - largest) / scale) for score in scores]\n    total = sum(terms)\n    return [term / total for term in terms]\n\nprint(attention_weights([1, 2], 4))\n"
+        }
+      }
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m28",
+    "seq": 28,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "whiteboard_patch",
+    "visibility": "user",
+    "payload": {
+      "operation": "add_node",
+      "nodes": [],
+      "edges": [],
+      "note": "",
+      "page_id": "page_3",
+      "page_title": "",
+      "action": "upsert_block",
+      "block": {
+        "element_id": "attention-steps",
+        "kind": "mermaid_diagram",
+        "title": "一行分数如何变成权重",
+        "data": {
+          "source": "flowchart LR\n    A[\"原始分数\"] --> B[\"减去本行最大值\"]\n    B --> C[\"除以维度的平方根\"]\n    C --> D[\"取指数并归一化\"]"
+        }
+      }
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m29",
+    "seq": 29,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "whiteboard_patch",
+    "visibility": "user",
+    "payload": {
+      "operation": "add_node",
+      "nodes": [],
+      "edges": [],
+      "note": "",
+      "page_id": "page_3",
+      "page_title": "",
+      "action": "upsert_block",
+      "block": {
+        "element_id": "attention-shift",
+        "kind": "concept_graph",
+        "title": "减最大值不会改变权重",
+        "data": {
+          "nodes": [
+            {
+              "id": "shift",
+              "label": "每项减去同一个数"
+            },
+            {
+              "id": "differences",
+              "label": "分数差不变"
+            },
+            {
+              "id": "weights",
+              "label": "Softmax 权重不变"
+            }
+          ],
+          "edges": [
+            {
+              "from": "shift",
+              "to": "differences",
+              "label": "相减时抵消"
+            },
+            {
+              "from": "differences",
+              "to": "weights",
+              "label": "归一化后保持不变"
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m30",
+    "seq": 30,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "text_message_start",
+    "visibility": "user",
+    "payload": {
+      "message_id": "msg_mock_2",
+      "role": "assistant"
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m31",
+    "seq": 31,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "stage_directive",
+    "visibility": "user",
+    "payload": {
+      "emotion": "encouraging",
+      "pose": "idle",
+      "pointer": null,
+      "beat_index": 5,
+      "recommended_layout": null
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m32",
+    "seq": 32,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "text_message_content",
+    "visibility": "user",
+    "payload": {
+      "message_id": "msg_mock_2",
+      "delta": "你抓到分数差了，这一步说得准。看代码：同减一个数，差不动；同除一个正数，差会跟着缩放。"
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m33",
+    "seq": 33,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "text_message_end",
+    "visibility": "user",
+    "payload": {
+      "message_id": "msg_mock_2",
+      "guard_violations": 0
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "ev_m34",
+    "seq": 34,
+    "session_id": "mock_paper_session",
+    "turn_id": "mock_turn_1",
+    "timestamp": "2026-12-01T23:17:19.786843Z",
+    "type": "run_finished",
+    "visibility": "user",
+    "payload": {
+      "turn_id": "mock_turn_1",
+      "aborted": false,
+      "stage_id": "stage_qkv"
+    }
+  }
+]

@@ -1,0 +1,201 @@
+/* Clair · 澄明 (Default) + 以太 (ether) + 月白 (celadon) + 暮星 (twilight) */
+:root,
+[data-palette="clair"],
+[data-palette="classic"],
+[data-palette="amber"],
+[data-palette="rose"] {
+  --accent-day: #149AB3;
+  --accent-night: #49CFE0;
+  --accent-ink-day: #116C87;
+  --accent-ink-night: #7AE5F0;
+  --mist-day: rgba(71, 214, 200, 0.14);
+  --mist-night: rgba(71, 214, 200, 0.14);
+  --haze-day: rgba(25, 135, 207, 0.10);
+  --haze-night: rgba(25, 135, 207, 0.12);
+  --paper-day: #FCFDFC;
+  --paper-night: #102330;
+}
+
+/* 以太 · Ether (冰蓝淡紫) */
+[data-palette="ether"],
+[data-palette="iris"] {
+  --accent-day: #4D66C4;
+  --accent-night: #8FA4FF;
+  --accent-ink-day: #374CA0;
+  --accent-ink-night: #B8C6FF;
+  --mist-day: rgba(135, 155, 240, 0.13);
+  --mist-night: rgba(105, 128, 240, 0.16);
+  --haze-day: rgba(112, 195, 238, 0.10);
+  --haze-night: rgba(96, 172, 232, 0.12);
+  --paper-day: #FCFDFE;
+  --paper-night: #131B2E;
+}
+
+[data-theme="light"][data-palette="ether"],
+[data-theme="light"][data-palette="iris"] {
+  --color-canvas: #EEF3FA;
+  --color-canvas-subtle: #E3EAF6;
+  --clair-chrome: rgba(233, 239, 253, 0.60);
+  --clair-chrome-strong: rgba(240, 244, 254, 0.88);
+  --clair-chrome-hover: rgba(77, 102, 196, 0.08);
+  --clair-chrome-active: rgba(77, 102, 196, 0.14);
+  --color-border: rgba(55, 76, 160, 0.13);
+  --color-border-strong: rgba(55, 76, 160, 0.24);
+}
+
+[data-theme="dark"][data-palette="ether"],
+[data-theme="dark"][data-palette="iris"] {
+  --color-canvas: #0E1526;
+  --color-canvas-subtle: #151E34;
+  --color-surface: #131B2E;
+  --color-surface-elevated: #1A243C;
+  --clair-chrome: rgba(19, 27, 46, 0.74);
+  --clair-chrome-strong: rgba(24, 34, 58, 0.90);
+}
+
+/* 月白 · Celadon (青瓷) */
+[data-palette="celadon"],
+[data-palette="jade"] {
+  --accent-day: #188B7E;
+  --accent-night: #59D8C7;
+  --accent-ink-day: #0F6B60;
+  --accent-ink-night: #8BEAD9;
+  --mist-day: rgba(82, 206, 185, 0.13);
+  --mist-night: rgba(45, 190, 170, 0.15);
+  --haze-day: rgba(145, 224, 204, 0.11);
+  --haze-night: rgba(84, 196, 176, 0.11);
+  --paper-day: #FCFDFB;
+  --paper-night: #102422;
+}
+
+[data-theme="light"][data-palette="celadon"],
+[data-theme="light"][data-palette="jade"] {
+  --color-canvas: #ECF6F4;
+  --color-canvas-subtle: #E0EFEA;
+  --clair-chrome: rgba(226, 245, 240, 0.58);
+  --clair-chrome-strong: rgba(235, 249, 246, 0.88);
+  --clair-chrome-hover: rgba(24, 139, 126, 0.08);
+  --clair-chrome-active: rgba(24, 139, 126, 0.14);
+  --color-border: rgba(15, 107, 96, 0.13);
+  --color-border-strong: rgba(15, 107, 96, 0.23);
+}
+
+[data-theme="dark"][data-palette="celadon"],
+[data-theme="dark"][data-palette="jade"] {
+  --color-canvas: #0C1D1B;
+  --color-canvas-subtle: #112725;
+  --color-surface: #102422;
+  --color-surface-elevated: #16302D;
+  --clair-chrome: rgba(16, 36, 34, 0.74);
+  --clair-chrome-strong: rgba(20, 44, 41, 0.90);
+}
+
+/* 暮星 · Twilight (靛蓝夜色) */
+[data-palette="twilight"] {
+  --accent-day: #2D5C9A;
+  --accent-night: #72A8EB;
+  --accent-ink-day: #1F4478;
+  --accent-ink-night: #9EC4F6;
+  --mist-day: rgba(74, 128, 202, 0.13);
+  --mist-night: rgba(56, 114, 196, 0.16);
+  --haze-day: rgba(96, 168, 224, 0.10);
+  --haze-night: rgba(92, 152, 224, 0.11);
+  --paper-day: #FBFDFE;
+  --paper-night: #0E1B2E;
+}
+
+[data-theme="light"][data-palette="twilight"] {
+  --color-canvas: #EAF0F8;
+  --color-canvas-subtle: #DFEAFA;
+  --clair-chrome: rgba(228, 238, 250, 0.62);
+  --clair-chrome-strong: rgba(236, 244, 253, 0.88);
+  --clair-chrome-hover: rgba(45, 92, 154, 0.08);
+  --clair-chrome-active: rgba(45, 92, 154, 0.14);
+  --color-border: rgba(31, 68, 120, 0.14);
+  --color-border-strong: rgba(31, 68, 120, 0.25);
+}
+
+[data-theme="dark"][data-palette="twilight"] {
+  --color-canvas: #091323;
+  --color-canvas-subtle: #0F1D34;
+  --color-surface: #0E1B2E;
+  --color-surface-elevated: #14253E;
+  --clair-chrome: rgba(14, 27, 46, 0.76);
+  --clair-chrome-strong: rgba(18, 34, 58, 0.92);
+}
+
+:root,
+[data-theme],
+:root:not([data-palette]) .vn-stage[data-palette] {
+  --color-accent: var(--accent-day);
+  --color-accent-ink: var(--accent-ink-day);
+  --orb-1: var(--mist-day);
+  --orb-2: var(--haze-day);
+  --desk-tint: var(--paper-day);
+  --desk-paper-bg: var(--desk-tint);
+  --color-accent-hover: color-mix(in srgb, var(--color-accent) 58%, var(--color-accent-ink));
+  --color-accent-soft: color-mix(in srgb, var(--color-accent) 11%, transparent);
+  --color-accent-softer: color-mix(in srgb, var(--color-accent) 5%, transparent);
+  --color-accent-ring: color-mix(in srgb, var(--color-accent) 24%, transparent);
+}
+
+[data-theme="dark"],
+:root[data-theme="dark"]:not([data-palette]) .vn-stage[data-palette] {
+  --color-accent: var(--accent-night);
+  --color-accent-ink: var(--accent-ink-night);
+  --orb-1: var(--mist-night);
+  --orb-2: var(--haze-night);
+  --desk-tint: var(--paper-night);
+  --desk-paper-bg: var(--desk-tint);
+  --color-accent-soft: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  --color-accent-softer: color-mix(in srgb, var(--color-accent) 9%, transparent);
+  --color-accent-ring: color-mix(in srgb, var(--color-accent) 30%, transparent);
+}
+
+.stage-palettes {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.stage-palettes button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 3px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  font: 600 var(--text-ui-xs) var(--font-ui);
+  color: inherit;
+  white-space: nowrap;
+  transition: background var(--dur-fast), border-color var(--dur-fast);
+}
+
+.stage-palettes button:hover {
+  background: var(--clair-chrome-hover);
+}
+
+.stage-palettes button[aria-pressed="true"] {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-ink);
+  border-color: var(--color-accent-ring);
+}
+
+.stage-palettes i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: linear-gradient(145deg, var(--accent-night), var(--accent-day) 58%, var(--accent-ink-day));
+  color: white;
+}
+
+.stage-palettes i svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 3;
+}

@@ -1,0 +1,469 @@
+{
+  "description": "Unified AG-UI SSE event envelope persisted in events.jsonl and streamed to clients.",
+  "properties": {
+    "schema_version": {
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "event_id": {
+      "title": "Event Id",
+      "type": "string"
+    },
+    "seq": {
+      "minimum": 0,
+      "title": "Seq",
+      "type": "integer"
+    },
+    "session_id": {
+      "title": "Session Id",
+      "type": "string"
+    },
+    "turn_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Turn Id"
+    },
+    "timestamp": {
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
+    },
+    "type": {
+      "enum": [
+        "run_started",
+        "text_message_start",
+        "text_message_content",
+        "text_message_end",
+        "internal_thought",
+        "tool_call_start",
+        "tool_call_args",
+        "tool_call_end",
+        "tool_call_result",
+        "run_finished",
+        "run_error",
+        "stage_change",
+        "stage_directive",
+        "source_highlight",
+        "whiteboard_patch",
+        "command_approval_request",
+        "tool_progress",
+        "interaction_card",
+        "evidence_logged",
+        "memory_updated",
+        "side_chat_updated",
+        "compaction_applied"
+      ],
+      "title": "Type",
+      "type": "string"
+    },
+    "visibility": {
+      "default": "user",
+      "enum": [
+        "user",
+        "internal"
+      ],
+      "title": "Visibility",
+      "type": "string"
+    },
+    "payload": {
+      "additionalProperties": true,
+      "title": "Payload",
+      "type": "object"
+    }
+  },
+  "required": [
+    "event_id",
+    "seq",
+    "session_id",
+    "type"
+  ],
+  "title": "UIEvent",
+  "type": "object",
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "whiteboard_patch"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "action": {
+                      "const": "upsert_block"
+                    }
+                  },
+                  "required": [
+                    "action"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "block": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "block"
+                  ]
+                }
+              }
+            ],
+            "description": "Update a board page while retaining legacy incremental concept-map operations.",
+            "properties": {
+              "operation": {
+                "default": "add_node",
+                "enum": [
+                  "add_node",
+                  "update_node",
+                  "highlight_node",
+                  "add_edge",
+                  "remove_node"
+                ],
+                "title": "Operation",
+                "type": "string"
+              },
+              "nodes": {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "title": "Nodes",
+                "type": "array"
+              },
+              "edges": {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "title": "Edges",
+                "type": "array"
+              },
+              "note": {
+                "default": "",
+                "title": "Note",
+                "type": "string"
+              },
+              "page_id": {
+                "default": "page_1",
+                "minLength": 1,
+                "title": "Page Id",
+                "type": "string"
+              },
+              "page_title": {
+                "default": "",
+                "title": "Page Title",
+                "type": "string"
+              },
+              "action": {
+                "default": "append_graph",
+                "enum": [
+                  "append_graph",
+                  "upsert_block",
+                  "new_page",
+                  "focus_page",
+                  "clear_page"
+                ],
+                "title": "Action",
+                "type": "string"
+              },
+              "block": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/BoardBlock"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              }
+            },
+            "title": "WhiteboardPatchPayload",
+            "type": "object"
+          }
+        },
+        "required": [
+          "payload"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "stage_directive"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "description": "Cue for the teacher's expression, pose, or pointer, independent of lesson progression.",
+            "properties": {
+              "emotion": {
+                "description": "E.g. neutral, warm, focused, curious, encouraging, or empathetic.",
+                "minLength": 1,
+                "title": "Emotion",
+                "type": "string"
+              },
+              "pose": {
+                "description": "E.g. idle, explain, point, or think; use a character's specific poses when available.",
+                "minLength": 1,
+                "title": "Pose",
+                "type": "string"
+              },
+              "pointer": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/PointerTarget"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "beat_index": {
+                "default": 0,
+                "minimum": 0,
+                "title": "Beat Index",
+                "type": "integer"
+              },
+              "recommended_layout": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "stage",
+                      "studio"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Recommended Layout"
+              }
+            },
+            "required": [
+              "emotion",
+              "pose"
+            ],
+            "title": "StageDirectivePayload",
+            "type": "object"
+          }
+        },
+        "required": [
+          "payload"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "command_approval_request"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "description": "Public notice; only the local approval endpoint supplies the one-use token.",
+            "properties": {
+              "request_id": {
+                "title": "Request Id",
+                "type": "string"
+              },
+              "command": {
+                "title": "Command",
+                "type": "string"
+              },
+              "cwd": {
+                "title": "Cwd",
+                "type": "string"
+              },
+              "risk": {
+                "const": "read_only",
+                "title": "Risk",
+                "type": "string"
+              },
+              "expires_in": {
+                "title": "Expires In",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "request_id",
+              "command",
+              "cwd",
+              "risk",
+              "expires_in"
+            ],
+            "title": "CommandApprovalPayload",
+            "type": "object"
+          }
+        },
+        "required": [
+          "payload"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "tool_progress"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "properties": {
+              "tool_name": {
+                "title": "Tool Name",
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "running",
+                  "done",
+                  "error"
+                ],
+                "title": "Status",
+                "type": "string"
+              },
+              "label": {
+                "title": "Label",
+                "type": "string"
+              },
+              "round_index": {
+                "default": 1,
+                "minimum": 1,
+                "title": "Round Index",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "tool_name",
+              "status",
+              "label"
+            ],
+            "title": "ToolProgressPayload",
+            "type": "object"
+          }
+        },
+        "required": [
+          "payload"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "BoardBlock": {
+      "description": "A single addressable board element with data for its renderer.",
+      "properties": {
+        "element_id": {
+          "minLength": 1,
+          "title": "Element Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "markdown_math",
+            "comparison_table",
+            "mermaid_diagram",
+            "svg_figure",
+            "chart_spec",
+            "concept_graph",
+            "code_block",
+            "code_sandbox",
+            "pdf_figure",
+            "markdown_doc"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "title": "Title",
+          "type": "string"
+        },
+        "data": {
+          "additionalProperties": true,
+          "description": "markdown_math: {markdown, latex?, caption?}; comparison_table: {columns, rows}; mermaid_diagram: {source}; svg_figure: {svg, alt?}; chart_spec: {type: bar|line|scatter, labels?, series: [{name, values?, points?}]}; bar/line use labels and numeric values, scatter uses series[].points: [{x, y}] with numeric x and y. Optional axis titles: x_label, y_label. concept_graph: {nodes, edges}; code_block: {code, language}. markdown_doc: {markdown, subtitle?, collapsible?, default_expanded?}; code_sandbox: {session_id, instructions, starter_code, function_name, assertions}; pdf_figure: {image_url, doc_id, page, bbox, caption}; page is one-based and bbox is [x0, y0, x1, y1] normalized from the page’s top-left.",
+          "title": "Data",
+          "type": "object"
+        }
+      },
+      "required": [
+        "element_id",
+        "kind",
+        "data"
+      ],
+      "title": "BoardBlock",
+      "type": "object"
+    },
+    "PointerTarget": {
+      "properties": {
+        "target_id": {
+          "description": "Existing block element_id or SVG id/data-board-id.",
+          "minLength": 1,
+          "title": "Target Id",
+          "type": "string"
+        },
+        "style": {
+          "default": "pointer_stick",
+          "enum": [
+            "pointer_stick",
+            "chalk_circle",
+            "chalk_underline",
+            "pulse_focus"
+          ],
+          "title": "Style",
+          "type": "string"
+        },
+        "label": {
+          "default": "",
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target_id"
+      ],
+      "title": "PointerTarget",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

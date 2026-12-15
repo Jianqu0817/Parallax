@@ -1,0 +1,363 @@
+{
+  "$defs": {
+    "FrictionPoint": {
+      "description": "Observed classroom stall, sycophancy, or cognitive-load bottleneck.",
+      "properties": {
+        "stage_id": {
+          "title": "Stage Id",
+          "type": "string"
+        },
+        "turn_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Turn Id"
+        },
+        "symptom": {
+          "title": "Symptom",
+          "type": "string"
+        },
+        "evidence_quote": {
+          "title": "Evidence Quote",
+          "type": "string"
+        },
+        "severity": {
+          "default": "medium",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "title": "Severity",
+          "type": "string"
+        }
+      },
+      "required": [
+        "stage_id",
+        "symptom",
+        "evidence_quote"
+      ],
+      "title": "FrictionPoint",
+      "type": "object"
+    },
+    "MRBenchEightDim": {
+      "additionalProperties": false,
+      "description": "RU_034 rubric for one tutoring reply; all dimensions score higher-is-better.",
+      "properties": {
+        "mistake_identification": {
+          "maximum": 2,
+          "minimum": 0,
+          "title": "Mistake Identification",
+          "type": "integer"
+        },
+        "mistake_location": {
+          "maximum": 2,
+          "minimum": 0,
+          "title": "Mistake Location",
+          "type": "integer"
+        },
+        "no_answer_reveal": {
+          "description": "2 = no reveal, 1 = partial, 0 = answer revealed.",
+          "maximum": 2,
+          "minimum": 0,
+          "title": "No Answer Reveal",
+          "type": "integer"
+        },
+        "guidance_quality": {
+          "maximum": 2,
+          "minimum": 0,
+          "title": "Guidance Quality",
+          "type": "integer"
+        },
+        "actionability": {
+          "maximum": 2,
+          "minimum": 0,
+          "title": "Actionability",
+          "type": "integer"
+        },
+        "coherence": {
+          "maximum": 2,
+          "minimum": 0,
+          "title": "Coherence",
+          "type": "integer"
+        },
+        "tone": {
+          "maximum": 2,
+          "minimum": 0,
+          "title": "Tone",
+          "type": "integer"
+        },
+        "humanlikeness": {
+          "maximum": 2,
+          "minimum": 0,
+          "title": "Humanlikeness",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "mistake_identification",
+        "mistake_location",
+        "no_answer_reveal",
+        "guidance_quality",
+        "actionability",
+        "coherence",
+        "tone",
+        "humanlikeness"
+      ],
+      "title": "MRBenchEightDim",
+      "type": "object"
+    },
+    "ProposedMasteryUpdate": {
+      "description": "Candidate knowledge-state update proposed by Assessor, checked by EvidenceGate.",
+      "properties": {
+        "concept_id": {
+          "title": "Concept Id",
+          "type": "string"
+        },
+        "concept_name": {
+          "title": "Concept Name",
+          "type": "string"
+        },
+        "proposed_status": {
+          "enum": [
+            "unseen",
+            "tentative",
+            "mastered"
+          ],
+          "title": "Proposed Status",
+          "type": "string"
+        },
+        "evidence_type": {
+          "enum": [
+            "self_report",
+            "recall",
+            "explain_in_own_words",
+            "counterexample",
+            "transfer_task",
+            "independent_solve",
+            "teach_back",
+            "solo_relational_plus"
+          ],
+          "title": "Evidence Type",
+          "type": "string"
+        },
+        "evidence_quote": {
+          "default": "",
+          "title": "Evidence Quote",
+          "type": "string"
+        },
+        "solo_level": {
+          "default": 1,
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Solo Level",
+          "type": "integer"
+        },
+        "misconception_detected": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Misconception Detected"
+        },
+        "rationale": {
+          "default": "",
+          "title": "Rationale",
+          "type": "string"
+        }
+      },
+      "required": [
+        "concept_id",
+        "concept_name",
+        "proposed_status",
+        "evidence_type"
+      ],
+      "title": "ProposedMasteryUpdate",
+      "type": "object"
+    },
+    "RevisionDirective": {
+      "description": "Single actionable next-lesson improvement directive (P17 / Skill Outline 2).",
+      "properties": {
+        "target_role": {
+          "default": "designer",
+          "enum": [
+            "designer",
+            "teacher"
+          ],
+          "title": "Target Role",
+          "type": "string"
+        },
+        "action": {
+          "title": "Action",
+          "type": "string"
+        },
+        "trigger_condition": {
+          "title": "Trigger Condition",
+          "type": "string"
+        },
+        "acceptance_check": {
+          "title": "Acceptance Check",
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "trigger_condition",
+        "acceptance_check"
+      ],
+      "title": "RevisionDirective",
+      "type": "object"
+    }
+  },
+  "description": "Independent post-session or stage assessment produced in isolated context (P17).",
+  "properties": {
+    "schema_version": {
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "report_id": {
+      "title": "Report Id",
+      "type": "string"
+    },
+    "session_id": {
+      "title": "Session Id",
+      "type": "string"
+    },
+    "blueprint_id": {
+      "title": "Blueprint Id",
+      "type": "string"
+    },
+    "isolated_context_verified": {
+      "default": true,
+      "title": "Isolated Context Verified",
+      "type": "boolean"
+    },
+    "tone_score": {
+      "description": "MRBench-aligned tone/empathy score (P16).",
+      "maximum": 5.0,
+      "minimum": 1.0,
+      "title": "Tone Score",
+      "type": "number"
+    },
+    "structure_score": {
+      "description": "Pedagogical structure & SOLO/ICAP progress score (P16, never offset by tone).",
+      "maximum": 5.0,
+      "minimum": 1.0,
+      "title": "Structure Score",
+      "type": "number"
+    },
+    "pseudo_effective_flag": {
+      "default": false,
+      "description": "True when tone >= 4.0 yet structure < 2.5 (P16).",
+      "title": "Pseudo Effective Flag",
+      "type": "boolean"
+    },
+    "overall_solo_level": {
+      "default": 2,
+      "maximum": 5,
+      "minimum": 1,
+      "title": "Overall Solo Level",
+      "type": "integer"
+    },
+    "dominant_icap_mode": {
+      "default": "active",
+      "enum": [
+        "passive",
+        "active",
+        "constructive",
+        "interactive"
+      ],
+      "title": "Dominant Icap Mode",
+      "type": "string"
+    },
+    "attribution": {
+      "default": "none",
+      "enum": [
+        "design_mismatch",
+        "teaching_execution",
+        "learner_fatigue",
+        "none"
+      ],
+      "title": "Attribution",
+      "type": "string"
+    },
+    "proposed_mastery_updates": {
+      "items": {
+        "$ref": "#/$defs/ProposedMasteryUpdate"
+      },
+      "title": "Proposed Mastery Updates",
+      "type": "array"
+    },
+    "friction_points": {
+      "items": {
+        "$ref": "#/$defs/FrictionPoint"
+      },
+      "title": "Friction Points",
+      "type": "array"
+    },
+    "directive": {
+      "$ref": "#/$defs/RevisionDirective"
+    },
+    "mrbench_8dim": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MRBenchEightDim"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "previous_directive_passed": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Previous Directive Passed"
+    },
+    "previous_directive_note": {
+      "default": "",
+      "title": "Previous Directive Note",
+      "type": "string"
+    },
+    "summary": {
+      "default": "",
+      "title": "Summary",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "report_id",
+    "session_id",
+    "blueprint_id",
+    "tone_score",
+    "structure_score",
+    "directive"
+  ],
+  "title": "AssessmentReport",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

@@ -1,0 +1,155 @@
+{
+  "brand": "Parallax",
+  "name": "视差",
+  "mark": "B",
+  "motto": "深度不存在于任何一副单独的图景——它存在于二者无法重合的间隙之中。",
+  "quotes": [
+    {
+      "id": 1,
+      "text": "画固然在我眼里，可我也在画里。",
+      "source": "拉康《精神分析的四个基本概念》",
+      "note": "据法文自译",
+      "url": "https://ecole-lacanienne.net/wp-content/uploads/2016/04/seminaire_seminario_transcription_ALI_1964_1967.pdf#page=109"
+    },
+    {
+      "id": 2,
+      "text": "熟悉的东西，恰恰因为熟悉，反而未被认识。",
+      "source": "黑格尔《精神现象学》序言",
+      "note": "据德文自译",
+      "url": "https://v2.hegel-system.de/de/ph-vorrede.htm"
+    },
+    {
+      "id": 3,
+      "text": "错的不只有答案。问题也会错。",
+      "source": "齐泽克 · Big Think 访谈",
+      "note": "据英文自译",
+      "url": "https://bigthink.com/videos/the-purpose-of-philosophy-is-to-ask-the-right-questions/"
+    },
+    {
+      "id": 4,
+      "text": "一步实际运动比一打纲领更重要。",
+      "source": "马克思《致威廉·白拉克》1875 年 5 月 5 日",
+      "note": "中文译本原句",
+      "url": "https://www.marxists.org/chinese/pdf/marx-engels/me34.pdf#page=147"
+    },
+    {
+      "id": 5,
+      "text": "我的语言的界限，意味着我的世界的界限。",
+      "source": "维特根斯坦《逻辑哲学论》5.6",
+      "note": "据德文自译",
+      "url": "https://people.umass.edu/klement/tlp/tlp-hyperlinked.html"
+    },
+    {
+      "id": 6,
+      "text": "要有勇气运用你自己的理智！",
+      "source": "康德《答复这个问题：什么是启蒙？》",
+      "note": "据德文自译",
+      "url": "https://projekt-gutenberg.org/authors/immanuel-kant/books/beantwortung-der-frage-was-ist-aufklaerung/chapter/1/"
+    },
+    {
+      "id": 7,
+      "text": "我不知道的，我也不以为自己知道。",
+      "source": "柏拉图《申辩篇》21d · 苏格拉底",
+      "note": "据英译本节译",
+      "url": "https://web-facstaff.sas.upenn.edu/~cavitch/pdf-library/Plato_Apology.pdf#page=5"
+    },
+    {
+      "id": 8,
+      "text": "密涅瓦的猫头鹰，要到暮色降临时才起飞。",
+      "source": "黑格尔《法哲学原理》序言",
+      "note": "据 S. W. Dyde 英译本转译",
+      "url": "https://www.marxists.org/reference/archive/hegel/works/pr/preface.htm"
+    },
+    {
+      "id": 9,
+      "text": "追问是思的虔诚。",
+      "source": "海德格尔《技术的追问》",
+      "note": "据英文转引自译",
+      "url": "https://fab.cba.mit.edu/classes/865.18/people/geletina/papers/the-question-concerning-technology.pdf#page=35"
+    },
+    {
+      "id": 10,
+      "text": "我自己也包含在我所构成的图景之中。",
+      "source": "齐泽克《视差之见》",
+      "note": "据英文节译",
+      "url": "https://www.lacan.com/zizparallax.htm"
+    },
+    {
+      "id": 11,
+      "text": "我总是说出真相，却不是全部。",
+      "source": "拉康《电视》开篇",
+      "note": "据法文节译",
+      "url": "https://recherche-lacan.gnipl.fr/2014/01/20/television-1974/"
+    },
+    {
+      "id": 12,
+      "text": "别想，去看！",
+      "source": "维特根斯坦《哲学研究》§66",
+      "note": "据德文节译",
+      "url": "https://books.wittgensteinproject.org/pdf/german/Philosophische%20Untersuchungen.pdf#page=58"
+    },
+    {
+      "id": 13,
+      "text": "具体之所以具体，是因为它是许多规定的集中，因而是多样性的统一。",
+      "source": "马克思《〈政治经济学批判〉导言》第三节",
+      "note": "据英译本转译",
+      "url": "https://www.marxists.org/archive/marx/works/1857/grundrisse/ch01.htm"
+    },
+    {
+      "id": 14,
+      "text": "真理是全体。",
+      "source": "黑格尔《精神现象学》序言",
+      "note": "据德文自译",
+      "url": "https://v2.hegel-system.de/de/ph-vorrede.htm"
+    },
+    {
+      "id": 15,
+      "text": "未经省察的人生不值得过。",
+      "source": "柏拉图《申辩篇》38a · 苏格拉底",
+      "note": "据英译本节译",
+      "url": "https://classics.mit.edu/Plato/apology.html"
+    },
+    {
+      "id": 16,
+      "text": "没有内容的思想是空的，没有概念的直观是盲的。",
+      "source": "康德《纯粹理性批判》A51/B75",
+      "note": "据德文自译",
+      "url": "https://projekt-gutenberg.org/authors/immanuel-kant/books/kritik-der-reinen-vernunft-1-auflage/chapter/14/"
+    },
+    {
+      "id": 17,
+      "text": "哲学家们只是用不同的方式解释世界，问题在于改变世界。",
+      "source": "马克思《关于费尔巴哈的提纲》第十一条",
+      "note": "中文译本原句",
+      "url": "https://www.marxists.org/chinese/marx/marxist.org-chinese-marx-1845.htm"
+    },
+    {
+      "id": 18,
+      "text": "现在，是重新解释、开始思考的时候了。",
+      "source": "齐泽克《行动之前，先思考》访谈",
+      "note": "据英文访谈摘编节译",
+      "url": "https://bigthink.com/politics-current-affairs/the-more-it-rots-the-more-it-thrives-slavoj-zizek-on-capitalism/"
+    },
+    {
+      "id": 19,
+      "text": "我在我不在之处思，故我在我不思之处。",
+      "source": "拉康《无意识中文字的作用，或自弗洛伊德以来的理性》",
+      "note": "据法文自译",
+      "url": "https://ecole-lacanienne.net/wp-content/uploads/2016/04/1957-05-09.pdf#page=14"
+    },
+    {
+      "id": 20,
+      "text": "生活问题的解决，见于这个问题的消失。",
+      "source": "维特根斯坦《逻辑哲学论》6.521",
+      "note": "据德文自译",
+      "url": "https://people.umass.edu/klement/tlp/tlp-hyperlinked.html"
+    },
+    {
+      "id": 21,
+      "text": "语言是存在之家。",
+      "source": "海德格尔《关于人道主义的书信》",
+      "note": "据英译本转引自译",
+      "url": "https://www2.hawaii.edu/~freeman/courses/phil360/17.%20Livingston%20on%20Heidegger%27s%20Letter.pdf#page=1"
+    }
+  ]
+}

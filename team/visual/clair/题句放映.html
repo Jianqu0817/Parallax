@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parallax · 题句放映</title>
+<style>
+html,body{margin:0;background:#f0f9fb;overflow:hidden}canvas{display:block;width:100vw;height:100svh}
+</style><canvas id="screen"></canvas><script>
+
+// Parallax B · deterministic Canvas 2D projection. t in seconds.
+const motto = "深度不存在于任何一副单独的图景——它存在于二者无法重合的间隙之中。";
+const quotes = [{"text":"画固然在我眼里，可我也在画里。","source":"拉康《精神分析的四个基本概念》"},{"text":"熟悉的东西，恰恰因为熟悉，反而未被认识。","source":"黑格尔《精神现象学》序言"},{"text":"错的不只有答案。问题也会错。","source":"齐泽克 · Big Think 访谈"},{"text":"一步实际运动比一打纲领更重要。","source":"马克思《致威廉·白拉克》1875 年 5 月 5 日"},{"text":"我的语言的界限，意味着我的世界的界限。","source":"维特根斯坦《逻辑哲学论》5.6"},{"text":"要有勇气运用你自己的理智！","source":"康德《答复这个问题：什么是启蒙？》"},{"text":"我不知道的，我也不以为自己知道。","source":"柏拉图《申辩篇》21d · 苏格拉底"},{"text":"密涅瓦的猫头鹰，要到暮色降临时才起飞。","source":"黑格尔《法哲学原理》序言"},{"text":"追问是思的虔诚。","source":"海德格尔《技术的追问》"},{"text":"我自己也包含在我所构成的图景之中。","source":"齐泽克《视差之见》"},{"text":"我总是说出真相，却不是全部。","source":"拉康《电视》开篇"},{"text":"别想，去看！","source":"维特根斯坦《哲学研究》§66"},{"text":"具体之所以具体，是因为它是许多规定的集中，因而是多样性的统一。","source":"马克思《〈政治经济学批判〉导言》第三节"},{"text":"真理是全体。","source":"黑格尔《精神现象学》序言"},{"text":"未经省察的人生不值得过。","source":"柏拉图《申辩篇》38a · 苏格拉底"},{"text":"没有内容的思想是空的，没有概念的直观是盲的。","source":"康德《纯粹理性批判》A51/B75"},{"text":"哲学家们只是用不同的方式解释世界，问题在于改变世界。","source":"马克思《关于费尔巴哈的提纲》第十一条"},{"text":"现在，是重新解释、开始思考的时候了。","source":"齐泽克《行动之前，先思考》访谈"},{"text":"我在我不在之处思，故我在我不思之处。","source":"拉康《无意识中文字的作用，或自弗洛伊德以来的理性》"},{"text":"生活问题的解决，见于这个问题的消失。","source":"维特根斯坦《逻辑哲学论》6.521"},{"text":"语言是存在之家。","source":"海德格尔《关于人道主义的书信》"}];
+const glyphs = {"P":[39,"M5 49V5H21A13 13 0 0 1 21 31H5"],"a":[39,"M32 19V49M32 34A14.7 15.1 0 1 1 2.6 34A14.7 15.1 0 1 1 32 34"],"r":[24,"M5 19V49M5 33Q6 19 19 19"],"l":[15,"M6 4V49"],"x":[32,"M3 19L26 49M26 19L3 49"],"A":[43,"M2 49L20 5H22L40 49M9 34H33"],"R":[39,"M5 49V5H21A12.5 12.5 0 0 1 21 30H5M19 30L35 49"],"L":[33,"M5 5V49H30"],"X":[41,"M3 5L37 49M37 5L3 49"]};
+const glyphPaths = Object.fromEntries(Object.entries(glyphs).map(([l,[w,d]])=>[l,new Path2D(d)]));
+const ease=(a,b,t)=>{const x=Math.max(0,Math.min(1,(t-a)/(b-a)));return x*x*x*(10+x*(-15+x*6))};
+const lerp=(a,b,t)=>a+(b-a)*t;
+function tint(a,b,f){return 'rgb('+a.map((v,i)=>Math.round(lerp(v,b[i],f))).join(',')+')'}
+function wash(c,w,h,t,dark) {
+ const paper=c.createLinearGradient(0,h*.05,w,h);
+ (dark?['#0C2436','#0D2032','#112D40']:['#DFF8F7','#FBFEFC','#E6F3FF']).forEach((x,i)=>paper.addColorStop(i/2,x));
+ c.fillStyle=paper;c.fillRect(0,0,w,h);
+ const drift=ease(0,2.5,t);
+ const ray=c.createLinearGradient(0,0,w,h*.85);
+ const f=.085*drift;
+ const items=[[0,0],[.095+f,.13],[.17+f,.30],[.171+f,.04],[.25+f,.11],[.39+f,0],[.557-f*.35,0],[.681-f*.35,.27],[.682-f*.35,.06],[.87-f*.35,.23],[1,0]];
+ for(const [k,a] of items)ray.addColorStop(k,dark?'rgba(117,215,229,'+(a*.084)+')':'rgba(255,255,255,'+a+')');
+ c.fillStyle=ray;c.fillRect(0,0,w,h);
+}
+function plate(front,p,t,z=0) {
+ // Both objects are complete 76-unit sheets. Project each vertex out of its own plane.
+ const dir=front?-1:1;
+ const travel=ease(front?.015:.085,1.25,t), flatten=ease(.88,1.94,t);
+ const yaw=dir*(1.10*(1-travel)+.13*(1-flatten));
+ const pitch=-.50*(1-ease(.12,1.55,t));
+ const roll=dir*.18*(1-ease(.06,1.52,t));
+ const cx=dir*(2+65*(1-travel)+12*p);
+ const cy=-dir*(1+23*(1-travel)+13*p);
+ function point(x,y){
+   const a=x*Math.cos(roll)-y*Math.sin(roll), b=y*Math.cos(roll)+x*Math.sin(roll);
+   const u=a*Math.cos(yaw)+z*Math.sin(yaw), k=-a*Math.sin(yaw)+z*Math.cos(yaw);
+   const v=b*Math.cos(pitch)-k*Math.sin(pitch);
+   const dist=(b*Math.sin(pitch)+k*Math.cos(pitch)-dir*39)*(1-flatten);
+   const s=450/(450-dist);
+   return [60+(u+cx)*s,60+(v+cy)*s];
+ }
+ const path=new Path2D(), R=9;
+ path.moveTo(...point(-38+R,-38));
+ path.lineTo(...point(29,-38));
+ if(front)path.lineTo(...point(38,-38));else path.quadraticCurveTo(...point(38,-38),...point(38,-29));
+ path.lineTo(...point(38,29));path.quadraticCurveTo(...point(38,38),...point(29,38));
+ path.lineTo(...point(-38,38));path.lineTo(...point(-38,-29));
+ path.quadraticCurveTo(...point(-38,-38),...point(-29,-38));
+ path.closePath();return path
+}
+function drawMark(c,t,dark,looping=false) {
+ const offset=looping ? 1+.22*Math.sin(t*3.6):ease(1.13,1.97,t);
+ const tt=looping ? 3:t;
+ const planeA=plate(false,offset,tt),planeB=plate(true,offset,tt);
+ const light=1-ease(.95,1.98,tt);
+ const al=ease(0,.28,tt);
+ const fills=dark?['#61E7D8','#47B3EB','#2365A0']:['#47D6C8','#1987CF','#084E84'];
+ const ring=ease(1.22,1.87,tt);
+ c.save();c.globalAlpha=al;
+ if(light>.001){
+   for (let i=0;i<2;i++){
+
+     c.save();c.globalAlpha=al*light*.15;
+     const dx=60+(i===0?1:-1)*56*(1-ease(0,1.25,tt));
+     const g=c.createRadialGradient(dx,83,0,dx,83,68);
+     g.addColorStop(0,dark?'#002133':'#337EAD');g.addColorStop(1,dark?'rgba(0,33,51,0)':'rgba(51,126,173,0)');
+     c.fillStyle=g;c.fillRect(dx-68,15,136,136);c.restore();
+   }
+ }
+ // A D-shaped opening is cut from both panes at once. No third tile appears.
+ if(ring>.0001){
+   const aperture=new Path2D();aperture.rect(-200,-200,520,520);
+   const r=12*ring;
+   aperture.moveTo(60-r,60-r);aperture.lineTo(60,60-r);
+   aperture.arc(60,60,r,-Math.PI/2,Math.PI/2);aperture.lineTo(60-r,60+r);aperture.closePath();c.clip(aperture,'evenodd');
+ }
+ for(let i=0;i<2;i++) {
+   const path=i?planeB:planeA;
+   if(light>.001){
+    c.fillStyle=i?'#2D86B7':'#249B9D';
+    for(let j=3;j>0;j--) c.fill(plate(i,offset,tt,-j*light));
+   }
+   c.fillStyle=fills[i];c.fill(path);
+   if(light>.001){
+    const g=c.createLinearGradient(0,3,96,134);
+    g.addColorStop(0,'rgba(255,255,255,'+light*.66+')');g.addColorStop(.67,'rgba(255,255,255,0)');
+    g.addColorStop(1,'rgba(12,64,117,'+light*.22+')');c.fillStyle=g;c.fill(path);
+    c.lineWidth=.85*light;c.strokeStyle='rgba(255,255,255,'+(.88*light)+')';c.stroke(path);
+   }
+ }
+ c.save();c.clip(planeA);c.fillStyle=fills[2];c.fill(planeB);
+ if(light>.0001){
+   const g=c.createLinearGradient(40,20,87,105);
+   g.addColorStop(0,'rgba(26,182,200,'+.84*light+')');g.addColorStop(1,'rgba(28,94,182,'+.20*light+')');
+   c.fillStyle=g;c.fill(planeB); c.strokeStyle='rgba(255,255,255,'+(.67*light)+')';c.lineWidth=.7;c.stroke(planeB);
+ }
+ c.restore();
+ if(tt>.45&&tt<1.97){
+   c.save();const union=new Path2D(planeA);union.addPath(planeB);c.clip(union);
+   const x=lerp(-82,167,ease(.45,1.97,tt));const g=c.createLinearGradient(x,0,x+39,21);
+   for(const [d,a] of [[0,0],[.6,.15],[.81,.28],[.84,.06],[1,0]])g.addColorStop(d,'rgba(255,255,255,'+a*light+')');
+   c.fillStyle=g;c.fillRect(-120,-120,360,360);c.restore();
+ }
+ c.restore()
+}
+function letters(c,progress,color,x,y,w){
+ c.save();c.translate(x,y);c.scale(w/475,w/475);
+ c.lineJoin='round';c.lineCap='square';c.lineWidth=4.7;c.strokeStyle=color;
+ let cursor=-237.5;
+ for(const [i,ch] of [...'PARALLAX'].entries()){
+   const a=ease(0.035*i,.74+.035*i,progress);
+   c.save();c.globalAlpha=a;c.translate(cursor+(i-3.5)*7*(1-a),12*(1-a));c.stroke(glyphPaths[ch]);c.restore();
+   cursor+=glyphs[ch][0]+23
+ }
+ c.restore()
+}
+function draw(canvas, seconds, mode='full', dark=false,quote=null){
+ const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+ c.save();const daily=mode==='short',mini=mode==='load';
+ const t=daily?seconds*2.6:seconds;
+ wash(c,w,h,t,dark);
+ const u=Math.min(w/990,h/610),fontScale=Math.max(u,Math.min(w/485,h/720)*.86);
+ const color=dark?'#E0F8FF':'#143957';
+ if(mini){
+   const size=42*u;
+   c.translate(w/2,h*.46);c.scale(size/120,size/120);c.translate(-60,-60);drawMark(c,t,dark,true);c.restore();return;
+ }
+ const iconSize=148*u*(1+.48*(1-ease(.56,1.8,t)));
+ const cy=h*.5-(daily?32:94)*u+34*u*(1-ease(.45,1.88,t));
+ c.save();c.translate(w/2,cy);c.scale(iconSize/120,iconSize/120);c.translate(-60,-60);drawMark(c,t,dark);c.restore();
+ letters(c,(t-1.27)/.96,color,w/2,cy+96*u,247*u);
+ if(!daily){
+   const one=ease(1.58,2.22,t),two=ease(1.91,2.58,t),size=18.5*fontScale;
+   c.textAlign='center';c.textBaseline='middle';c.fillStyle=color;
+   c.font='400 '+size+'px "Noto Serif SC","Songti SC","STSong",SimSun,serif';c.letterSpacing=(size*.055)+'px';
+   const y=cy+128*u+44*fontScale;
+   if(!quote){
+     const lines=motto.split('——');
+     c.globalAlpha=one;c.fillText(lines[0]+'——',w/2,y+5*(1-one)*u,w*.88);
+     c.globalAlpha=two;c.fillText(lines[1],w/2,y+size*1.92+5*(1-two)*u,w*.88);
+   }else{
+     let rows=[quote.text];
+     if(c.measureText(quote.text).width>w*.83){
+       const mid=quote.text.length/2;const breaks=[...quote.text.matchAll(/[，。；：]/g)].map(m=>m.index+1).filter(i=>i<quote.text.length);
+       const j=breaks.sort((a,b)=>Math.abs(a-mid)-Math.abs(b-mid))[0]||Math.ceil(mid);
+       rows=[quote.text.slice(0,j),quote.text.slice(j)]
+     }
+     c.globalAlpha=one;rows.forEach((r,i)=>c.fillText(r,w/2,y+(i-0.5*(rows.length-1))*1.63*size,w*.89));
+     c.globalAlpha=two*.79;c.font='400 '+size*.68+'px "Microsoft YaHei",sans-serif';c.letterSpacing='0px';
+     c.fillText('— '+quote.source,w/2,y+(rows.length===1?2:2.55)*size,w*.90);
+   }
+ }
+ c.restore();
+}
+
+const screenEl=document.getElementById('screen');
+const slow=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const dark=matchMedia('(prefers-color-scheme: dark)').matches;
+let index=0;
+function display(){
+  const q=quotes[index];screenEl.setAttribute('aria-label',q.text+"　"+q.source);
+  const from=performance.now();
+  const show=now=>{
+    const t=slow?3:Math.min(2.6,(now-from)/1000);
+    draw(screenEl,2.6,'full',dark,q);
+    const c=screenEl.getContext("2d"),w=screenEl.width,h=screenEl.height;
+    const a=ease(0,.74,t);
+    if(a<1){c.save();c.beginPath();c.rect(0,h/2+h*.067,w,h*.5);c.clip();c.globalAlpha=1-a;wash(c,w,h,2.6,dark);c.restore();requestAnimationFrame(show)}
+  };
+  show(from);
+}
+function size(){const r=Math.min(2,devicePixelRatio||1);screenEl.width=screenEl.clientWidth*r;screenEl.height=screenEl.clientHeight*r;display()}
+addEventListener('resize',size);size();
+if(!slow)setInterval(()=>{if(!document.hidden){index=(index+1)%quotes.length;display()}},8000);
+</script>
