@@ -60,12 +60,14 @@ export interface AssessmentRequest {
   ability?: Ability; // 用户明确选定的评估维度；省略时默认 explain
 }
 
+export type ExitPolicy = "ask" | "continue" | "pause_on_exit";
+
 export interface WorkbenchHost extends Partial<LibraryHost>, Partial<LearningHost>, Partial<ResearchHost>, Partial<MemoryHost>, Partial<RC2Host> {
   open(scope: Scope, conversationId?: string): Promise<{
     conversationId: string; access: Access; history: { turn: Turn; events: TurnEvent[] }[];
   }>;
   setAccess(conversationId: string, requested: Access): Promise<Access>;
-  setExitPolicy?(policy:"continue"|"pause_on_exit"):Promise<void>;
+  setExitPolicy?(policy: ExitPolicy):Promise<void>;
   run(turn: Turn): AsyncIterable<TurnEvent>;
   cancel(turnId: string): Promise<void>;
   decide(requestId: string, allow: boolean): Promise<void>;

@@ -29,10 +29,17 @@ export interface WorkspaceState {
   localNotes?:LocalNote[]; readerHighlights?:ReaderHighlight[]; dialecticaItems?:DialecticaEntry[];
   activeDialecticaId?:string|null; workspaceTab?:string;
 }
+export const studyPresets = {
+  "study-500k": { contextWindow: 500_000, maxTokens: 65_536 },
+  "study-1m": { contextWindow: 1_000_000, maxTokens: 65_536 },
+} as const;
+export function supportsStudyProfile(model: string) {
+  return model.trim().toLowerCase() === "glm-5.3-flash";
+}
 export interface ModelSettings {
   model:string; baseUrl:string; api:"openai-completions"|"anthropic-messages";
   contextWindow?:number; maxTokens?:number;
-  contextProfile?: "study-500k";
+  contextProfile?: keyof typeof studyPresets;
   thinking?: "server" | "enabled";
 }
 export interface DiscussionState {

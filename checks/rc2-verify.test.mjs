@@ -26,7 +26,8 @@ test("自主查证：已选两篇真实 PDF 在简问、自然改写、调换顺
     ctx.text("完成。");
     ctx.end();
   });
-  const options = { dataDir, pickFile: async () => null, pickPaths: async () => picks };
+  const timings = [];
+  const options = { dataDir, pickFile: async () => null, pickPaths: async () => picks, onTiming: sample => timings.push(sample) };
   const host = await createHost(options);
   t.after(async () => {
     await host.close();
@@ -168,6 +169,38 @@ test("自主查证：已选两篇真实 PDF 在简问、自然改写、调换顺
   assert.match(oneReplies[0], /PolyKV/);
   assert.match(oneReplies[1], /不在本轮授权范围内/);
   assert.ok(onePaper.sources.every(a => a.resourceId === poly.resourceId));
+
+  // Long windows: supplying both papers needs neither a search nor a second request.
+  await host.saveModelSettings({ api: "openai-completions", baseUrl: endpoint.baseUrl,
+    model: "GLM-5.3-Flash", contextProfile: "study-500k" });
+  const offset = timings.length;
+  const pair = [csr, poly].map(({ resourceId, revision }) => ({ resourceId, revision }));
+  const full = await runBlank("full-text", "只论掉点，这俩有高下吗？", pair, ctx => {
+    ctx.text("“CSR-4 24.75”（文献1，");
+    ctx.text("第7页）与另一种口径（文献2，第5页）不同。");
+    ctx.end();
+  });
+  assert.equal(full.requests.length, 1);
+  const { content } = full.requests[0].messages.at(-1);
+  const wire = typeof content === "string" ? content : content.map(block => block.text).join("\n");
+  assert.ok(!wire.includes(extra.title));
+  for (const [index, doc] of [csr, poly].entries()) {
+    for (let page = 1; page <= doc.pages; page++) {
+      const text = await host.readPage(doc.resourceId, doc.revision, page);
+      assert.ok(wire.includes("文献" + (index + 1) + "，第" + page + "页：" + JSON.stringify(text)),
+        doc.title + " page " + page);
+    }
+  }
+  assert.deepEqual(full.sources, [
+    { ...pair[0], page: 7, quote: "CSR-4 24.75" },
+    { ...pair[1], page: 5, quote: "" },
+  ]);
+  const topic = await runBlank("different-topic", "写论文怎样安排一段话的结构？", undefined, null);
+  assert.equal(topic.sources.length, 0);
+  assert.ok(topic.requests[0].tools.some(t => t.function.name === "search_sources"));
+  assert.doesNotMatch(JSON.stringify(topic.requests[0].messages), /CSR_Achieving|PolyKV|LongBench|AudioMAE/);
+  assert.ok(!timings.slice(offset).some(sample => "rankMs" in sample));
+  await host.saveModelSettings({ api: "openai-completions", baseUrl: endpoint.baseUrl, model: "parallax-test" });
 
   // 4. Mid-turn revocation: revoking CSR during tool loop immediately blocks subsequent tool calls for CSR.
   let revokeStep = 0;

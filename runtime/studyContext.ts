@@ -5,7 +5,7 @@ import type { DiscussionState } from "../contracts/rc2.ts";
 import type { HistoryStore } from "./history.ts";
 import { allowed, groupedHistory, historicalMessages, publicText, previousReceipt, receiptRefs, researchTools, uniqueRefs, visibleHistory,
   type AccessView, type Checkpoint, type Dependencies, type Group } from "./contextHistory.ts";
-import { estimateRequest, estimateText, fitToolResults, budgetStage, STUDY_PROFILE } from "./contextBudget.ts";
+import { estimateRequest, estimateText, fitToolResults, budgetStage, studyProfile } from "./contextBudget.ts";
 import { summarizeLearning } from "./learningSummary.ts";
 
 export interface StudyInput {
@@ -74,8 +74,9 @@ function forSummary(groups:Group[],input?:StudyInput) {
   }));
 }
 
-export function createStudyContext(manager:SessionManager, input:StudyInput|undefined, study:boolean,
+export function createStudyContext(manager:SessionManager, input:StudyInput|undefined, study:false | "study-500k" | "study-1m",
   generate:Generate, keep:number, fallback:string) {
+  const budget = studyProfile(study || undefined);
   const signal = input?.signal ?? new AbortController().signal;
   const receipts = new Map<string,AgentMessage>();
   const stats:Omit<DiscussionState,"discussion"|"correction"> = {};
@@ -105,7 +106,7 @@ export function createStudyContext(manager:SessionManager, input:StudyInput|unde
     if (!entries.length) return;
     const previous=history.checkpoint;
     const details:Checkpoint={
-      kind:"parallax-learning", firstKeptEntryId:keepFrom.id, keptFrom:"第 "+keepFrom.number+" 轮",
+      kind:"parallax-learning", historyLinked:true, firstKeptEntryId:keepFrom.id, keptFrom:"第 "+keepFrom.number+" 轮",
       refs:uniqueRefs([...(previous?.details.refs??[]), ...old.flatMap(g=>g.refs),...boundaryDeps?.refs??[]]),
       memoryIds:[...new Set([...(previous?.details.memoryIds??[]), ...old.flatMap(g=>g.memoryIds),...boundaryDeps?.memoryIds??[]])],
     };
@@ -124,7 +125,7 @@ export function createStudyContext(manager:SessionManager, input:StudyInput|unde
       const summary=await summarizeLearning({
         entries,previousSummary:previous?.summary, firstKeptEntryId:keepFrom.id,signal:joined,
         boundary:JSON.stringify({current:boundary, sources:details.refs,keepFrom:details.keptFrom}),
-        estimate:estimateText,
+        estimate:estimateText, maxInput:budget.compactAbove,
         async generate(system,prompt,signal) {
           await checkAccess();
           return generate(system,prompt,signal);
@@ -187,20 +188,28 @@ export function createStudyContext(manager:SessionManager, input:StudyInput|unde
     let material=layer?.material ?? fallback;
     let memory=layer?.memory ?? "";
     const prefix=()=>[layer?.boundary,memory,material].filter(Boolean).join("\n");
-    function assemble():AgentMessage[] {
+    function assemble(projectedHistory=history):AgentMessage[] {
       const text=prefix();
       const question=text ? {...user,content:[{type:"text" as const,text:text+"\n本轮请求："},...original]} : user;
-      return [...system,...priorMessages(history),question,...tail.slice(0,latest+1)];
+      return [...system,...priorMessages(projectedHistory),question,...tail.slice(0,latest+1)];
     }
 
     let base=assemble();
-    const stage=budgetStage(estimateRequest(base));
+    const stage=budgetStage(estimateRequest(base),budget);
     if (study && !continuation && stage!=="normal") {
       const full={...history,groups:[...history.groups,current]};
       // A calibrated provider count can exceed the local text estimate.
       // In that case the current user entry is itself a safe keep point.
-      const cut=splitHistory(full.groups,entries,keep) || history.groups.length;
+      let cut=splitHistory(full.groups,entries,keep) || history.groups.length;
       if (stage==="compact" && cut>0) {
+        // Pi may place its cut inside a very long turn. Moving it back to
+        // the student message can leave almost the entire window intact.
+        // Check that tail before paying for a summary of the wrong prefix.
+        while (cut < history.groups.length) {
+          const tailOnly = {groups:history.groups.slice(cut),rebuilt:true,checkpoint:undefined};
+          if (estimateRequest(assemble(tailOnly)) + 12_000 <= budget.compactAbove) break;
+          cut++;
+        }
         let result;
         try {
           result=await compact(full,cut,estimateRequest(base),abort??signal,layer?.boundary??"",layer?.boundaryDeps,layer?.dependencies);
@@ -208,17 +217,20 @@ export function createStudyContext(manager:SessionManager, input:StudyInput|unde
           if (signal.aborted || abort?.aborted || input?.failure) throw error;
           // Only omit optional evidence, never the student's question or selection.
           material=layer?.header??""; memory=""; base=assemble();
-          if (estimateRequest(base)>STUDY_PROFILE.compactAbove) throw error;
+          if (estimateRequest(base)>budget.compactAbove) {
+            if (input) input.failure="整理前文未完成，原对话已保留。可以重试或切换更长的上下文。";
+            throw error;
+          }
         }
         if (result?.details) {
           const checkpoint={summary:result.summary,details:result.details,timestamp:Date.now()};
           const prior=history;
-          history={checkpoint,rebuilt:false,groups:full.groups.slice(cut,-1)};
+          history={checkpoint,rebuilt:true,groups:full.groups.slice(cut,-1)};
           base=assemble();
-          if (estimateRequest(base)>STUDY_PROFILE.compactAbove) {
+          if (estimateRequest(base)>budget.compactAbove) {
             material=layer?.header??""; memory=""; base=assemble();
           }
-          if (estimateRequest(base)>STUDY_PROFILE.compactAbove) {
+          if (estimateRequest(base)>budget.compactAbove) {
             history=prior;
             throw new Error(tooLong);
           }
@@ -226,22 +238,25 @@ export function createStudyContext(manager:SessionManager, input:StudyInput|unde
           manager.appendCompaction(result.summary,result.firstKeptEntryId,result.tokensBefore,result.details,true);
         }
       }
-      if (estimateRequest(base)>STUDY_PROFILE.compactAbove) {
+      if (estimateRequest(base)>budget.compactAbove) {
         material=layer?.header??""; memory=""; base=assemble();
       }
       if (material!==layer?.material) input?.trimmed();
     }
 
     const added=tail.slice(latest+1);
-    const fitted=study ? fitToolResults(added,STUDY_PROFILE.compactAbove-estimateRequest(base)) : added;
+    const fitted=study ? fitToolResults(added,budget.compactAbove-estimateRequest(base)) : added;
     fitted.forEach((m,i)=>receipts.set(pending[latest+1+i].id,m));
     const projected=[...base,...fitted];
     const estimatedInput=estimateRequest(projected);
-    if (study && estimatedInput>STUDY_PROFILE.compactAbove) throw new Error(tooLong);
+    if (study && estimatedInput>budget.compactAbove) throw new Error(tooLong);
     if (input && layer) {
-      const deps=layer.dependencies;
-      const refs=uniqueRefs([...current.refs,...deps.refs]);
-      const memoryIds=[...new Set([...current.memoryIds,...deps.memoryIds])];
+      // A reply can repeat material it learned from the checkpoint or a
+      // previous reply without ever asking a source tool for it again.
+      const seen:Dependencies[]=[current,layer.dependencies,...history.groups];
+      if (history.checkpoint) seen.push(history.checkpoint.details);
+      const refs=uniqueRefs(seen.flatMap(source=>source.refs));
+      const memoryIds=[...new Set(seen.flatMap(source=>source.memoryIds))];
       // Calibrate from the last accepted request, not the full local tool
       // result: a folded page may already be just a small receipt on the wire.
       let temporary=estimateText(prefix());

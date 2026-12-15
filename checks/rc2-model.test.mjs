@@ -100,27 +100,58 @@ test("空召回标记仅投影到当轮，不写入 Pi 历史或独立核查", a
   assert.ok(!JSON.stringify(requests[1]).includes(marker));
 });
 
-test("500K Anthropic：首答、工具续答、评估与交接均留足生成空间且不强制禁用思考", async t => {
-  const { requests, dataDir } = await messagesFixture(t, (_, count) =>
-    count === 1 ? { tool:{ operation:"calculate", expression:"2+3" } } : {text:"收到。"});
+test("学习档只允许 GLM-5.3-Flash 明确选用；切回自定义时保留指定值", async t => {
+  const { dataDir } = await messagesFixture(t, () => ({}));
   const original = JSON.parse(await readFile(join(dataDir, "model.json"), "utf8"));
-  saveModelSettings(dataDir, {...original, contextProfile:"study-500k", maxTokens:8192 });
-  const signal = new AbortController().signal;
-  const tools = learningTools({ turn:{...turn,selection:undefined}, access:()=>"read", signal });
-  const session = await openPi(dataDir, "class", "课堂", tools);
-  try {
-    await session.prompt("验算 2+3");
-  } finally { session.dispose(); }
-  await isolatedReview(dataDir,"评估","原答",signal);
-  await isolatedReview(dataDir,"交接","核对原话",signal,true);
-  assert.equal(requests.length,4);
-  assert.match(JSON.stringify(requests[1].messages.at(-1)), /tool_result/);
-  for (const request of requests) {
-    assert.equal(request.max_tokens,65536);
-    assert.equal(request.thinking,undefined);
+  const custom = { ...original, contextWindow: 65536, maxTokens: 8192 };
+  saveModelSettings(dataDir, custom);
+  for (const invalid of [
+    { contextProfile: "study-1m", model: "other" },
+    { contextProfile: "study-2m" },
+  ]) {
+    assert.throws(() => saveModelSettings(dataDir, { ...custom, ...invalid }), /学习与研究档/);
   }
-  for (const request of requests.slice(2)) {
-    assert.equal(request.tools?.length ?? 0,0);
-    assert.doesNotMatch(JSON.stringify(request), /课堂|math_check/);
-  }
+  saveModelSettings(dataDir, { ...custom, contextProfile: "study-1m" });
+  saveModelSettings(dataDir, custom);
+  const saved = JSON.parse(await readFile(join(dataDir, "model.json"), "utf8"));
+  assert.equal(saved.contextProfile, undefined);
+  assert.equal(saved.contextWindow, 65536);
+  assert.equal(saved.maxTokens, 8192);
 });
+
+for (const [contextProfile, contextWindow, reserveTokens, keepRecentTokens] of [
+  ["study-500k", 500_000, 125_000, 96_000],
+  ["study-1m", 1_000_000, 250_000, 192_000],
+]) {
+  test(`${contextProfile} Anthropic：首答、工具续答、评估与交接均留足生成空间且不强制禁用思考`, async t => {
+    const { requests, dataDir } = await messagesFixture(t, (_, count) =>
+      count === 1 ? { tool:{ operation:"calculate", expression:"2+3" } } : {text:count===4 ? "【学习交接】已验算。" : "收到。"});
+    const original = JSON.parse(await readFile(join(dataDir, "model.json"), "utf8"));
+    saveModelSettings(dataDir, { ...original, contextProfile, contextWindow:65536, maxTokens:8192 });
+    const signal = new AbortController().signal;
+    const tools = learningTools({ turn:{...turn,selection:undefined}, access:()=>"read", signal });
+    const session = await openPi(dataDir, "class", "课堂", tools);
+    try {
+      assert.equal(session.model.contextWindow, contextWindow);
+      assert.deepEqual(session.settingsManager.getCompactionSettings(session.model), {
+        enabled: true, reserveTokens, keepRecentTokens,
+      });
+      await session.prompt("验算 2+3");
+      await session.prompt("草稿："+"A7 B2; ".repeat(keepRecentTokens));
+      await session.compact();
+    } finally { session.dispose(); }
+    await isolatedReview(dataDir,"评估","原答",signal);
+    assert.equal(requests.length,5);
+    assert.match(JSON.stringify(requests[3].messages),/你负责交接一段学习与研究经历/);
+    assert.doesNotMatch(JSON.stringify(requests[4]),/验算 2\+3|草稿/);
+    assert.match(JSON.stringify(requests[1].messages.at(-1)), /tool_result/);
+    for (const request of requests) {
+      assert.equal(request.max_tokens,65536);
+      assert.equal(request.thinking,undefined);
+    }
+    for (const request of requests.slice(3)) {
+      assert.equal(request.tools?.length ?? 0,0);
+      assert.doesNotMatch(JSON.stringify(request), /课堂/);
+    }
+  });
+}

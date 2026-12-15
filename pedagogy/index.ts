@@ -8,7 +8,7 @@ type Input = Readonly<LearningInput>;
 
 const evidence = "教学先信任自述，允许跳过；正式掌握须有可定位的学生作答证据。";
 const depth = [
-  "只倾听，不抢答。",
+  "只倾听，需要回应时简短确认，不抢答。",
   "只澄清目标或核对表述，不给方案。",
   "最多追问一个关键条件，留出回答空间，不给提示或结论。",
   "最多给一条足以继续的线索就停，不给完整答案。",
@@ -92,7 +92,7 @@ export const composeGuidance: ComposeGuidance = (input) => {
     } else if (opening) {
       parts.push("先听学生自己的猜想，不预设动机。");
     } else if (review) {
-      parts.push("若学生还没提出可辨析的观点，只请他说明想核对的判断，不代拟立场。已有明确主张才按以下方式处理：", dialectica(ceiling));
+      parts.push("若学生还没提出可辨析的观点，且不清楚要核对什么，才请他说明，不代拟立场。可辨析的命题也可以是问句，不代表学生赞同它。", dialectica(ceiling));
     } else if (action === "compare" && ceiling >= 4) {
       parts.push("直接比较材料，按原文核对条件、口径与不可比处，不虚构学生立场。");
     } else if (firstMove === "answer") {

@@ -12,7 +12,7 @@ export type EventBody = Payload<TurnEvent>;
 export interface SourceToolkit {
   available(): boolean;
   readCard(resourceId?: string, depth?: "initial" | "deep", revision?: string): Promise<string>;
-  search(query: string, resourceId?: string, revision?: string): Promise<string>;
+  search(query: string, resourceId?: string, revision?: string, exact?: boolean): Promise<string>;
   readPage(page: number, resourceId?: string, quote?: string, revision?: string): Promise<string>;
 }
 
@@ -123,11 +123,12 @@ export function learningTools(context: ToolContext): ToolDefinition[] {
         description: "在当前授权资料范围内按主题、指标名、方法名、表号或术语查找可核对原文段落。首批证据不足或有缺口时使用；看整篇概览请用 read_card。支持中英文；多篇时可传 resourceId 限定单篇。",
         parameters: Type.Object({
           query: Type.String({ minLength: 1 }),
+          exact: Type.Optional(Type.Boolean({ description: "在单篇文字层中查找连续原词，返回命中页和无文字页。多篇时指定 resourceId；不区分大小写。" })),
           ...target,
         }),
-        async execute(_id, { query, resourceId, revision }) {
+        async execute(_id, { query, resourceId, revision, exact }) {
           signal.throwIfAborted();
-          return result(await context.sources!.search(query, resourceId, revision));
+          return result(await context.sources!.search(query, resourceId, revision, exact));
         },
       }),
       defineTool({

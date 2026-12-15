@@ -1,6 +1,6 @@
 {
   "name": "parallax",
-  "version": "1.0.0-rc.4",
+  "version": "1.0.0",
   "private": true,
   "description": "Parallax · 视差 — 本地优先的学习与研究工作台",
   "type": "module",

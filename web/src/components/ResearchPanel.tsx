@@ -119,9 +119,10 @@ export function ResearchPanel() {
               className="px-select"
               value={backgroundExitPolicy}
               onChange={(e) =>
-                setBackgroundExitPolicy(e.target.value as 'continue' | 'pause_on_exit')
+                void setBackgroundExitPolicy(e.target.value as typeof backgroundExitPolicy)
               }
             >
+              <option value="ask">关闭窗口时每次询问（任务运行中）</option>
               <option value="pause_on_exit">关闭窗口时暂停并保存进度</option>
               <option value="continue">关闭窗口后继续后台运行</option>
             </select>
@@ -406,6 +407,8 @@ export function ResearchPanel() {
       {/* Delegated Task & Experiment Records */}
       {tasks.map((task, idx) => {
         const qTitle = questions.find((q) => q.id === task.questionId)?.original;
+        const gaps = task.gaps ?? [];
+        const completedWithGaps = task.status === 'completed' && gaps.length > 0;
         return (
           <section
             key={task.id}
@@ -419,19 +422,9 @@ export function ResearchPanel() {
                 {qTitle && <span className="px-chip">{qTitle.slice(0, 26)}</span>}
                 <span
                   className="px-status-chip"
-                  data-status={
-                    task.status === 'completed'
-                      ? 'completed'
-                      : task.status === 'waiting'
-                        ? 'awaiting_approval'
-                        : task.status === 'failed'
-                          ? 'failed'
-                          : task.status === 'cancelled'
-                            ? 'cancelled'
-                            : 'streaming'
-                  }
+                  data-status={completedWithGaps ? 'with_gaps' : task.status}
                 >
-                  {TASK_STATUS_LABEL[task.status]}
+                  {completedWithGaps ? `执行结束 · ${gaps.length} 项缺口` : TASK_STATUS_LABEL[task.status]}
                 </span>
               </div>
 
@@ -491,6 +484,18 @@ export function ResearchPanel() {
               {task.stage} · <strong>范围：</strong>
               {task.scope}
             </div>
+
+            {gaps.length > 0 && (
+              <div className="px-limit-box" role="status" style={{ overflowWrap: 'anywhere' }}>
+                <AlertTriangle size={14} style={{ flex: 'none', marginTop: 2 }} />
+                <div>
+                  <strong>缺口与限制</strong>
+                  <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                    {gaps.map((gap, i) => <li key={i}>{gap}</li>)}
+                  </ul>
+                </div>
+              </div>
+            )}
 
             {narrowingTaskId === task.id && (
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>

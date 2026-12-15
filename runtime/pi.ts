@@ -1,14 +1,14 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import type { ModelSettings } from "../contracts/rc2.ts";
+import { studyPresets, supportsStudyProfile, type ModelSettings } from "../contracts/rc2.ts";
 import type { TeacherHint } from "../contracts/v03.ts";
 import { join } from "node:path";
 import type { AssessmentRequest, Turn } from "../contracts/v0.ts";
 import { createStudyContext, type StudyInput } from "./studyContext.ts";
-import { STUDY_PROFILE } from "./contextBudget.ts";
+import { studyProfile } from "./contextBudget.ts";
 import { assessmentPrompt } from "../pedagogy/assessment.ts";
 import {
-  createAgentSession, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager,
+  createAgentSession, DefaultResourceLoader, generateBranchSummary, ModelRuntime, SessionManager, SettingsManager,
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
 
@@ -60,10 +60,12 @@ function validateConfig(config: ModelConfig) {
   } catch {
     throw new UserError("请检查 model.json 的格式、模型名和接口地址。");
   }
-  if (config.contextProfile && (config.contextProfile !== "study-500k" ||
-      config.model.toLowerCase() !== "glm-5.3-flash" ||
-      config.contextWindow !== STUDY_PROFILE.contextWindow || config.maxTokens !== STUDY_PROFILE.maxTokens)) {
-    throw new UserError("学习与研究档仅适用于 GLM-5.3-Flash，窗口 500,000，单次生成上限 65,536。");
+  if (config.contextProfile) {
+    const preset = studyPresets[config.contextProfile];
+    if (!Object.hasOwn(studyPresets, config.contextProfile) || !supportsStudyProfile(config.model) ||
+        config.contextWindow !== preset.contextWindow || config.maxTokens !== preset.maxTokens) {
+      throw new UserError("学习与研究档仅适用于 GLM-5.3-Flash，请在模型设置中重新选择 500K 或 1M。");
+    }
   }
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
   if (url.protocol !== "https:" && !(local && url.protocol === "http:")) {
@@ -75,7 +77,7 @@ function validateConfig(config: ModelConfig) {
 export function saveModelSettings(dataDir:string, input:ModelSettings & {apiKey?:string}){
   const current=fileConfig(dataDir);
   const {model,baseUrl,api,contextProfile}=input;
-  const {contextWindow,maxTokens}=contextProfile==="study-500k" ? STUDY_PROFILE : input;
+  const {contextWindow,maxTokens}=contextProfile ? studyProfile(contextProfile) : input;
   const unchanged=current?.baseUrl===baseUrl.trim();
   const config:ModelConfig={model:model.trim(),baseUrl:baseUrl.trim(),api,contextProfile,contextWindow,maxTokens,
     encryptedKey: unchanged ? current?.encryptedKey : undefined,
@@ -121,12 +123,13 @@ export function modelInfo(dataDir: string) {
 // Pi owns the transcript and tool loop. A turn gets a fresh resource loadout,
 // while SessionManager continues the same native transcript on disk.
 export async function openPi(dataDir: string, conversationId: string | null, systemPrompt: string, tools: ToolDefinition[],
-  recall?: (budget:number)=>Promise<string>,sourceContext="",input?:StudyInput,summary=false) {
+  recall?: (budget:number)=>Promise<string>,sourceContext="",input?:StudyInput) {
   const { config, key } = readConfig(dataDir);
   // Only isolated structured reports opt out of extended thinking. For
   // dialogue and tool continuations leave the endpoint's own policy intact.
-  const study = config.contextProfile === "study-500k";
-  const explicitThinkingOff = conversationId === null && !study && !summary && config.api === "anthropic-messages";
+  const study = config.contextProfile ?? false;
+  const budget = study ? studyProfile(study) : undefined;
+  const explicitThinkingOff = conversationId === null && !study && config.api === "anthropic-messages";
   const contextWindow = config.contextWindow ?? 65536;
   const memory = recall ? await recall(Math.min(3600,Math.floor(contextWindow/10))) : "";
   const cwd = join(dataDir, "pi");
@@ -157,14 +160,31 @@ export async function openPi(dataDir: string, conversationId: string | null, sys
     ? SessionManager.inMemory(cwd)
     : SessionManager.open(join(sessionDir, conversationId + ".jsonl"), sessionDir, cwd);
   const settingsManager = SettingsManager.inMemory({
-    compaction: conversationId === null ? {enabled:false} : study ? {
-      enabled:true, reserveTokens:STUDY_PROFILE.reserveTokens, keepRecentTokens:STUDY_PROFILE.keepRecentTokens,
+    compaction: conversationId === null ? {enabled:false} : budget ? {
+      // Let Pi reach session_before_compact even when a single long draft
+      // fills its retained tail. The hook chooses the real whole-turn cut
+      // from the authorized history with the profile's retention budget.
+      enabled:true, reserveTokens:budget.reserveTokens, keepRecentTokens:input ? 1 : budget.keepRecentTokens,
     } : undefined,
     cacheWarming: "off", retry: { enabled: false, provider: { maxRetries: 0 } },
   });
   const projection = createStudyContext(sessionManager, input, study,
-    (system,prompt,signal)=>isolatedReview(dataDir,system,prompt,signal,true),
-    settingsManager.getCompactionKeepRecentTokens(model),
+    async (instructions,prompt,signal) => {
+      // Pi's branch summarizer allows replacing the coding instructions entirely.
+      // Supply only the authorized public projection, not the original Pi branch.
+      const now = Date.now();
+      const result = await generateBranchSummary([{
+        type:"message", id:"handover", parentId:null, timestamp:new Date(now).toISOString(),
+        message:{role:"user",content:prompt,timestamp:now},
+      }], {
+        model, apiKey:key, signal, replaceInstructions:true, customInstructions:instructions,
+        retry:{enabled:false,maxRetries:0,baseDelayMs:0}, reserveTokens:0,
+      });
+      signal.throwIfAborted();
+      if (result.error || !result.summary) throw new UserError(modelFailure(result.error));
+      return result.summary;
+    },
+    budget?.keepRecentTokens ?? settingsManager.getCompactionKeepRecentTokens(model),
     [memory || (recall && "本轮未找到可引用的历史记忆。"),sourceContext].filter(Boolean).join("\n"));
   const resourceLoader = new DefaultResourceLoader({
     cwd, agentDir, settingsManager, noExtensions: true, noContextFiles: true,
@@ -215,8 +235,8 @@ export async function assessAnswer(dataDir: string, request: AssessmentRequest, 
   return { conversationId: answer.conversationId, turnId: answer.turnId, report };
 }
 
-export async function isolatedReview(dataDir:string, system:string, prompt:string, signal:AbortSignal, summary=false) {
-  const session = await openPi(dataDir, null, system, [], undefined, "", undefined, summary);
+export async function isolatedReview(dataDir:string, system:string, prompt:string, signal:AbortSignal) {
+  const session = await openPi(dataDir, null, system, []);
   let last:{stopReason:string;errorMessage?:string}|undefined;
   session.subscribe(event=>{
     if(event.type==="message_end" && event.message.role==="assistant") last=event.message;

@@ -1,8 +1,9 @@
 import { app, BrowserWindow, dialog, Menu, net, Notification, protocol, session, Tray } from "electron";
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { release } from "node:os";
 import { pathToFileURL } from "node:url";
+import type { ExitPolicy } from "../contracts/v0.ts";
 import type { createHost } from "../runtime/index.ts";
 import { bindHost } from "./bridge.ts";
 
@@ -18,7 +19,8 @@ const profile = join(dataDir, "browser");
 mkdirSync(profile, { recursive: true });
 app.setPath("userData", profile);
 app.setPath("sessionData", profile);
-app.setAppUserModelId("Parallax.Desktop");
+const appId = "Parallax.Desktop";
+app.setAppUserModelId(appId);
 protocol.registerSchemesAsPrivileged([{
   scheme: "parallax",
   privileges: { standard: true, secure: true, supportFetchAPI: true },
@@ -88,6 +90,18 @@ async function start() {
       devTools: false, spellcheck: false,
     },
   });
+  // Installed builds get their taskbar identity from the matching NSIS shortcuts.
+  // A portable copy has no shortcut, so give Windows the same launch target and icon.
+  if (process.platform === "win32" && app.isPackaged &&
+      !existsSync(join(dirname(process.execPath), ".parallax-install"))) {
+    workbench.setAppDetails({
+      appId,
+      appIconPath: process.execPath,
+      appIconIndex: 0,
+      relaunchCommand: `"${process.execPath}"`,
+      relaunchDisplayName: "Parallax · 视差",
+    });
+  }
   window = workbench;
   const contents = workbench.webContents;
   contents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -111,7 +125,7 @@ async function start() {
     pendingFlush?.(true);
     app.quit();
   });
-  let policy: "continue" | "pause_on_exit" | undefined;
+  let policy: ExitPolicy = "ask";
   host = await createHost({ dataDir, pickFile: () => pickFile(workbench),
     setExitPolicy(next) { policy=next; },
     async pickDirectory(mode) {

@@ -20,7 +20,7 @@ const lastText = request => request.messages.at(-1).content[0].text;
 
 // The two paraphrases occur only in model output. Neither can be reconstructed
 // by forwarding the raw turn, and the second depends on the first handover.
-function handover({ range, entries, previousSummary }) {
+function handover({ entries, previousSummary }) {
   const quotes = [];
   for (const quote of [claim, revision]) {
     const source = entries.find(entry => entry.role === "student" && entry.text.includes(quote));
@@ -34,7 +34,7 @@ function handover({ range, entries, previousSummary }) {
   else if (entries.some(entry => entry.role === "teacher" && entry.text.includes(opinion))) {
     sections.依据与条件 = [{ text: firstInference }];
   }
-  return JSON.stringify({ range, sections });
+  return "【学习交接】" + Object.values(sections).flat().map(item=>item.text ?? "[["+item.id+"]]").join("\n");
 }
 
 test("500K：两次越线增量交接、重开与改判，撤权阻断跨文献归纳，重评只用原答", async t => {
@@ -44,8 +44,8 @@ test("500K：两次越线增量交接、重开与改判，撤权阻断跨文献�
   const summaries = [];
   let reply, usage;
   const endpoint = await startEndpoint(({ request, text, end, response }) => {
-    if (systemText(request).includes(summaryPrompt)) {
-      const input = JSON.parse(lastText(request));
+    if (JSON.stringify(request.messages.at(-1)).includes(summaryPrompt)) {
+      const input = JSON.parse(lastText(request).split("[User]: ")[1].split("\n</conversation>")[0]);
       summaries.push(input);
       text(handover(input));
     } else {
@@ -87,13 +87,13 @@ test("500K：两次越线增量交接、重开与改判，撤权阻断跨文献�
     const requests = endpoint.requests.slice(start);
     for (const request of requests.slice(0, -1)) {
       assert.equal(request.model, profile.model);
-      assert.ok(systemText(request).includes(summaryPrompt));
+      assert.ok(JSON.stringify(request.messages.at(-1)).includes(summaryPrompt));
       assert.equal(request.tools?.length ?? 0, 0);
     }
     const teacher = requests.at(-1);
     assert.equal(teacher.model, profile.model);
     assert.equal(teacher.max_tokens, profile.maxTokens);
-    assert.ok(!systemText(teacher).includes(summaryPrompt));
+    assert.ok(!JSON.stringify(teacher.messages.at(-1)).includes(summaryPrompt));
     assert.ok(JSON.stringify(teacher.messages.at(-1)).includes(text), turnId + " 丢失本轮原话");
     return teacher;
   }
@@ -156,6 +156,9 @@ test("500K：两次越线增量交接、重开与改判，撤权阻断跨文献�
     assert.ok(second.includes(JSON.stringify(attributed).slice(1, -1)), "改判后缺少学生引文：" + quote);
   }
   await reopen();
+  const paraphrase="之前核查过，这两张表不能直接排快慢。";
+  const recap=await ask("recap","刚才那两张表呢？",{},paraphrase);
+  assert.ok(JSON.stringify(recap.messages).includes(secondInference));
   const unrelated = "换个问题：怎样用鸽巢原理证明有两人同月出生？";
   const hint = "先把月份看成十二个抽屉。";
   // This usage describes the second, compressed prefix. After withdrawal
@@ -163,6 +166,7 @@ test("500K：两次越线增量交接、重开与改判，撤权阻断跨文献�
   usage={prompt_tokens:120000,completion_tokens:10,total_tokens:120010};
   const resumed = await ask("pigeonhole", unrelated, {}, hint);
   assert.ok(JSON.stringify(resumed).includes(secondInference));
+  assert.ok(JSON.stringify(resumed).includes(paraphrase));
 
   async function reassess() {
     reply = JSON.stringify({ turnId: "claim", ability: "explain", kind: "performance", quote: claim,
@@ -188,11 +192,16 @@ test("500K：两次越线增量交接、重开与改判，撤权阻断跨文献�
   assert.ok(summaries.length>2,"撤权重建原文后不应沿用已作废摘要的短窗口计量");
   assert.equal(summaries[2].previousSummary,"");
   const messages = JSON.stringify(next.messages);
-  assert.ok(messages.includes(unrelated) && messages.includes(hint));
+  // The student's new question stays. The teacher saw the withdrawn
+  // inference, so keep that response locally, not in a new provider request.
+  assert.ok(messages.includes(unrelated));
+  assert.ok(!messages.includes(hint));
+  const saved = (await host.open(scope,conversationId)).history;
+  assert.ok(JSON.stringify(saved).includes(hint));
   await reassess();
   for (const request of endpoint.requests.slice(start)) {
     const body = JSON.stringify(request);
-    for (const forbidden of [paper, opinion, firstInference, secondInference]) {
+    for (const forbidden of [paper, opinion, firstInference, secondInference, paraphrase]) {
       assert.ok(!body.includes(forbidden), "撤权后仍发送：" + forbidden);
     }
   }

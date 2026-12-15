@@ -10,7 +10,7 @@ import { startEndpoint } from "./endpoint.mjs";
 const root = resolve(import.meta.dirname, "..");
 const packaged = process.argv.includes("--release");
 const version = JSON.parse(await readFile(join(root, "package.json"), "utf8")).version;
-const out = join(root, "artifacts", "context500", packaged ? "desktop-v" + version : "desktop");
+const out = join(root, "artifacts", "context1m", packaged ? "desktop-v" + version : "desktop");
 const appDir = join(out, "app");
 await mkdir(out, { recursive: true });
 if (!packaged) await buildApp(appDir, { workbench: join(root, "web", "src", "mount.tsx") });
@@ -32,9 +32,12 @@ const replies = [
 // below are synthetic; they are not a model quality or token-count benchmark.
 const endpoint = await startEndpoint(({ text, response, end, count }) => {
   text(replies[count - 1] ?? "意外的额外调用");
+  // On 1M, cross the old 500K window without triggering a premature handover.
+  const input = count === 2 ? 600_000 : 1200 + count;
+  const output = 30 + count;
   response.write("data: " + JSON.stringify({
     id: "chatcmpl-" + count, object: "chat.completion.chunk", model, choices: [],
-    usage: { prompt_tokens: 1200 + count, completion_tokens: 30 + count, total_tokens: 1230 + count * 2 },
+    usage: { prompt_tokens: input, completion_tokens: output, total_tokens: input + output },
   }) + "\n\n");
   end();
 });
@@ -72,7 +75,7 @@ async function settings() {
   return {
     contextWindow: Number(await page.getByLabel("上下文窗口", { exact: true }).inputValue()),
     maxTokens: Number(await page.getByLabel("单次输出上限").inputValue()),
-    profileSelected: await button("学习与研究 · 500K").getAttribute("aria-pressed") === "true",
+    profileSelected: await page.locator('.px-profile-row button[aria-pressed="true"]').innerText(),
     label: await page.locator(".px-profile-summary").innerText(),
   };
 }
@@ -108,7 +111,7 @@ try {
   }));
   await launch();
   result.before = await settings();
-  assert.equal(result.before.profileSelected, false);
+  assert.equal(result.before.profileSelected, "自定义");
   assert.equal(result.before.maxTokens, 8192);
   assert.equal(result.before.contextWindow, 65536);
   await button("学习与研究 · 500K").click();
@@ -128,7 +131,7 @@ try {
 
   await launch();
   result.afterRestart = await settings();
-  assert.ok(result.afterRestart.profileSelected);
+  assert.equal(result.afterRestart.profileSelected, "学习与研究 · 500K");
   assert.equal(result.afterRestart.contextWindow, 500000);
   assert.equal(result.afterRestart.maxTokens, 65536);
   assert.match(result.afterRestart.label, /由服务端决定/);
@@ -155,7 +158,35 @@ try {
   await button("关闭当前讨论").click();
   result.steps.push("discussion matches visible question and reply; usage matches fixture; correction saved");
 
+  await settings();
+  await button("学习与研究 · 1M").click();
+  const windowField = page.getByLabel("上下文窗口", { exact: true });
+  assert.equal(await windowField.inputValue(), "1000000");
+  assert.equal(await windowField.isEditable(), false);
+  assert.match(await page.locator(".px-profile-summary").innerText(), /当前生效：窗口 500,000[\s\S]*保存后改为 1,000,000[\s\S]*接口支持/);
+  await button("取消").click();
+  assert.equal((await settings()).profileSelected, "学习与研究 · 500K");
+  await button("学习与研究 · 1M").click();
+  await button("保存配置").click();
+  await page.locator(".px-settings").waitFor({ state: "hidden" });
+  const expanded = JSON.parse(await readFile(modelFile, "utf8"));
+  assert.equal(expanded.baseUrl, endpoint.baseUrl);
+  assert.equal(expanded.contextProfile, "study-1m");
+  assert.equal(expanded.contextWindow, 1000000);
+  assert.equal(expanded.maxTokens, 65536);
   await launch();
+  result.afterExpansion = await settings();
+  assert.equal(result.afterExpansion.profileSelected, "学习与研究 · 1M");
+  assert.equal(result.afterExpansion.contextWindow, 1000000);
+  assert.equal(result.afterExpansion.maxTokens, 65536);
+  assert.match(result.afterExpansion.label, /当前生效：窗口 1,000,000/);
+  await screenshot("04-restart-1m");
+  await page.getByLabel("模型名称").fill("other-model");
+  assert.equal(await button("学习与研究 · 1M").count(), 0);
+  assert.equal(await page.getByLabel("上下文窗口", { exact: true }).inputValue(), "");
+  await button("取消").click();
+  assert.equal(endpoint.requests.length, 1);
+  result.steps.push("1M opt-in persisted only after saving; other models did not inherit the preset");
   await button("当前讨论").click();
   await page.getByLabel("我的纠正").waitFor();
   assert.equal(await page.getByLabel("我的纠正").inputValue(), correction);
@@ -166,11 +197,17 @@ try {
   await page.getByLabel("我的纠正").fill("");
   await button("清除纠正").click();
   await page.getByText("已清除纠正", { exact: true }).waitFor();
-  await screenshot("04-clear");
+  await screenshot("05-clear");
   await button("关闭当前讨论").click();
   await ask(2);
-  await screenshot("05-follow-up");
+  await screenshot("06-follow-up");
   result.steps.push("cleared correction absent from all messages in the next HTTP request");
+  await button("当前讨论").click();
+  await page.getByText("高级详情", { exact: true }).click();
+  result.expandedDetails = await page.locator(".px-discussion dl").innerText();
+  const estimated = Number(result.expandedDetails.match(/估算输入\s+([\d,]+) tokens/)?.[1].replaceAll(",", ""));
+  assert.ok(estimated > 500_000 && estimated < 640_000, result.expandedDetails);
+  result.steps.push("synthetic 600K usage reached the next 1M projection without an extra summary call");
   assert.deepEqual(result.pageErrors, []);
   result.passed = true;
   console.log("PASS", result.requests.map(r => [r.max_tokens, r.correctionInRequest]));

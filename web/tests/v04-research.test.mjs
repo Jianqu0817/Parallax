@@ -63,12 +63,31 @@ test('v0.4 saveQuestion links across conversations, startResearch enters waiting
   };
   const spyStore = createWorkbenchStore(spyHost, { isDemoMode: true, initialConversationId: 'demo-01' });
   await spyStore.getState().openConversation({ kind: 'free' }, 'demo-01');
-  spyStore.getState().setBackgroundExitPolicy('continue');
-  assert.deepEqual(exitPolicies, ['continue']);
+  assert.equal(spyStore.getState().backgroundExitPolicy, 'ask');
+  assert.deepEqual(exitPolicies, []);
+  for (const policy of ['continue', 'pause_on_exit', 'ask']) {
+    await spyStore.getState().setBackgroundExitPolicy(policy);
+    assert.equal(spyStore.getState().backgroundExitPolicy, policy);
+  }
+  assert.deepEqual(exitPolicies, ['continue', 'pause_on_exit', 'ask']);
 
   await spyStore.getState().submitTurn({
     text: '/回顾 为什么之前改判了？',
     recall: { questionId: 'q-1', history: true },
   });
   assert.deepEqual(seenTurns[0]?.recall, { questionId: 'q-1', history: true });
+});
+
+test('a rejected exit policy does not replace the last confirmed choice', async () => {
+  const host = {
+    ...createDemoHost(),
+    async setExitPolicy(policy) {
+      if (policy === 'continue') throw new Error('后台运行设置失败');
+    },
+  };
+  const store = createWorkbenchStore(host);
+  await store.getState().setBackgroundExitPolicy('pause_on_exit');
+  await store.getState().setBackgroundExitPolicy('continue');
+  assert.equal(store.getState().backgroundExitPolicy, 'pause_on_exit');
+  assert.equal(store.getState().researchError, '后台运行设置失败');
 });

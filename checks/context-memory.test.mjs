@@ -125,3 +125,32 @@ test("撤权、版本更新和跨会话授权都拦截原文、作答、观点�
   assert.deepEqual(await memory.permittedIds(id, approved), new Set([freeId]));
   assert.deepEqual((await project(id, 8000, true)).ids, [freeId]);
 });
+
+test("旧工作区升级：补齐跨轮转述，保留学生原话，禁检和新对话不继承论文", async t => {
+  const dir = await mkdtemp(join(tmpdir(),"px-context-upgrade-"));
+  let store = new HistoryStore(dir);
+  t.after(async()=>{store.db.close();await rm(dir,{recursive:true,force:true});});
+  const first = store.open(scope).conversationId;
+  const other = store.open(scope).conversationId;
+  const ref = {resourceId:"doc",revision:"old"};
+  for (const [turnId,conversationId,extra] of [
+    ["paper",first,{selection:{...ref,page:1,quote:"原文"}}],
+    ["retell",first,{}], ["disabled",first,{sources:[]}], ["other",other,{}],
+  ]) {
+    store.begin({turnId,conversationId,scope,activity:"read",action:"ask",text:"独立推导",...extra});
+    store.record({turnId,seq:1,type:"end",status:"completed"});
+    store.db.prepare("INSERT INTO context_turns VALUES (?,?,?,?,0)").run(
+      turnId,"entry-"+turnId,JSON.stringify(turnId==="paper"?[ref]:[]),"[]");
+  }
+  const original = store.open(scope,first).history;
+  store.db.exec("PRAGMA user_version=0");
+  for (let restart=0;restart<2;restart++) {
+    store.db.close();
+    store = new HistoryStore(dir);
+    const refs = id=>JSON.parse(store.db.prepare("SELECT refs FROM context_turns WHERE turn=?").get(id).refs);
+    assert.deepEqual(refs("retell"),[ref]);
+    assert.deepEqual(refs("disabled"),[]);
+    assert.deepEqual(refs("other"),[]);
+    assert.deepEqual(store.open(scope,first).history,original);
+  }
+});

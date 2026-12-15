@@ -7,7 +7,8 @@ SetDatablockOptimize on
 !include "MUI2.nsh"
 !include "x64.nsh"
 !include "FileFunc.nsh"
-!define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Parallax.Desktop"
+!define APP_ID "Parallax.Desktop"
+!define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}"
 !define LOGO "${SOURCE}\resources\app\renderer\brand\parallax.ico"
 
 Name "Parallax · 视差"
@@ -94,6 +95,7 @@ activate:
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   SetOutPath "$INSTDIR\app"
   CreateShortCut "$SMPROGRAMS\Parallax.lnk" "$INSTDIR\app\Parallax.exe" "" "$INSTDIR\app\Parallax.exe" 0
+  WinShell::SetLnkAUMI "$SMPROGRAMS\Parallax.lnk" "${APP_ID}"
   WriteRegStr HKCU "${KEY}" "DisplayName" "Parallax · 视差"
   WriteRegStr HKCU "${KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${KEY}" "Publisher" "Jianqu0817"
@@ -123,6 +125,7 @@ SectionEnd
 Section "创建桌面快捷方式" DesktopLink
   SetOutPath "$INSTDIR\app"
   CreateShortCut "$DESKTOP\Parallax.lnk" "$INSTDIR\app\Parallax.exe" "" "$INSTDIR\app\Parallax.exe" 0
+  WinShell::SetLnkAUMI "$DESKTOP\Parallax.lnk" "${APP_ID}"
 SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN

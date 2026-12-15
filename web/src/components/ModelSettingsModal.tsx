@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, KeyRound, Monitor, X } from 'lucide-react';
-import type { ModelSettings } from '../../../contracts/rc2.ts';
+import { studyPresets, supportsStudyProfile, type ModelSettings } from '../../../contracts/rc2.ts';
 import { useWorkbenchStore } from '../state/WorkbenchContext.tsx';
 import { SelectionPill } from '../theme/MotionShell.tsx';
 
-const studyProfile = { contextProfile: 'study-500k', contextWindow: 500000, maxTokens: 65536 } as const;
-
-function supportsStudyProfile(model: string) {
-  return model.trim().toLowerCase() === 'glm-5.3-flash';
-}
+const profileOptions = [
+  { name: undefined, label: '自定义' },
+  { name: 'study-500k', label: '学习与研究 · 500K' },
+  { name: 'study-1m', label: '学习与研究 · 1M' },
+] as const;
 
 export function ModelSettingsModal() {
   const host = useWorkbenchStore((s) => s.host);
@@ -22,7 +22,7 @@ export function ModelSettingsModal() {
   const [api, setApi] = useState<ModelSettings['api']>('openai-completions');
   const [baseUrl, setBaseUrl] = useState('');
   const [current, setCurrent] = useState<ModelSettings | null>(null);
-  const [useStudyProfile, setUseStudyProfile] = useState(false);
+  const [contextProfile, setContextProfile] = useState<ModelSettings['contextProfile']>();
   const [model, setModel] = useState('');
   const [contextWindow, setContextWindow] = useState<string>('');
   const [maxTokens, setMaxTokens] = useState<string>('');
@@ -48,8 +48,8 @@ export function ModelSettingsModal() {
         setBaseUrl(res.baseUrl ?? '');
         setCurrent(res);
         setModel(res.model ?? '');
-        const study = supportsStudyProfile(res.model) && res.contextProfile === 'study-500k';
-        setUseStudyProfile(study);
+        const study = supportsStudyProfile(res.model) ? res.contextProfile : undefined;
+        setContextProfile(study);
         // Keep the custom draft separate so switching models never inherits preset limits.
         setContextWindow(!study && res.contextWindow ? String(res.contextWindow) : '');
         setMaxTokens(!study && res.maxTokens ? String(res.maxTokens) : '');
@@ -69,6 +69,7 @@ export function ModelSettingsModal() {
 
   if (!open) return null;
 
+  const preset = contextProfile && studyPresets[contextProfile];
   const trimmedBaseUrl = baseUrl.trim();
   const trimmedModel = model.trim();
   const baseUrlChanged = !!current && trimmedBaseUrl !== current.baseUrl.trim();
@@ -101,7 +102,7 @@ export function ModelSettingsModal() {
         model: trimmedModel,
         ...(Number.isFinite(parsedCtx) && parsedCtx > 0 ? { contextWindow: Math.round(parsedCtx) } : {}),
         ...(Number.isFinite(parsedMax) && parsedMax > 0 ? { maxTokens: Math.round(parsedMax) } : {}),
-        ...(useStudyProfile ? studyProfile : {}),
+        ...(preset ? { contextProfile, ...preset } : {}),
         ...(apiKeyInput.trim() ? { apiKey: apiKeyInput.trim() } : {}),
       };
       const res = await host.saveModelSettings(payload);
@@ -207,7 +208,7 @@ export function ModelSettingsModal() {
               disabled={loading || saving}
               onChange={(e) => {
                 setModel(e.target.value);
-                if (!supportsStudyProfile(e.target.value)) setUseStudyProfile(false);
+                if (!supportsStudyProfile(e.target.value)) setContextProfile(undefined);
               }}
             />
           </label>
@@ -216,16 +217,13 @@ export function ModelSettingsModal() {
             <div className="px-profile-row" role="group" aria-label="上下文预设">
               <span>上下文预设</span>
               <div className="px-segmented">
-                <button type="button" className="px-segmented__btn" aria-pressed={!useStudyProfile}
-                  disabled={loading || saving} onClick={() => setUseStudyProfile(false)}>
-                  {!useStudyProfile && <SelectionPill layoutId="px-profile-pill" />}
-                  自定义
-                </button>
-                <button type="button" className="px-segmented__btn" aria-pressed={useStudyProfile}
-                  disabled={loading || saving} onClick={() => setUseStudyProfile(true)}>
-                  {useStudyProfile && <SelectionPill layoutId="px-profile-pill" />}
-                  学习与研究 · 500K
-                </button>
+                {profileOptions.map(({ name, label }) => (
+                  <button key={label} type="button" className="px-segmented__btn" aria-pressed={contextProfile === name}
+                    disabled={loading || saving} onClick={() => setContextProfile(name)}>
+                    {contextProfile === name && <SelectionPill layoutId="px-profile-pill" />}
+                    {label}
+                  </button>
+                ))}
               </div>
             </div>
           )}
@@ -238,8 +236,8 @@ export function ModelSettingsModal() {
                 className="px-custom-instr"
                 aria-label="上下文窗口"
                 placeholder="使用默认值"
-                readOnly={useStudyProfile}
-                value={useStudyProfile ? studyProfile.contextWindow : contextWindow}
+                readOnly={!!preset}
+                value={preset?.contextWindow ?? contextWindow}
                 disabled={loading || saving}
                 onChange={(e) => setContextWindow(e.target.value)}
               />
@@ -251,8 +249,8 @@ export function ModelSettingsModal() {
                 className="px-custom-instr"
                 aria-label="单次输出上限"
                 placeholder="使用默认值"
-                readOnly={useStudyProfile}
-                value={useStudyProfile ? studyProfile.maxTokens : maxTokens}
+                readOnly={!!preset}
+                value={preset?.maxTokens ?? maxTokens}
                 disabled={loading || saving}
                 onChange={(e) => setMaxTokens(e.target.value)}
               />
@@ -263,9 +261,10 @@ export function ModelSettingsModal() {
             <div className="px-profile-summary">
               {current.model ? '当前生效' : '默认设置'}：窗口 {current.contextWindow?.toLocaleString('en-US') ?? '默认'} · 单次上限 {current.maxTokens?.toLocaleString('en-US') ?? '默认'}
               {current.thinking && <> · 思考：{current.thinking === 'enabled' ? '已明确启用' : '由服务端决定'}</>}
-              {useStudyProfile && current.contextProfile !== 'study-500k' && (
-                <strong>保存后改为 500,000 / 65,536，输出预算包含思考。</strong>
+              {preset && current.contextProfile !== contextProfile && (
+                <strong>保存后改为 {preset.contextWindow.toLocaleString('en-US')} / {preset.maxTokens.toLocaleString('en-US')}。</strong>
               )}
+              {preset && <div>请确认接口支持所选窗口和输出上限。输出预算包含思考。</div>}
             </div>
           )}
 

@@ -16,9 +16,13 @@ export interface Group extends Dependencies {
   turnId?: string;
   rows: MessageRow[];
   temporary: number;
+  // The student's independently submitted words can outlive a teacher
+  // response that relied on a document or recalled memory.
+  independent?: boolean;
 }
 export interface Checkpoint extends Dependencies {
   kind: "parallax-learning";
+  historyLinked?: true;
   firstKeptEntryId: string;
   keptFrom: string;
 }
@@ -52,12 +56,14 @@ export function receiptRefs(message:AgentMessage): SourceRef[] {
 
 export function groupedHistory(entries: SessionEntry[], store?:HistoryStore, id?:string) {
   const groups:Group[] = [];
-  const traces = new Map<string, Dependencies & {temporary:number;turnId?:string}>();
+  const traces = new Map<string, Dependencies & {temporary:number;turnId?:string;independent?:boolean}>();
   if (store && id) {
-    for (const row of store.db.prepare(`SELECT turn,entry,refs,memory_ids,temporary FROM context_turns
+    for (const row of store.db.prepare(`SELECT turn,entry,refs,memory_ids,temporary,
+        (json_type(turns.input,'$.selection') IS NULL AND coalesce(json_array_length(turns.input,'$.sources'),0)=0) AS independent
+        FROM context_turns
       JOIN turns ON turns.id=context_turns.turn WHERE turns.conversation=?`).all(id)) {
       traces.set(String(row.entry),{turnId:String(row.turn),refs:JSON.parse(String(row.refs)),memoryIds:JSON.parse(String(row.memory_ids)),
-        temporary:Number(row.temporary)});
+        temporary:Number(row.temporary),independent:!!row.independent});
     }
   }
   for (const entry of entries) {
@@ -102,15 +108,21 @@ export function groupedHistory(entries: SessionEntry[], store?:HistoryStore, id?
 export function visibleHistory(entries:SessionEntry[], groups:Group[], view:AccessView, currentId?:string) {
   const latest = entries.findLast(e=>e.type === "compaction");
   const details = latest?.details as Checkpoint | undefined;
-  const index = latest && details?.kind === "parallax-learning" &&
+  let index = latest && details?.kind === "parallax-learning" &&
     details.firstKeptEntryId === latest.firstKeptEntryId && allowed(details,view)
     ? groups.findIndex(group=>group.id === details.firstKeptEntryId) : -1;
+  // A legacy summary may omit a dependency that was recovered on upgrade.
+  if (index >= 0 && !details?.historyLinked && groups.slice(0,index).some(g=>!allowed(g,view))) index = -1;
   // A mixed-source summary cannot be edited safely by keyword. Reconstruct
   // just its permitted history from the append-only Pi branch instead.
   return {
     rebuilt: !!latest && index < 0,
     checkpoint: index >= 0 && latest && details ? {summary:latest.summary, details, timestamp:Date.parse(latest.timestamp)} : undefined,
-    groups: groups.slice(Math.max(0,index)).filter(group=>group.id===currentId || allowed(group,view)),
+    groups: groups.slice(Math.max(0,index)).flatMap(group=>{
+      if (group.id===currentId || allowed(group,view)) return [group];
+      if (!group.independent) return [];
+      return [{...group, rows:group.rows.slice(0,1), refs:[], memoryIds:[], temporary:0}];
+    }),
   };
 }
 

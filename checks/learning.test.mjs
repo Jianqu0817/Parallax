@@ -113,6 +113,45 @@ test("依据公开作答与提示，按能力去重、按范围查询；到期�
   assert.deepEqual(await learning.abilities(id, { dueOnly: true }), []);
 });
 
+test("教师引文须对回同一条公开记录；定位失败保留学生原答，修正后可重新送评", async t => {
+  const { store, id, learning, reopen } = await fixture(t);
+  const base = { conversationId: id, scope, activity: "teach_back", action: "ask" };
+  const task = "判断通勤时长是否缩短";
+  const text = "还要考虑等车。";
+  store.begin({ ...base, turnId: "first-explanation", text: task });
+  store.record({ type: "board", turnId: "first-explanation", seq: 1, blockId: "sum", markdown: text });
+  const answer = { ...base, turnId: "new-example", text: "车程少三分钟，等车多五分钟，合计反而多两分钟。" };
+  store.begin(answer);
+  const request = { conversationId: id, turnId: answer.turnId, task, goal: task };
+  const report = {
+    turnId: answer.turnId, ability: "explain", quote: answer.text, kind: "performance",
+    contribution: "explanation", verdict: "supported", help: "hint", reason: "根据提示补入等待时间，独立算出净变化。",
+  };
+  const ref = { turnId: "first-explanation", kind: "board", quote: "考虑等车" };
+  const record = fields => learning.record(answer, request, JSON.stringify({ ...report, ...fields }));
+  for (const fields of [
+    { reason: "教师在 turnId=second-explanation 已给完整解法。", verdict: "insufficient" },
+    { teacherRefs: [{ ...ref, turnId: "second-explanation" }] },
+    { teacherRefs: [{ ...ref, kind: "answer" }] },
+    { teacherRefs: [{ ...ref, quote: "不考虑等车" }] },
+    { teacherRefs: [{ ...ref, turnId: "missing" }], verdict: "insufficient", quote: "" },
+  ]) {
+    const result = await record(fields);
+    assert.equal(result.status, "pending");
+    assert.equal(result.verification, "failed");
+    assert.equal(result.due, undefined);
+  }
+  const [pending] = await learning.abilities(id);
+  assert.doesNotMatch(pending.reason, /second-explanation/);
+  assert.equal(pending.status, "pending");
+  assert.equal(pending.quote, answer.text);
+  await record({ teacherRefs: [ref] });
+  const records = await reopen().abilities(id);
+  assert.equal(records.length, 1);
+  assert.equal(records[0].status, "assisted");
+  assert.match(records[0].reason, /教师板书（first-explanation）/);
+});
+
 test("同一教师讲解和板书下，区分复述、代入、自构例和迁移；同一作答的解释不替代推导", async t => {
   const { store, id, learning, reopen } = await fixture(t);
   const base = { conversationId: id, scope, activity: "teach_back", action: "ask" };

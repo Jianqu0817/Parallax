@@ -4,8 +4,6 @@ import { summarizeLearning } from "../runtime/learningSummary.ts";
 
 const claim = { id: "s42", role: "student", text: "只看排序时，误差变小不一定增加按时数。" };
 const hint = { id: "t43", role: "teacher", text: "把两次顺序并排列出。" };
-const quote = ({ id, text }) => ({ id, quote: text });
-const reply = (range, sections) => JSON.stringify({ range, sections });
 const input = {
   entries: [claim, hint], firstKeptEntryId: "s44", boundary: "留在第 3 页，等学生列出顺序。",
   signal: new AbortController().signal, estimate: text => text.length,
@@ -24,10 +22,7 @@ test("模拟学生连续交接：保留原作者与否定，合并改判；归�
       assert.deepEqual(entries, input.entries);
       assert.equal(boundary, input.boundary);
       assert.deepEqual(range, { firstEntryId: "s42", lastEntryId: "t43", firstKeptEntryId: "s44" });
-      return reply(range, {
-        从这里接着想: [{ text: "等学生列出顺序。" }],
-        学生自己的工作: [quote(claim)], 小Z已经做过什么: [quote(hint)],
-      });
+      return "【学习交接】等学生列出顺序。[[s42]][[t43]]";
     },
   });
   assert.ok(previousSummary.includes(`小Z [t43] "${hint.text}"`));
@@ -40,21 +35,23 @@ test("模拟学生连续交接：保留原作者与否定，合并改判；归�
       const request = JSON.parse(prompt);
       assert.deepEqual(request.entries, [change]);
       assert.equal(request.previousSummary, previousSummary);
-      return reply(request.range, {
-        学生自己的工作: [quote(claim), quote(change)],
-        分歧与改判: [{ text: "学生算出同序，阈值场景仍未核实。" }],
-      });
+      return "【学习交接】学生算出同序，阈值场景仍未核实。[[s42]][[s44]]";
     },
   });
   assert.ok(summary.includes(`学生 [s42] "${claim.text}"`));
   assert.ok(summary.includes(`学生 [s44] "${change.text}"`));
-  assert.match(summary, /【分歧与改判】/);
+  assert.match(summary, /学生算出同序，阈值场景仍未核实/);
   assert.doesNotMatch(summary, /等学生列出顺序/);
-  for (const fake of [{ id: "s42", quote: "等学生列出顺序。" }, quote(hint)]) {
-    await assert.rejects(summarizeLearning({
-      ...next, generate: async (_, prompt) => reply(JSON.parse(prompt).range, { 学生自己的工作: [fake] }),
-    }), /引文或作者/);
-  }
+});
+
+test("转述即使伪装成原话，也不能截掉否定词、改作者或引用未来消息",async () => {
+  const entry={...claim,text:"我并不赞成直接按时延排序。最后一步还没证完。"};
+  const summary=await summarizeLearning({...input,entries:[entry,hint],
+    generate:async()=> '【学习交接】\n学生 [t43] "赞成直接按时延排序。"\n[[s42]][[t43]][[s44]]'});
+  assert.ok(summary.includes('学生 [s42] '+JSON.stringify(entry.text)));
+  assert.ok(summary.includes('小Z [t43] '+JSON.stringify(hint.text)));
+  assert.doesNotMatch(summary,/^学生 \[t43\]|s44/m);
+  assert.match(summary,/^转述：学生 /m);
 });
 
 test("自然改写与反向选择：不把历史等待要求当本轮上限，只传边界，不拿保留区作引文", async () => {
@@ -66,7 +63,7 @@ test("自然改写与反向选择：不把历史等待要求当本轮上限，�
         const request = JSON.parse(prompt);
         assert.equal(request.boundary, boundary);
         assert.deepEqual(request.entries, [claim, hint]);
-        return reply(request.range, { 小Z已经做过什么: [quote(hint)] });
+        return "【学习交接】[[t43]]";
       },
     });
     assert.ok(!summary.includes(boundary));
@@ -74,18 +71,10 @@ test("自然改写与反向选择：不把历史等待要求当本轮上限，�
 });
 
 test("拒收通用摘要、空节、越界或错位引文与超长正文，不作第二次生成", async () => {
-  const range = { firstEntryId: "s42", lastEntryId: "t43", firstKeptEntryId: "s44" };
-  const valid = { 学生自己的工作: [quote(claim)] };
   for (const raw of [
-    "", "## Goal\nComplete code.", reply(range, {}), reply(range, { 依据与条件: [] }),
-    reply(range, { 从这里接着想: [{ text: "  " }] }),
-    reply({ ...range, firstKeptEntryId: "s45" }, valid),
-    reply({ ...range, lastEntryId: "s42" }, valid),
-    reply(range, { 学生自己的工作: [{ id: "s42", quote: "误差变小一定增加按时数。" }] }),
-    reply(range, { 学生自己的工作: [{ text: "学生说“这次直接讲”。" }] }),
-    reply(range, { 依据与条件: [{ id: "s44", quote: input.boundary }] }),
-    reply(range, { 依据与条件: [{ text: "长".repeat(12_000) }] }),
-    JSON.stringify({ range, sections: valid, saveMemory: true }),
+    "", "## Goal\nComplete code.", "【学习交接】  ", "【学习交接】[[s44]]",
+    "【学习交接】[[unknown]]", "【学习交接】"+"长".repeat(12_000),
+    JSON.stringify({ saveMemory: true }),
   ]) {
     let calls = 0;
     await assert.rejects(summarizeLearning({ ...input, generate: async () => { calls++; return raw; } }), /学习交接/);
@@ -107,7 +96,7 @@ test("超大历史只在轮次间分批，工具回执随原轮传入；无法�
       const { range, entries, previousSummary } = JSON.parse(prompt);
       batches.push([entries, range.firstKeptEntryId]);
       if (entries[0].id === proof.id) assert.ok(previousSummary.includes(claim.text));
-      return reply(range, { 学生自己的工作: [quote(claim)] });
+      return "【学习交接】[[s42]]";
     },
   };
   assert.ok((await summarizeLearning(options)).includes(claim.text));
@@ -127,7 +116,7 @@ test("取消或生成失败不返回过期摘要", async () => {
     ...options,
     async generate(_, prompt) {
       controller.abort();
-      return reply(JSON.parse(prompt).range, { 学生自己的工作: [quote(claim)] });
+      return "【学习交接】[[s42]]";
     },
   }), { name: "AbortError" });
   await assert.rejects(summarizeLearning({ ...options, generate: assert.fail }), { name: "AbortError" });

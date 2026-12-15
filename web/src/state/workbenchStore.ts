@@ -5,6 +5,7 @@ import type {
   Activity,
   Anchor,
   AssessmentRequest,
+  ExitPolicy,
   Help,
   Scope,
   SourceInfo,
@@ -332,7 +333,7 @@ export interface WorkbenchState {
   researchSnapshot: ResearchSnapshot | null;
   researchLoading: boolean;
   researchError: string | null;
-  backgroundExitPolicy: 'continue' | 'pause_on_exit';
+  backgroundExitPolicy: ExitPolicy;
 
   // v0.5 Aufheben Memory Center, Scope Isolation & External Diffs
   memorySnapshot: MemorySnapshot | null;
@@ -482,7 +483,7 @@ export interface WorkbenchState {
   saveResearchQuestion: (original: string, questionId?: string) => Promise<Question | null>;
   startResearchTask: (request: ResearchRequest) => Promise<void>;
   controlResearchTask: (taskId: string, action: ResearchAction) => Promise<void>;
-  setBackgroundExitPolicy: (policy: 'continue' | 'pause_on_exit') => void;
+  setBackgroundExitPolicy: (policy: ExitPolicy) => Promise<void>;
 
   refreshMemory: (query?: string) => Promise<void>;
   setMemoryQuery: (query: string) => void;
@@ -804,7 +805,7 @@ export function createWorkbenchStore(
     researchSnapshot: null,
     researchLoading: false,
     researchError: null,
-    backgroundExitPolicy: 'pause_on_exit',
+    backgroundExitPolicy: 'ask',
 
     memorySnapshot: null,
     memoryQuery: '',
@@ -2768,11 +2769,15 @@ export function createWorkbenchStore(
       }
     },
 
-    setBackgroundExitPolicy(backgroundExitPolicy) {
-      set({ backgroundExitPolicy });
-      void get().host.setExitPolicy?.(backgroundExitPolicy)?.catch((error) => {
+    async setBackgroundExitPolicy(backgroundExitPolicy) {
+      const { host } = get();
+      if (!host.setExitPolicy) return;
+      try {
+        await host.setExitPolicy(backgroundExitPolicy);
+        set({ backgroundExitPolicy, researchError: null });
+      } catch (error) {
         set({ researchError: error instanceof Error ? error.message : '同步退出策略到宿主失败' });
-      });
+      }
     },
 
     async refreshMemory(queryArg) {

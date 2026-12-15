@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { Readable } from "node:stream";
-import type { ComposeGuidance, Turn, TurnEvent, WorkbenchHost } from "../contracts/v0.ts";
+import type { ComposeGuidance, ExitPolicy, Turn, TurnEvent, WorkbenchHost } from "../contracts/v0.ts";
 import { Workspace } from "../services/workspace/index.ts";
 import { HistoryStore } from "./history.ts";
 import { assessAnswer, isolatedReview, modelFailure, modelInfo, modelSettings, saveModelSettings, openPi, UserError } from "./pi.ts";
@@ -24,7 +24,7 @@ export interface HostOptions {
   pickFile(): Promise<string | null>;
   pickPaths?(mode: "files" | "directory"): Promise<string[]>;
   notify?(text: string): void;
-  setExitPolicy?(policy:"continue"|"pause_on_exit"):void;
+  setExitPolicy?(policy: ExitPolicy):void;
   pickDirectory?(mode:"import"|"export"):Promise<string|null>;
   composeGuidance?: ComposeGuidance;
   onTiming?(sample:Record<string,number>):void;
@@ -152,7 +152,7 @@ export async function createHost(options: HostOptions): Promise<DesktopHost> {
           sourceParts.push(`注意：有 ${initialScope.unavailableCount} 份所选资料当前未获授权、已撤权或不可读，已排除，不得猜测其内容。`);
         }
       } else if (!initialScope.explicit && initialScope.docs.length > 0) {
-        if (initialScope.docs.length <= 6) {
+        if (initialScope.named && initialScope.docs.length <= 6) {
           sourceParts.push("当前会话已授权资料（按需用工具查证）：" + JSON.stringify(
             initialScope.docs.map(({ title, resourceId, revision, pages }) => ({
               title, resourceId, revision, pages,
@@ -178,8 +178,11 @@ export async function createHost(options: HostOptions): Promise<DesktopHost> {
         sourceParts.push("注意：上一轮涉及的部分资料当前未获授权或已撤权，不得沿用旧回合回复替代原文。");
       }
 
-      const search = await library.searchTurn(turn);
+      const profile = modelSettings(dataDir);
+      const study = profile.contextProfile ?? false;
+      const {search, material, citations} = await library.turnInput(turn, initialScope, study);
       const header = sourceParts.join("\n");
+      if (material) sourceParts.push(material);
       const initialEvidence = search?.result.evidence.filter(({anchor}) => !selection ||
         refKey(anchor)!==refKey(selection) || anchor.page!==selection.page || anchor.quote!==selection.quote ||
         JSON.stringify(anchor.region)!==JSON.stringify(selection.region)) ?? [];
@@ -213,11 +216,9 @@ export async function createHost(options: HostOptions): Promise<DesktopHost> {
       const history=turn.recall?.history ?? /^\/回顾(?:\s|$)/.test(turn.text);
       const presented = uniqueRefs([
         ...(selection ? [selection] : []),
-        ...(initialScope.explicit || initialScope.docs.length<=6 ? initialScope.docs : []),
+        ...(initialScope.explicit || (initialScope.named && initialScope.docs.length<=6) ? initialScope.docs : []),
         ...recent?.activeDocs ?? [], ...initialEvidence.map(e=>e.anchor),
       ]);
-      const profile = modelSettings(dataDir);
-      const study = profile.contextProfile === "study-500k";
       let trimmed = false;
       context = {
         turn, store, signal,
@@ -251,6 +252,7 @@ export async function createHost(options: HostOptions): Promise<DesktopHost> {
       emitSource(selection);
       for (const item of search?.result.evidence ?? []) emitSource(item.anchor);
       let hasText = false;
+      let answer = "";
       // Pi does not retain truncated/error messages in its replay transcript.
       let finalMessage:{stopReason:string;errorMessage?:string}|undefined;
       const modelStart=performance.now();
@@ -261,6 +263,7 @@ export async function createHost(options: HostOptions): Promise<DesktopHost> {
         if (update.type === "text_delta" && update.delta) {
           if(!hasText && update.delta.trim()) options.onTiming?.({modelWaitMs:performance.now()-modelStart});
           hasText ||= Boolean(update.delta.trim());
+          if (material) answer += update.delta;
           emit({ type: "delta", text: update.delta });
         }
       });
@@ -271,6 +274,9 @@ export async function createHost(options: HostOptions): Promise<DesktopHost> {
           throw new UserError(hasText ? "达到模型输出上限，已保留部分回答。" : "达到模型输出上限，尚未生成正文。");
         }
         throw new UserError(modelFailure(finalMessage?.errorMessage));
+      }
+      if (material && !trimmed) {
+        for (const anchor of citations(answer)) emitSource(anchor);
       }
     } catch (error) {
       terminal = { type: "end", status: "failed", reason: context?.failure ?? (error instanceof UserError

@@ -1,15 +1,21 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { estimateContextTokens, estimateTextTokens } from "@earendil-works/pi-ai/utils/estimate";
-import { convertToLlm } from "@earendil-works/pi-coding-agent";
+import { convertToLlm, shouldCompact } from "@earendil-works/pi-coding-agent";
+import { studyPresets } from "../contracts/rc2.ts";
 
-export const STUDY_PROFILE = {
-  contextWindow: 500_000,
-  maxTokens: 65_536,
-  reserveTokens: 125_000,
-  keepRecentTokens: 96_000,
-  prepareAt: 320_000,
-  compactAbove: 375_000,
-} as const;
+export function studyProfile(name?: string) {
+  const preset = studyPresets[name === "study-1m" ? "study-1m" : "study-500k"];
+  const scale = preset.contextWindow / studyPresets["study-500k"].contextWindow;
+  const reserveTokens = preset.contextWindow / 4;
+  return {
+    ...preset, reserveTokens,
+    keepRecentTokens: 96_000 * scale,
+    prepareAt: 320_000 * scale,
+    compactAbove: preset.contextWindow - reserveTokens,
+  } as const;
+}
+
+export const STUDY_PROFILE = studyProfile();
 
 export { estimateTextTokens as estimateText };
 
@@ -19,9 +25,9 @@ export function estimateRequest(messages: readonly AgentMessage[]): number {
   return estimateContextTokens(convertToLlm([...messages])).tokens;
 }
 
-export function budgetStage(tokens: number): "normal" | "prepare" | "compact" {
-  if (tokens > STUDY_PROFILE.compactAbove) return "compact";
-  return tokens >= STUDY_PROFILE.prepareAt ? "prepare" : "normal";
+export function budgetStage(tokens: number, profile = STUDY_PROFILE): "normal" | "prepare" | "compact" {
+  if (shouldCompact(tokens, profile.contextWindow, {enabled:true, reserveTokens:profile.reserveTokens, keepRecentTokens:profile.keepRecentTokens})) return "compact";
+  return tokens >= profile.prepareAt ? "prepare" : "normal";
 }
 
 type ToolResult = Extract<AgentMessage, { role: "toolResult" }>;

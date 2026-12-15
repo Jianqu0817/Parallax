@@ -3,7 +3,8 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import type { Access, Scope, SourceInfo, Turn, TurnEvent, WorkbenchHost } from "../contracts/v0.ts";
 import type { Space, SpaceEdit, WorkspaceState } from "../contracts/rc2.ts";
-import { allowed, type AccessView } from "./contextHistory.ts";
+import { allowed, refKey, uniqueRefs, type AccessView } from "./contextHistory.ts";
+import type { SourceRef } from "../contracts/v02.ts";
 import type { TeacherHint } from "../contracts/v03.ts";
 
 type History = Awaited<ReturnType<WorkbenchHost["open"]>>["history"];
@@ -54,6 +55,7 @@ export class HistoryStore {
         PRIMARY KEY(turn, seq)
       );
     `);
+    this.upgradeContextLinks();
     // At process startup an unfinished turn has no live producer. Never resubmit it.
     const pending = this.db.prepare(`
       SELECT t.id, coalesce(max(e.seq), 0) AS last FROM turns t LEFT JOIN events e ON t.id=e.turn
@@ -62,6 +64,47 @@ export class HistoryStore {
     for (const row of pending) {
       this.record({ turnId: String(row.id), seq: Number(row.last) + 1, type: "end",
         status: "cancelled", reason: "上次运行中断，已保留进度，没有重新执行。" });
+    }
+  }
+
+  // RC.3/4 stored the immediate sources, but not the history that a teacher
+  // could paraphrase. Replay only the provenance ledger, never the text.
+  private upgradeContextLinks() {
+    const db = this.db;
+    if (Number(db.prepare("PRAGMA user_version").get()?.user_version) >= 1) return;
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const update = db.prepare("UPDATE context_turns SET refs=?, memory_ids=? WHERE turn=?");
+      const rows = db.prepare(`SELECT t.conversation,t.id,t.input,c.refs,c.memory_ids
+        FROM turns t LEFT JOIN context_turns c ON c.turn=t.id ORDER BY t.conversation,t.rowid`);
+      const citations = db.prepare("SELECT body->'anchor' AS anchor FROM events WHERE turn=? AND body->>'type'='source'");
+      let conversation = "";
+      const sources = new Map<string,SourceRef>();
+      const memories = new Set<string>();
+      for (const row of rows.iterate()) {
+        if (conversation !== row.conversation) {
+          conversation = String(row.conversation);
+          sources.clear();
+          memories.clear();
+        }
+        const turn: Turn = JSON.parse(String(row.input));
+        const direct: SourceRef[] = row.refs ? JSON.parse(String(row.refs)) : [];
+        if (turn.selection) direct.push(turn.selection);
+        for (const item of citations.all(row.id)) direct.push(JSON.parse(String(item.anchor)));
+        const limit = turn.sources ?? (turn.selection ? [turn.selection] : undefined);
+        const inherited = limit ? limit.filter(ref=>sources.has(refKey(ref))) : [...sources.values()];
+        const refs = uniqueRefs([...direct,...inherited]);
+        const ids: string[] = row.memory_ids ? JSON.parse(String(row.memory_ids)) : [];
+        for (const ref of refs) sources.set(refKey(ref),ref);
+        for (const id of ids) memories.add(id);
+        if (row.refs && (inherited.length || memories.size > ids.length || direct.length)) {
+          update.run(JSON.stringify(refs),JSON.stringify([...memories]),row.id);
+        }
+      }
+      db.exec("PRAGMA user_version=1; COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
     }
   }
 

@@ -15,7 +15,7 @@ const material = "表一：服务时间。" + "C1 D3; ".repeat(15_000);
 const question = "请核对我选的这张表。";
 const handover = "学生还在独立核算等待时间。";
 const reply = "先检查单位。";
-const isSummary = request => JSON.stringify(request.messages[0]).includes("你负责交接一段学习与研究经历");
+const isSummary = request => JSON.stringify(request.messages.at(-1)).includes("你负责交接一段学习与研究经历");
 
 // Send accounting on the actual OpenAI stream. Do not seed Pi or overwrite its transcript.
 function report({ response, request, count }, input, output) {
@@ -24,7 +24,7 @@ function report({ response, request, count }, input, output) {
   response.write("data: " + JSON.stringify(chunk) + "\n\n");
 }
 
-async function fixture(t) {
+async function fixture(t,withClaim=true) {
   const dataDir = await mkdtemp(join(tmpdir(), "px-context-edge-"));
   const file = join(dataDir, "合成表.txt");
   await writeFile(file, material);
@@ -34,10 +34,9 @@ async function fixture(t) {
   const endpoint = await startEndpoint(ctx => {
     const { request, text, end } = ctx;
     if (isSummary(request)) {
-      const { range } = JSON.parse(request.messages.at(-1).content[0].text);
       if (mode === "cancelled") void host.cancel(turnId);
       text(mode === "failed" ? "不完整的交接" :
-        JSON.stringify({ range, sections: { 从这里接着想: [{ text: handover }] } }));
+        "【学习交接】" + handover);
     } else if (mode === "overflow") {
       mode = undefined;
       report(ctx, 500_000, 0);
@@ -92,7 +91,7 @@ async function fixture(t) {
     try { await session.compact(); } finally { session.dispose(); }
     assert.ok(isSummary(endpoint.requests.at(-1)));
   }
-  await ask("claim", old);
+  if (withClaim) await ask("claim", old);
   return { ask, entries, selection, manual, reopen, requests: endpoint.requests };
 }
 
@@ -160,4 +159,13 @@ test("500K：上游输入满窗而无输出，Pi 溢出恢复走学习交接，�
   const records = await entries();
   assert.equal(records.filter(e => e.type === "compaction" && e.details.kind === "parallax-learning").length, 1);
   assert.equal(records.filter(e => e.message?.role === "user" && JSON.stringify(e.message).includes("我卡在最后一步。")).length, 1);
+});
+
+test("只有一轮长草稿时，满窗零输出仍可交接，不丢本次问题", async t => {
+  const { ask } = await fixture(t,false);
+  await ask("one",draft);
+  const { requests } = await ask("continue","接着看最后一步。",{behavior:"overflow"});
+  assert.deepEqual(requests.map(isSummary),[false,true,false]);
+  assert.ok(JSON.stringify(requests[2]).includes(handover));
+  assert.ok(JSON.stringify(requests[2]).includes("接着看最后一步。"));
 });

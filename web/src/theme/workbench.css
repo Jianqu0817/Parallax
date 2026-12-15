@@ -1853,11 +1853,15 @@ dialog.px-discussion::before {
   font-weight: 600;
 }
 
+.px-status-chip[data-status="running"],
+.px-status-chip[data-status="paused"],
 .px-status-chip[data-status="streaming"] {
   background: var(--color-accent-soft);
   color: var(--color-accent-ink);
 }
 
+.px-status-chip[data-status="waiting"],
+.px-status-chip[data-status="with_gaps"],
 .px-status-chip[data-status="awaiting_approval"] {
   background: var(--color-warning-soft);
   color: var(--color-warning);

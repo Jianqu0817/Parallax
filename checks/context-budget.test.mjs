@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { clampMaxTokensToContext } from "@earendil-works/pi-ai/api/simple-options";
 import { convertToLlm } from "@earendil-works/pi-coding-agent";
-import { STUDY_PROFILE, budgetStage, estimateRequest, estimateText, fitToolResults } from "../runtime/contextBudget.ts";
+import { STUDY_PROFILE, studyProfile, budgetStage, estimateRequest, estimateText, fitToolResults } from "../runtime/contextBudget.ts";
 
 const assistant = totalTokens => ({
   role: "assistant", content: [], timestamp: 10, stopReason: "stop", usage: { totalTokens },
@@ -26,6 +26,19 @@ test("500K：区分准备线、严格大于的压缩线和 Pi 实际压低最大
     const context = { messages: convertToLlm(messages) };
     assert.equal(clampMaxTokensToContext(STUDY_PROFILE, context, STUDY_PROFILE.maxTokens), output);
   }
+});
+
+test("1M：准备与压缩按新窗口计算，压缩线仍保留完整 65,536 生成预算", () => {
+  const profile = studyProfile("study-1m");
+  assert.equal(profile.contextWindow - profile.reserveTokens, 750_000);
+  assert.equal(profile.keepRecentTokens, 192_000);
+  assert.equal(budgetStage(375_001, profile), "normal");
+  assert.equal(budgetStage(639_999, profile), "normal");
+  assert.equal(budgetStage(640_000, profile), "prepare");
+  assert.equal(budgetStage(750_000, profile), "prepare");
+  assert.equal(budgetStage(750_001, profile), "compact");
+  const context = { messages: convertToLlm([assistant(750_000)]) };
+  assert.equal(clampMaxTokensToContext(profile, context, profile.maxTokens), 65_536);
 });
 
 test("Pi 无用量时的中英文估算包含系统段、工具定义、摘要外框与图片；新摘要使旧用量失效", () => {
