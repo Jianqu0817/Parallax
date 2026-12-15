@@ -16,6 +16,12 @@ const bridge: WindowBridge = {
     flushers.add(flush);
     return ()=>{flushers.delete(flush);};
   },
+  voice: {
+    settings: () => ipcRenderer.invoke("voice:settings"),
+    save: input => ipcRenderer.invoke("voice:save", input),
+    next: (id, text) => ipcRenderer.invoke("voice:next", id, text),
+    stop: id => ipcRenderer.invoke("voice:stop", id),
+  },
   recent: () => ipcRenderer.invoke("recent"),
   open: (scope, id) => ipcRenderer.invoke("open", scope, id),
   setAccess: (id, access) => ipcRenderer.invoke("setAccess", id, access),
@@ -28,6 +34,7 @@ const bridge: WindowBridge = {
   readPage: (id, revision, page) => ipcRenderer.invoke("readPage", id, revision, page),
   listConversations: () => ipcRenderer.invoke("listConversations"),
   changeConversation: edit => ipcRenderer.invoke("changeConversation", edit),
+  openReference: (turnId,url) => ipcRenderer.invoke("openReference",turnId,url),
   resetLearningData: () => ipcRenderer.invoke("resetLearningData"),
   listSpaces: (...args) => ipcRenderer.invoke("listSpaces", ...args),
   changeSpace: (...args) => ipcRenderer.invoke("changeSpace", ...args),
@@ -52,6 +59,7 @@ const bridge: WindowBridge = {
   abilities: (...args) => ipcRenderer.invoke("abilities", ...args),
   library: (...args) => ipcRenderer.invoke("library", ...args),
   importSources: (...args) => ipcRenderer.invoke("importSources", ...args),
+  ocrPage: (...args) => ipcRenderer.invoke("ocrPage", ...args),
   pageView: (...args) => ipcRenderer.invoke("pageView", ...args),
   selectRegion: (...args) => ipcRenderer.invoke("selectRegion", ...args),
   searchSources: (...args) => ipcRenderer.invoke("searchSources", ...args),

@@ -1,4 +1,4 @@
-import type { Anchor, Turn, TurnEvent } from '../../../contracts/v0.ts';
+import type { Anchor, ToolActivity, Turn, TurnEvent } from '../../../contracts/v0.ts';
 
 export type ApprovalStatus = 'pending' | 'deciding' | 'allowed' | 'denied' | 'error';
 
@@ -17,9 +17,12 @@ export interface TurnRecord {
   status: TurnStatus;
   compacting?: boolean;
   lastSeq: number;
+  // Renderer clock only. History replay must not restart lip motion.
+  lastTextAt?: number;
   text: string;
   sources: Anchor[];
   boardIds: string[];
+  activities: ToolActivity[];
   approvals: ApprovalRecord[];
   endReason?: string;
   error?: string;
@@ -39,6 +42,7 @@ export function createTurnRecord(turn: Turn): TurnRecord {
     text: '',
     sources: [],
     boardIds: [],
+    activities: [],
     approvals: [],
   };
 }
@@ -64,6 +68,13 @@ export function applyTurnEvent(
   };
 
   switch (event.type) {
+    case 'activity': {
+      const activities = [...base.activities];
+      const index = activities.findIndex((entry) => entry.id === event.activity.id);
+      if (index === -1) activities.push(event.activity);
+      else activities[index] = { ...activities[index], ...event.activity };
+      return { record: { ...base, activities }, ignored: false };
+    }
     case 'context':
       return { record: { ...base, compacting: event.phase === 'compacting' }, ignored: false };
     case 'delta': {
@@ -71,7 +82,6 @@ export function applyTurnEvent(
         record: {
           ...base,
           text: base.text + event.text,
-          status: base.status === 'awaiting_approval' ? 'streaming' : base.status,
         },
         ignored: false,
       };
@@ -144,12 +154,16 @@ export function markApprovalDecision(
   status: ApprovalStatus,
   error?: string,
 ): TurnRecord {
+  const approvals = record.approvals.map((item) =>
+    item.requestId === requestId ? { ...item, status, error } : item,
+  );
+  const waiting = approvals.some((item) =>
+    item.status === 'pending' || item.status === 'deciding' || item.status === 'error',
+  );
   return {
     ...record,
-    status: status === 'allowed' ? 'streaming' : record.status,
-    approvals: record.approvals.map((item) =>
-      item.requestId === requestId ? { ...item, status, error } : item,
-    ),
+    status: record.status === 'awaiting_approval' && !waiting ? 'streaming' : record.status,
+    approvals,
   };
 }
 

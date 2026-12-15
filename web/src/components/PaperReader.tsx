@@ -28,6 +28,7 @@ import type { Region } from '../../../contracts/v02.ts';
 import { useWorkbenchStore } from '../state/WorkbenchContext.tsx';
 import { BlackboardPanel } from './BlackboardPanel.tsx';
 import { MarkdownText } from './MarkdownText.tsx';
+import { PageOcr } from './PageOcr.tsx';
 
 function extractSelectableSentences(pageText: string): string[] {
   return pageText
@@ -328,7 +329,14 @@ export function PaperReader() {
 
   const handleMouseUp = () => {
     if (!source) return;
-    const sel = window.getSelection()?.toString().trim();
+    const selection = window.getSelection();
+    // A drag may start in the transcription and end outside it. It is never a source quote.
+    if (selection?.rangeCount) {
+      const range = selection.getRangeAt(0);
+      const panels = scrollRef.current?.parentElement?.querySelectorAll('[data-page-ocr]');
+      if (panels && Array.from(panels).some((panel) => range.intersectsNode(panel))) return;
+    }
+    const sel = selection?.toString().trim();
     if (sel && sel.length >= 4) {
       setSelectedAnchor({
         resourceId: source.resourceId,
@@ -953,7 +961,7 @@ export function PaperReader() {
                   </div>
                 )}
 
-                {isImageOnly && (
+                {isImageOnly && !(host.ocrPage && pageView.image) && (
                   <div className="px-limit-box" style={{ maxWidth: '68ch', margin: '0 auto 14px' }}>
                     <ImageIcon size={15} style={{ flex: 'none', marginTop: 2 }} />
                     <div>
@@ -965,6 +973,12 @@ export function PaperReader() {
 
                 {pageView?.image && (
                   <div className="px-figure-box">
+                    {host.ocrPage && (
+                      <PageOcr
+                        key={JSON.stringify([conversationId, pageView.resourceId, pageView.revision, pageView.page])}
+                        view={pageView}
+                      />
+                    )}
                     <div className="px-figure-box__head">
                       <span>版面图表（可在图上拖动框选区域）</span>
                       {pageView.spans.length > 0 && (
@@ -1183,6 +1197,12 @@ export function PaperReader() {
                   </div>
                 ) : secondaryPageView ? (
                   <div className="px-paper-article" style={{ fontSize: 14 }}>
+                    {secondaryPageView.image && host.ocrPage && (
+                      <PageOcr
+                        key={JSON.stringify([conversationId, secondaryPageView.resourceId, secondaryPageView.revision, secondaryPageView.page])}
+                        view={secondaryPageView}
+                      />
+                    )}
                     {secondaryPageView.image && (
                       <img
                         src={secondaryPageView.image}
@@ -1195,7 +1215,9 @@ export function PaperReader() {
                         }}
                       />
                     )}
-                    <MarkdownText source={secondaryPageView.text || '（无文字内容）'} links="desktop" />
+                    {(secondaryPageView.text || !secondaryPageView.image || !host.ocrPage) && (
+                      <MarkdownText source={secondaryPageView.text || '（无文字内容）'} links="desktop" />
+                    )}
                   </div>
                 ) : (
                   <div style={{ color: 'var(--color-ink-muted)', fontSize: 13 }}>
@@ -1241,6 +1263,7 @@ export function PaperReader() {
                 createDialectica(
                   activeAnchor.quote || `第 ${activeAnchor.page} 页框选区域`,
                   activeAnchor,
+                  'excerpt',
                 );
               }}
             >

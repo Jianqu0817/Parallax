@@ -116,9 +116,9 @@ async function run() {
     // 6. Switch to dark theme + pure research mode at 1366x768
     await page.getByRole('button', { name: '纯研究' }).click();
     await page.waitForSelector('.px-shell[data-display-mode="research"]');
-    await page.getByLabel('外观与演示控制').click();
-    await page.getByRole('button', { name: '曜石夜蓝' }).click();
-    await page.getByLabel('外观与演示控制').click();
+    await page.getByRole('button', { name: '设置', exact: true }).click();
+    await page.getByRole('button', { name: '深海夜色' }).click();
+    await page.getByRole('button', { name: '关闭设置', exact: true }).click();
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '03-dark-research-memory-1366.png') });
 

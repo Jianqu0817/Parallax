@@ -13,7 +13,7 @@ export interface SourceToolkit {
   available(): boolean;
   readCard(resourceId?: string, depth?: "initial" | "deep", revision?: string): Promise<string>;
   search(query: string, resourceId?: string, revision?: string, exact?: boolean): Promise<string>;
-  readPage(page: number, resourceId?: string, quote?: string, revision?: string): Promise<string>;
+  readPage(page: number, resourceId?: string, quote?: string, revision?: string, ocr?:boolean, language?:string): Promise<string>;
 }
 
 interface ToolContext {
@@ -27,6 +27,7 @@ interface ToolContext {
   emit(event: EventBody): void;
   approve(operation: string, target: string): Promise<boolean>;
   deny(reason: string): void;
+  writesBlocked?():boolean;
 }
 
 function result(text: string) {
@@ -61,13 +62,15 @@ export function learningTools(context: ToolContext): ToolDefinition[] {
       parameters: Type.Object({ markdown: Type.String({ minLength: 1 }) }),
       async execute(_id, { markdown }) {
         signal.throwIfAborted();
+        if (context.writesBlocked?.()) return result("本轮已拒绝写入，未保存。继续其余讨论。");
         const access = context.access();
         const needsApproval = access === "autonomous" && turn.scope.kind === "free";
-        const permitted = !needsApproval || await context.approve("另存一份手稿", "视差手稿 / 草稿 / 当前对话");
+        const permitted = !needsApproval || await context.approve("另存一份手稿", "视差手稿 / 草稿 / 当前对话\n\n"+markdown);
         signal.throwIfAborted();
         if (!permitted || context.access() === "read") {
           const reason = permitted ? "仅阅读权限下不能保存手稿。" : "已拒绝保存手稿。";
           context.deny(reason);
+          emit({type:"activity",activity:{id:_id,label:"另存手稿",state:"declined",detail:reason}});
           return result(reason);
         }
         const path = await workspace.saveNote(turn.conversationId, turn.turnId, markdown, turn.selection);
@@ -84,14 +87,16 @@ export function learningTools(context: ToolContext): ToolDefinition[] {
       parameters: Type.Object({source:Type.Enum(["selection","experiment"])}),
       async execute(_id,{source}) {
         signal.throwIfAborted();
+        if (context.writesBlocked?.()) return result("本轮已拒绝写入，没有保存记忆。");
         const item = source==="selection" && selection?.quote
           ? {kind:"claim" as const,text:selection.quote,anchor:selection}
           : source==="experiment" && experiment?.observation
             ? {kind:"observation" as const,text:experiment.observation,taskId:experiment.id,questionId:experiment.questionId}
             : undefined;
         if(!item) return result("没有匹配的选段或已核实的实验回执，未保存。");
-        if(!await context.approve("记入记忆中心",item.text.slice(0,160))) {
+        if(!await context.approve("记入记忆中心",item.text)) {
           context.deny("已拒绝保存记忆。");
+          emit({type:"activity",activity:{id:_id,label:"保存记忆",state:"declined",detail:"未写入记忆中心。"}});
           return result("未保存。");
         }
         signal.throwIfAborted();
@@ -133,15 +138,17 @@ export function learningTools(context: ToolContext): ToolDefinition[] {
       }),
       defineTool({
         name: "read_page", label: "核对原文",
-        description: "按页读取当前授权资料的原文文字层（页码从 1 开始），用于核对上下文、相邻页、表格行列或脚注。多篇时传 resourceId；引用新位置时可附逐字 quote 以向用户标注可回跳锚点。",
+        description: "按页读取当前授权资料的原文文字层（页码从 1 开始），扫描页自动在本机识字；表格等文字层不全时可设 ocr=true 再识别，结果须对照页图。多篇时传 resourceId；引用新位置时可附逐字 quote 以向用户标注可回跳锚点。",
         parameters: Type.Object({
           page: Type.Integer({ minimum: 1 }),
           ...target,
           quote: Type.Optional(Type.String({ minLength: 1 })),
+          ocr:Type.Optional(Type.Boolean()),
+          language:Type.Optional(Type.String({description:"识别语言，如 zh-CN 或 en-US"})),
         }),
-        async execute(_id, { page, resourceId, quote, revision }) {
+        async execute(_id, { page, resourceId, quote, revision, ocr, language }) {
           signal.throwIfAborted();
-          return result(await context.sources!.readPage(page, resourceId, quote, revision));
+          return result(await context.sources!.readPage(page, resourceId, quote, revision, ocr, language));
         },
       }),
     );

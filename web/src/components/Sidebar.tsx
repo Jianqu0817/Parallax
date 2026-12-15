@@ -5,10 +5,12 @@ import {
   History,
   Layers,
   NotebookPen,
+  PanelLeft,
   Plus,
   Route as RouteIcon,
   Scale,
 } from 'lucide-react';
+import { SettingsButton } from './SettingsButton.tsx';
 import { SidebarDirectory } from './SidebarDirectory.tsx';
 import { useWorkbenchStore } from '../state/WorkbenchContext.tsx';
 import { XiaoZAvatar } from './XiaoZAvatar.tsx';
@@ -21,6 +23,8 @@ export interface SidebarProps {
 
 export function Sidebar({ xiaoZForm = 'full', isReadingDense = false }: SidebarProps = {}) {
   const host = useWorkbenchStore((s) => s.host);
+  const expand = useWorkbenchStore(s => s.toggleSidebar);
+  const collapsed = useWorkbenchStore((s) => s.sidebarCollapsed);
   const isDemoMode = useWorkbenchStore((s) => s.isDemoMode);
   const displayMode = useWorkbenchStore((s) => s.displayMode);
   const activeScope = useWorkbenchStore((s) => s.scope);
@@ -51,6 +55,15 @@ export function Sidebar({ xiaoZForm = 'full', isReadingDense = false }: SidebarP
     for (const b of boundSources) map.set(`${b.resourceId}@${b.revision}`, b);
     return Array.from(map.values());
   }, [boundSources, openTabs]);
+
+  if (collapsed) {
+    return <aside className="px-side-rail" aria-label="工作区导航">
+      <button type="button" className="px-icon-btn" aria-label="展开导航栏" title="展开导航栏" onClick={expand}>
+        <PanelLeft size={16}/>
+      </button>
+      <SettingsButton />
+    </aside>;
+  }
 
   return (
     <aside className="px-sidebar" aria-label="工作区导航">
@@ -243,6 +256,7 @@ export function Sidebar({ xiaoZForm = 'full', isReadingDense = false }: SidebarP
           </div>
         </div>
       )}
+      <SettingsButton expanded />
     </aside>
   );
 }

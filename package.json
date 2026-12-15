@@ -1,6 +1,6 @@
 {
   "name": "parallax",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Parallax · 视差 — 本地优先的学习与研究工作台",
   "type": "module",
@@ -17,8 +17,8 @@
     "build:release": "node desktop/build.mjs --web --release",
     "build:installer": "node desktop/installer.mjs",
     "build:rc2": "node desktop/build.mjs --web --rc2",
-    "check:desktop": "tsc -p desktop && node --test checks/desktop.test.mjs desktop/reset.test.mjs",
-    "check:runtime": "tsc -p . && node --test checks/runtime.test.mjs checks/workspace.test.mjs checks/math.test.mjs checks/search.test.mjs checks/library.test.mjs checks/learning.test.mjs checks/praxis*.test.mjs checks/memory.test.mjs checks/rc2*.test.mjs checks/context-*.test.mjs checks/discussion.test.mjs checks/learning-summary.test.mjs checks/source-context.test.mjs checks/navigation.test.mjs checks/domain-sharing.test.mjs",
+    "check:desktop": "tsc -p desktop && node --test checks/desktop.test.mjs desktop/reset.test.mjs desktop/voice.test.mjs",
+    "check:runtime": "tsc -p . && node --test checks/runtime.test.mjs checks/workspace.test.mjs checks/math.test.mjs checks/search.test.mjs checks/library.test.mjs checks/learning.test.mjs checks/praxis*.test.mjs checks/memory.test.mjs checks/rc2*.test.mjs checks/context-*.test.mjs checks/discussion.test.mjs checks/learning-summary.test.mjs checks/source-context.test.mjs checks/navigation.test.mjs checks/domain-sharing.test.mjs checks/ocr*.test.mjs checks/search-web*.test.mjs checks/web-reader*.test.mjs checks/turn-files*.test.mjs checks/teacher-tools.test.mjs",
     "demo:pi": "node checks/demo.mjs",
     "check:package": "node checks/desktop.test.mjs --packaged",
     "build:math": "pwsh -NoProfile -File services/math/build.ps1",
@@ -30,6 +30,9 @@
   "dependencies": {
     "@earendil-works/pi-coding-agent": "1.10.0",
     "@napi-rs/canvas": "1.2.1",
+    "htmlparser2": "12.0.0",
+    "ipaddr.js": "2.5.0",
+    "tldts": "7.6.8",
     "typebox": "1.3.27",
     "unpdf": "3.1.0"
   },

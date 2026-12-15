@@ -18,6 +18,7 @@ export interface LocalNote {
 }
 export interface ReaderHighlight extends Anchor {id:string; note?:string; createdAt:number}
 export interface DialecticaEntry {
+  origin?:'excerpt'|'student';
   id:string; originalClaim:string; createdAt:number; relatedAnchor?:Anchor; aiTurnId?:string;
   aiJudgment:string; consensus:string[]; disputedPremises:string[];
   supportingEvidence:{text:string;anchor?:Anchor}[]; opposingEvidence:{text:string;anchor?:Anchor}[];
@@ -43,7 +44,15 @@ export const studyPresets = {
 export function supportsStudyProfile(model: string) {
   return model.trim().toLowerCase() === "glm-5.3-flash";
 }
+export type SearchMode = "free" | "zai" | "off";
+export function searchEndpoint(baseUrl:string):string|undefined {
+  let url:URL;
+  try { url=new URL(baseUrl); } catch { return; }
+  if (url.origin==="https://api.z.ai" || url.origin==="https://open.bigmodel.cn")
+    return url.origin+"/api/paas/v4/web_search";
+}
 export interface ModelSettings {
+  searchMode?:SearchMode;
   model:string; baseUrl:string; api:"openai-completions"|"anthropic-messages";
   contextWindow?:number; maxTokens?:number;
   contextProfile?: keyof typeof studyPresets;
@@ -76,6 +85,6 @@ export interface RC2Host {
 }
 export const accessLabels = {
   read:"仅阅读：可提问与本地验算，不能写工作文件或启动研究。笔记与会话进度保存在本机。",
-  autonomous:"自主权限：可另存手稿，自由对话逐次确认。实验、联网查阅和记忆工具仍需单独批准。",
-  full:"完全访问：仅免除自由对话另存草稿确认。实验、公开检索及记忆工具仍需批准，不能覆盖原件或执行任意命令。",
+  autonomous:"自主权限：可读本轮指定路径并新建笔记。覆盖文件、对外发送私人内容、保存记忆和后台研究需确认。",
+  full:"完全访问：自由对话也可直接另存手稿。覆盖文件、对外发送私人内容、保存记忆和后台研究仍需确认。",
 };

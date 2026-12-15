@@ -84,11 +84,19 @@ test("撤权、版本更新和跨会话授权都拦截原文、作答、观点�
   await save({ kind: "idea", text: "调度改写：保留原来的口径。", supersedes: rawId });
   record("citation", {}, true);
   await save({ kind: "opinion", text: "调度意见摘记", turnId: "citation" });
-  const answer = record("named", { sources: [ref] });
-  await learning.record(answer, { conversationId: id, turnId: answer.turnId, goal: query },
-    JSON.stringify({ turnId: answer.turnId, ability: "explain", quote: answer.text, kind: "performance",
-      help: "none", reason: "区分了计时起点。", verdict: "supported" }));
+  const answer = record("named", { sources: [ref], text: "调度从开始服务计时，不包含入队后等待服务的时间。" });
+  const request = { conversationId: id, turnId: answer.turnId, goal: query };
+  const report = { turnId: answer.turnId, ability: "explain", quote: answer.text, kind: "performance",
+    help: "none", reason: "学生自行区分了计时起点。", verdict: "supported" };
+  // There is a public teacher reply before this answer. A report that omits
+  // the student's contribution must not turn into a verified memory.
+  const pending = await learning.record(answer, request, JSON.stringify(report));
+  assert.equal(pending.status, "pending");
+  const [unverified] = await learning.abilities(id);
+  await assert.rejects(save({ kind: "ability", text: "调度能力记录", evidenceId: unverified.id }), /原始证据不足/);
+  await learning.record(answer, request, JSON.stringify({ ...report, contribution: "explanation", teacherRefs: [] }));
   const [ability] = await learning.abilities(id);
+  assert.equal(ability.status, "supported");
   await save({ kind: "ability", text: "调度能力记录", evidenceId: ability.id });
 
   // Old turns need no context table. A tool-only turn and its descendant have

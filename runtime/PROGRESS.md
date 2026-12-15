@@ -101,3 +101,16 @@ v0.3 实包 artifacts/v0.3-BlrcQF 重启后返回 PDF 页3且草稿/L2恢复。a
 - [实模记忆对照](../artifacts/live-memory.json)：同题各一次，短档 640 UTF-16 单元漏反例（3/4），长档 3000 多一条无关项（4/4），均未把旧判断当现行。生产指定问题时先按范围、问题过滤；[重启后实模回顾](../artifacts/live-research.json)在另一会话准确找回原判断、合成回放、改判和待查条件，首字 25294 ms，输入 1775 tokens。合成时间线不替代长期学习效果。
 - 独立研究审查第一次未完成，[单独复核](../artifacts/live-review-length.json)碰到输出上限。对结构化核查显式关闭扩展思考后，[再次独立复核](../artifacts/live-review.json)有输出，但未通过锚点/条件门控的意见只列缺口。模型提出的反例并非实际回放，不用它代替试验；v0.5 进一步标记为待验证提案。实测未重放实验。
 - 已保留文件级接续：旧宿主后配新版工作台，可能显示该版尚不可用的标签；Gemini 负责按能力隐藏。已接入 keep_evidence 工具以自然语言请求保存当前选段或最近合成实验，必须用户确认。记忆面板的手动录入以个人判断、偏好为主；既有研究问题时回查控件可能默认选中首个问题。未授权实际私人论文、自动下载大模型和真实迁移。
+
+## 1.2.0-beta.2 · 本地试用（已接通）
+
+已将小Z口型修复打入 dist/v1.2.0-beta.2/Parallax.exe。独立测试目录、模拟模型流与真实桌面渲染：工作台等待、输出、暂停、续写、完成；沉浸课堂输出、完成和手动停止。脚本与实拍：artifacts/preview-1.2.0/motion/verify.mjs 及 test-xWZr60/。与 beta.1 共用测试数据，切换前退出旧测试版。未发布，语音留待后续。
+
+## 1.2.0-beta.3 · 本地试用（已接通）
+
+已将课堂分页和 MiniMax 朗读接入 dist/v1.2.0-beta.3/Parallax.exe。contracts/voice.ts 的可选能力由 Electron 桥实现，不依赖主模型。desktop/voice.ts 沿用 Classic src/grounding/tts_minimax.py 的 T2A v2 请求、分帧和终帧去重逻辑，独立 voice.json 保存语音参数和加密的密钥，不将 MP3 写到学习目录。接口与音色参考 https://platform.minimax.cn/docs/api-reference/speech-t2a-http 和 https://platform.minimax.cn/docs/faq/system-voice-id 。
+合同类型与 check:desktop 8 项通过。artifacts/preview-1.2.0/voice/ 下使用合成模型流、测试 MP3 和模拟 MiniMax 响应验证了真实 EXE 的试听、手动朗读、停止、缓存重播、课堂逐页、历史高亮与返回、表格定位。集成脚本最后一条停止测试原来只送到句号，仍等下一字确定引号边界，未开始播放；补充后续文字后 cancel.mjs 专项通过（test-gE6HLM）。未用实际账户发起计费请求，待用户在“语音设置”中保存并试听。无发布。
+
+## 1.2.0-beta.4 · 统一设置（本地试用）
+
+D 盘空间不足，打包脚本接受 --output，默认路径不变。本次 npm run build:release -- --output=%USERPROFILE%\Documents\Parallax-Preview，实包为该目录下 v1.2.0-beta.4/Parallax.exe。已在隔离目录验证真实窗口、模型设置保存、模拟语音试听和离页停播。实拍在同级「设置预览」。未发布。

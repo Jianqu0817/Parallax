@@ -24,6 +24,7 @@ export interface Turn {
   text: string;
   activity: Activity;
   customInstruction?: string;
+  materialPrompt?: boolean; // 自动组装的资料内容不是学生授予的文件路径
   /** 用户明确选择的本轮信号。未选择时由宿主结合活动和动作提供默认值。 */
   intent?: LearningInput["intent"];
   ownReasoning?: LearningInput["ownReasoning"];
@@ -35,7 +36,15 @@ export interface Turn {
 }
 
 // Antigravity 消费，Codex 实现。事件序号在每个 turnId 内从 1 单调递增。
+export interface ToolActivity {
+  id:string;
+  label:string;
+  state:"running"|"done"|"failed"|"declined";
+  detail?:string;
+  links?:{title:string;url:string}[];
+}
 export type TurnEvent = { turnId: string; seq: number } & (
+  | { type: "activity"; activity:ToolActivity }
   | { type: "context"; phase: "compacting" | "ready" }
   | { type: "delta"; text: string }
   | { type: "source"; anchor: Anchor }
@@ -63,10 +72,12 @@ export interface AssessmentRequest {
 export type ExitPolicy = "ask" | "continue" | "pause_on_exit";
 
 export interface WorkbenchHost extends Partial<LibraryHost>, Partial<LearningHost>, Partial<ResearchHost>, Partial<MemoryHost>, Partial<RC2Host> {
+  voice?: import('./voice.ts').VoiceHost;
   open(scope: Scope, conversationId?: string): Promise<{
     conversationId: string; access: Access; history: { turn: Turn; events: TurnEvent[] }[];
   }>;
   setAccess(conversationId: string, requested: Access): Promise<Access>;
+  openReference?(turnId:string,url:string):Promise<void>;
   resetLearningData?():Promise<void>;
   setExitPolicy?(policy: ExitPolicy):Promise<void>;
   run(turn: Turn): AsyncIterable<TurnEvent>;

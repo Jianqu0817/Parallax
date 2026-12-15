@@ -1,8 +1,11 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { SettingsButton } from './SettingsButton.tsx';
+import { ReadAloud, useClassroomVoice } from '../voice/VoiceControls.tsx';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { accessLabels } from '../../../contracts/rc2.ts';
 import {
   BookOpen,
-  Check,
+  ChevronLeft,
+  ChevronRight,
   Eye,
   EyeOff,
   FlaskConical,
@@ -11,7 +14,6 @@ import {
   LayoutGrid,
   Maximize2,
   Minimize2,
-  Moon,
   Presentation,
   Route as RouteIcon,
   Scale,
@@ -19,15 +21,16 @@ import {
   ShieldAlert,
   ShieldCheck,
   Square,
-  Sun,
   X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import { useWorkbenchStore } from '../state/WorkbenchContext.tsx';
-import type { ImmersiveTab, PaletteId, SceneId } from '../state/workbenchStore.ts';
+import type { ImmersiveTab } from '../state/workbenchStore.ts';
 import { BlackboardPanel } from './BlackboardPanel.tsx';
 import { BrandSpinner } from './BrandSpinner.tsx';
+import { ClassroomHistory } from './ClassroomHistory.tsx';
+import { dialogueBeats } from './dialogueBeats.ts';
 import { ConversationPanel } from './ConversationPanel.tsx';
 import { DiscussionButton } from './DiscussionButton.tsx';
 import { DialecticaPanel } from './DialecticaPanel.tsx';
@@ -38,20 +41,8 @@ import { PaperReader } from './PaperReader.tsx';
 import { ResearchPanel } from './ResearchPanel.tsx';
 import { RoadmapPanel } from './RoadmapPanel.tsx';
 import { XiaoZAvatar } from './XiaoZAvatar.tsx';
+import { useXiaoZCue } from './useXiaoZCue.ts';
 import { submitTextarea } from './shortcuts.ts';
-
-const SCENES: { id: SceneId; label: string }[] = [
-  { id: 'clean_white', label: '澄明净白' },
-  { id: 'seminar_day', label: '研讨日光' },
-  { id: 'study_warm', label: '暮色书房' },
-];
-
-const PALETTES: { id: PaletteId; label: string }[] = [
-  { id: 'clair', label: '澄明' },
-  { id: 'ether', label: '以太' },
-  { id: 'celadon', label: '月白' },
-  { id: 'twilight', label: '暮星' },
-];
 
 export function ImmersiveStage() {
   const host = useWorkbenchStore((s) => s.host);
@@ -64,8 +55,6 @@ export function ImmersiveStage() {
   const boardOrder = useWorkbenchStore((s) => s.boardOrder);
   const immersiveTab = useWorkbenchStore((s) => s.immersiveTab);
   const scene = useWorkbenchStore((s) => s.scene);
-  const theme = useWorkbenchStore((s) => s.theme);
-  const palette = useWorkbenchStore((s) => s.palette);
   const access = useWorkbenchStore((s) => s.access);
   const immersiveFraming = useWorkbenchStore((s) => s.immersiveFraming);
   const setImmersiveFraming = useWorkbenchStore((s) => s.setImmersiveFraming);
@@ -78,9 +67,6 @@ export function ImmersiveStage() {
 
   const setDisplayMode = useWorkbenchStore((s) => s.setDisplayMode);
   const setImmersiveTab = useWorkbenchStore((s) => s.setImmersiveTab);
-  const setScene = useWorkbenchStore((s) => s.setScene);
-  const setTheme = useWorkbenchStore((s) => s.setTheme);
-  const setPalette = useWorkbenchStore((s) => s.setPalette);
   const setSoloCleanView = useWorkbenchStore((s) => s.setSoloCleanView);
   const setDraftText = useWorkbenchStore((s) => s.setDraftText);
   const submitTurn = useWorkbenchStore((s) => s.submitTurn);
@@ -89,7 +75,9 @@ export function ImmersiveStage() {
   const requestAccess = useWorkbenchStore((s) => s.requestAccess);
 
   const [deskWidthPct, setDeskWidthPct] = useState(64);
-  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [history, setHistory] = useState<{ detail?: string; current?: string } | null>(null);
+  const [hintSeen, setHintSeen] = useState(false);
+  const [cursor, setCursor] = useState({ turnId: '', index: 0 });
   const [compactViewport, setCompactViewport] = useState(() =>
     typeof window !== 'undefined'
       ? window.innerWidth <= 960 || window.innerHeight <= 660
@@ -99,7 +87,34 @@ export function ImmersiveStage() {
   const userHidden = xiaoZMode === 'hidden';
   const showCast = !userHidden && !compactViewport;
   const latestTurn = turns[turns.length - 1] ?? null;
+  const cue = useXiaoZCue(latestTurn ?? undefined, activeTurnId);
   const compacting = latestTurn?.compacting && activeTurnId === latestTurn.turn.turnId;
+  const waiting = latestTurn?.status === 'awaiting_approval' && activeTurnId === latestTurn.turn.turnId;
+  const currentOperation = activeTurnId ? latestTurn?.activities.find((item) => item.state === 'running') : null;
+
+  const turnId = latestTurn?.turn.turnId;
+  const beats = useMemo(() => dialogueBeats(latestTurn?.text ?? '', !activeTurnId),
+    [latestTurn?.text, activeTurnId]);
+  const index = cursor.turnId === turnId ? Math.min(cursor.index, Math.max(0, beats.length - 1)) : 0;
+  const beat = beats[index];
+  const showText = !!beat && !waiting && !compacting && !currentOperation;
+  const canAdvance = showText && index + 1 < beats.length;
+  const line = showText && beat.complete && !beat.detail ? beat.text : undefined;
+  const endedEarly = latestTurn?.status === 'failed' || latestTurn?.status === 'cancelled';
+  useClassroomVoice(turnId, index, line, !!history || soloCleanView || endedEarly);
+  const move = (step: number) => {
+    if (turnId && showText && index + step >= 0 && index + step < beats.length) {
+      setHintSeen(true);
+      setCursor({ turnId, index: index + step });
+    }
+  };
+
+  useEffect(() => {
+    if (waiting) {
+      setHistory(null);
+      setSoloCleanView(false);
+    }
+  }, [waiting, setSoloCleanView]);
 
   useEffect(() => {
     const syncViewport = () => {
@@ -113,15 +128,19 @@ export function ImmersiveStage() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
+      if (history || document.querySelector('.px-modal-scrim, dialog[open]')) return;
       const inInput =
         target?.tagName === 'TEXTAREA' ||
         target?.tagName === 'INPUT' ||
         target?.tagName === 'SELECT';
-      if (e.key === 'Escape') {
+      if (!inInput && !soloCleanView && !e.altKey && !e.ctrlKey && !e.metaKey &&
+          !target?.closest('button, a, [contenteditable], [role="tab"], [role="slider"]') &&
+          [' ', 'ArrowRight', 'ArrowLeft'].includes(e.key)) {
+        e.preventDefault();
+        if (!e.repeat) move(e.key === 'ArrowLeft' ? -1 : 1);
+      } else if (e.key === 'Escape') {
         if (soloCleanView) {
           setSoloCleanView(false);
-        } else if (paletteOpen) {
-          setPaletteOpen(false);
         }
       } else if (!inInput && (e.key === 'h' || e.key === 'H')) {
         setSoloCleanView(!soloCleanView);
@@ -129,7 +148,7 @@ export function ImmersiveStage() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [soloCleanView, paletteOpen, setSoloCleanView]);
+  }, [soloCleanView, setSoloCleanView, history, index, turnId, showText, beats.length]);
 
   const startResize = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -163,21 +182,8 @@ export function ImmersiveStage() {
     ? immersiveTab
     : 'board';
 
-  const isQuietReading = effectiveImmersiveTab === 'reader' && !!source && !activeTurnId;
-  const avatarEmotion =
-    isQuietReading
-      ? 'neutral'
-      : latestTurn?.status === 'failed' || latestTurn?.status === 'cancelled'
-        ? 'empathetic'
-        : latestTurn?.status === 'awaiting_approval'
-          ? 'focused'
-          : latestTurn?.turn.action === 'compare'
-            ? 'curious'
-            : latestTurn?.status === 'streaming'
-              ? 'explaining'
-              : 'neutral';
   const avatarPointing =
-    !isQuietReading && boardOrder.length > 0 && effectiveImmersiveTab === 'board';
+    cue.emotion !== 'thinking' && boardOrder.length > 0 && effectiveImmersiveTab === 'board';
 
   const backdropUrl =
     scene === 'seminar_day'
@@ -197,6 +203,14 @@ export function ImmersiveStage() {
       data-solo={soloCleanView ? 'true' : undefined}
       style={{ '--vn-user-width': `${deskWidthPct}vw` } as CSSProperties}
       aria-label="沉浸式课堂"
+      onClick={event => {
+        if (!canAdvance || history || soloCleanView || !window.getSelection()?.isCollapsed) return;
+        const target = event.target as Element;
+        if (target.closest('button, input, textarea, a, select, form, nav, header, [role="separator"], .px-chalk-block')) return;
+        if (target.closest('.stage-desk__panel') && !target.closest('.px-board-wrap') &&
+            !target.matches('.stage-desk__panel')) return;
+        move(1);
+      }}
     >
       {!backdropUrl && <span className="lens-reflection" aria-hidden="true" />}
       {backdropUrl && (
@@ -249,9 +263,13 @@ export function ImmersiveStage() {
           </div>
 
           <div className="vn-hud__group vn-hud__group--right">
+            <button type="button" className="vn-hud__button vn-history-trigger" onClick={() => setHistory(beat?.detail ? { detail: beat.text } : { current: beat?.text })}>
+              <History size={15} />全局浏览
+            </button>
             <button
               type="button"
               className="vn-hud__button"
+              aria-label={access === 'read' ? '仅阅读' : access === 'full' ? '完全访问 · 收回' : '自主权限'}
               data-access={access}
               onClick={() => void requestAccess(access === 'full' ? 'autonomous' : access)}
               title={accessLabels[access]}
@@ -313,57 +331,6 @@ export function ImmersiveStage() {
               <Maximize2 size={14} />
             </button>
 
-            <button
-              type="button"
-              className="vn-hud__button"
-              onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
-              title="切换明暗模式"
-            >
-              {theme === 'light' ? <Moon size={14} /> : <Sun size={14} />}
-            </button>
-
-            <div style={{ position: 'relative' }}>
-              <button
-                type="button"
-                className="vn-hud__button"
-                aria-expanded={paletteOpen}
-                onClick={() => setPaletteOpen((v) => !v)}
-              >
-                <span>{SCENES.find((s) => s.id === scene)?.label}</span>
-              </button>
-              {paletteOpen && (
-                <div className="px-popover" style={{ right: 0 }}>
-                  <div className="px-popover__title">课堂场景</div>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    {SCENES.map((s) => (
-                      <button
-                        key={s.id}
-                        type="button"
-                        className={`px-btn ${scene === s.id ? 'px-btn--primary' : ''}`}
-                        onClick={() => setScene(s.id)}
-                      >
-                        {s.label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="px-popover__title">主题色板</div>
-                  <div className="stage-palettes" style={{ flexWrap: 'wrap' }}>
-                    {PALETTES.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        data-palette={p.id}
-                        aria-pressed={palette === p.id}
-                        onClick={() => setPalette(p.id)}
-                      >
-                        <i>{palette === p.id && <Check size={10} />}</i>
-                        <span>{p.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
           </div>
         </header>
       )}
@@ -433,32 +400,30 @@ export function ImmersiveStage() {
         <div className="vn-stage__cast" data-framing={immersiveFraming}>
           <XiaoZAvatar
             framing={immersiveFraming}
-            emotion={avatarEmotion}
+            {...cue}
             pose={avatarPointing ? 'point' : 'idle'}
             pointing={avatarPointing}
             closeup={immersiveFraming === 'half'}
-            speaking={!isQuietReading && !!activeTurnId}
-            question={!isQuietReading && latestTurn?.turn.action === 'compare'}
           />
         </div>
       )}
 
       {/* Bottom Dialogue & Ask Dock */}
       {!soloCleanView && (
-        <div className="vn-stage__dock">
-          <div className="vn-dock__line-row">
+        <div className="vn-stage__dock" data-advance={canAdvance || undefined}>
+          <div className="vn-dock__line-row" data-hint={canAdvance && !hintSeen || undefined}>
             <div className="vn-dock__meta">
               {!showCast && !userHidden && (
                 <div className="vn-dock__avatar">
-                  <XiaoZAvatar framing="avatar" emotion={avatarEmotion} />
+                  <XiaoZAvatar framing="avatar" emotion={cue.emotion} />
                 </div>
               )}
               <span className="vn-dock__speaker">◆ 小Z</span>
               <span className="vn-dock__emotion">
-                {activeTurnId
-                  ? compacting ? '整理中' : '讲解中'
-                  : latestTurn?.status === 'awaiting_approval'
-                    ? '等待确认'
+                {waiting
+                  ? '等待确认'
+                  : activeTurnId
+                    ? compacting ? '整理中' : currentOperation ? '操作中' : cue.speaking ? '讲解中' : '思考中'
                     : latestTurn?.status === 'cancelled'
                       ? '已中断'
                       : latestTurn?.status === 'failed'
@@ -469,12 +434,26 @@ export function ImmersiveStage() {
               </span>
             </div>
 
-            <div className="vn-dock__speech">
-              {compacting ? (
+            <div className="vn-dock__speech" key={turnId + ':' + index}>
+              {waiting && effectiveImmersiveTab === 'transcript' ? (
+                <span>请在上方核对操作内容，选择允许或拒绝。</span>
+              ) : waiting ? (
+                <button type="button" className="px-btn px-btn--primary"
+                  onClick={() => setImmersiveTab('transcript')}>查看并确认操作</button>
+              ) : currentOperation && effectiveImmersiveTab === 'transcript' ? (
+                <span>{currentOperation.label}</span>
+              ) : currentOperation ? (
+                <button type="button" className="px-cite-btn"
+                  onClick={() => setImmersiveTab('transcript')}>{currentOperation.label} · 查看进度</button>
+              ) : compacting ? (
                 <BrandSpinner size={15} label="正在整理前文，原对话仍可回看" />
               ) : latestTurn ? (
                 latestTurn.text ? (
-                  <MarkdownText source={latestTurn.text} inline />
+                  beat?.detail ? (
+                    <button type="button" className="px-cite-btn" onClick={() => setHistory({ detail: beat.text })}>
+                      <BookOpen size={16} />在全局浏览中查看{beat.detail}
+                    </button>
+                  ) : <MarkdownText source={beat?.text ?? ''} inline />
                 ) : activeTurnId ? (
                   <BrandSpinner size={15} label="正在梳理回答…" />
                 ) : latestTurn.endReason
@@ -488,6 +467,11 @@ export function ImmersiveStage() {
             </div>
 
             <div className="vn-dock__actions">
+              {latestTurn && <ReadAloud record={latestTurn} line={line ?? ''} />}
+              {effectiveImmersiveTab !== 'transcript' && latestTurn?.activities.some(item => item.links?.length) && (
+                <button type="button" className="px-cite-btn"
+                  onClick={() => setImmersiveTab('transcript')}>查看来源</button>
+              )}
               <DiscussionButton />
               {latestTurn?.sources[0] && (
                 <button
@@ -508,6 +492,18 @@ export function ImmersiveStage() {
                 <span>辨析</span>
               </button>
             </div>
+            {showText && beats.length > 1 && (
+              <div className="vn-pager">
+                <button type="button" aria-label="上一段" disabled={!index} onClick={() => move(-1)}>
+                  <ChevronLeft size={17} />
+                </button>
+                <span>{index + 1} / {beats.length}{activeTurnId ? '+' : ''}</span>
+                <button type="button" aria-label="下一段" title="点击空白处或按空格继续" disabled={!canAdvance}
+                  onClick={() => move(1)}>
+                  {canAdvance ? (hintSeen ? '继续' : '点空白继续') : activeTurnId ? '等待' : '读完'}<ChevronRight size={16} />
+                </button>
+              </div>
+            )}
           </div>
 
           <form
@@ -518,6 +514,7 @@ export function ImmersiveStage() {
               void submitTurn();
             }}
           >
+            <SettingsButton />
             {disableAutoRetrieval && (
               <button type="button" className="px-chip" aria-label="恢复自动检索资料"
                 onClick={() => setDisableAutoRetrieval(false)}>
@@ -558,6 +555,7 @@ export function ImmersiveStage() {
           </form>
         </div>
       )}
+      {history && <ClassroomHistory turns={turns} {...history} close={() => setHistory(null)} />}
     </section>
   );
 }

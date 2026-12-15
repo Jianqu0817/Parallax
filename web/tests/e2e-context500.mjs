@@ -69,7 +69,7 @@ try {
   const button = (name) => page.getByRole('button', { name, exact: true });
   const screenshot = (name) => page.screenshot({ path: join(out, name + '.png') });
   const openSettings = async () => {
-    await button('外观与偏好').click();
+    await button('设置').click();
     await button('模型配置').click();
     await page.locator('.px-profile-summary').waitFor();
   };
@@ -92,7 +92,7 @@ try {
   assert.equal(await limit.inputValue(), '8192');
   await preset.click();
   await button('保存配置').click();
-  await page.locator('.px-settings').waitFor({ state:'hidden' });
+  await page.getByRole('dialog', { name: '设置', exact: true }).waitFor({ state:'hidden' });
   assert.deepEqual(await page.evaluate(() => window.payload), {
     model:'GLM-5.3-Flash', api:'anthropic-messages', baseUrl:'https://example.invalid',
     contextWindow:500000, maxTokens:65536, contextProfile:'study-500k',
@@ -107,7 +107,7 @@ try {
   assert.equal(await limit.inputValue(), '');
   await limit.fill('6000');
   await button('保存配置').click();
-  await page.locator('.px-settings').waitFor({ state:'hidden' });
+  await page.getByRole('dialog', { name: '设置', exact: true }).waitFor({ state:'hidden' });
   assert.deepEqual(await page.evaluate(() => window.payload), {
     model:'another-model',api:'anthropic-messages',baseUrl:'https://example.invalid',maxTokens:6000
   });
@@ -143,9 +143,9 @@ try {
   assert.match(await page.locator('dialog dl').innerText(), /342,191[\s\S]*第 42 轮[\s\S]*65,536[\s\S]*341,980[\s\S]*126[\s\S]*stop/);
   await screenshot('04-discussion');
   await page.keyboard.press('Escape');
-  await button('外观与偏好').click();
+  await button('设置').click();
   await button('深海夜色').click();
-  await button('外观与偏好').click();
+  await button('关闭设置').click();
   await page.setViewportSize({ width:900, height:620 });
   await button('当前讨论').click();
   await edit.waitFor();

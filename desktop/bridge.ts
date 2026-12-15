@@ -8,7 +8,7 @@ export type WindowBridge = Omit<WorkbenchHost, "run"> & {
   run(turn: Turn): AsyncIterator<TurnEvent>;
 };
 
-export function bindHost(contents: WebContents, url: string, host: DesktopHost, resetLearningData: () => Promise<void>) {
+export function bindHost(contents: WebContents, url: string, host: DesktopHost, resetLearningData: () => Promise<void>, voice: NonNullable<WorkbenchHost["voice"]>) {
   let pending=0;
   function handle<Args extends unknown[]>(name: string, handler: (...args: Args) => unknown) {
     contents.ipc.handle(name, async (event, ...args: Args) => {
@@ -23,6 +23,10 @@ export function bindHost(contents: WebContents, url: string, host: DesktopHost, 
       finally { pending--; }
     });
   }
+  handle("voice:settings", voice.settings);
+  handle("voice:save", voice.save);
+  handle("voice:next", voice.next);
+  handle("voice:stop", voice.stop);
   handle("recent", host.recent.bind(host));
   handle("open", host.open.bind(host));
   handle("setAccess", host.setAccess.bind(host));
@@ -35,6 +39,7 @@ export function bindHost(contents: WebContents, url: string, host: DesktopHost, 
   handle("readPage", host.readPage.bind(host));
   handle("listConversations", host.listConversations.bind(host));
   handle("changeConversation", host.changeConversation.bind(host));
+  handle("openReference", host.openReference.bind(host));
   handle("resetLearningData", resetLearningData);
   handle("listSpaces", host.listSpaces.bind(host));
   handle("changeSpace", host.changeSpace.bind(host));
@@ -59,6 +64,7 @@ export function bindHost(contents: WebContents, url: string, host: DesktopHost, 
   handle("abilities", host.abilities.bind(host));
   handle("library", host.library.bind(host));
   handle("importSources", host.importSources.bind(host));
+  handle("ocrPage", host.ocrPage.bind(host));
   handle("pageView", host.pageView.bind(host));
   handle("selectRegion", host.selectRegion.bind(host));
   handle("searchSources", host.searchSources.bind(host));

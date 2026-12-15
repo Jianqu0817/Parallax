@@ -111,11 +111,11 @@ try{
   }
   await input().fill("比较 PolyKV 和 CSR 两篇论文的 KV Cache 压缩方案，能按精度损失直接排名吗？");
   await button("发送",page.locator(".px-composer")).click();
-  const citations=page.locator('[data-turn-status="completed"] .px-cite-btn');
+  const citations=page.locator('[data-turn-status="completed"] .px-msg-chips .px-cite-btn');
   await citations.nth(1).waitFor();
   // A completed message starts a smooth scroll. Observe it without moving the pointer or scrolling for the user.
   await page.waitForFunction(() => {
-    const buttons = [...document.querySelectorAll('[data-turn-status="completed"] .px-cite-btn')];
+    const buttons = [...document.querySelectorAll('[data-turn-status="completed"] .px-msg-chips .px-cite-btn')];
     const pane = document.querySelector(".px-chat-scroll")?.getBoundingClientRect();
     return pane && buttons.length > 1 && buttons.every(button => {
       const bounds = button.getBoundingClientRect();

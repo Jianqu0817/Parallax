@@ -1020,12 +1020,12 @@ async function run() {
     // ------------------------------------------------------------------
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.waitForTimeout(250);
-    await page.getByRole('button', { name: '外观与偏好' }).click();
+    await page.getByRole('button', { name: '设置', exact: true }).click();
     await page.getByRole('button', { name: '深海夜色' }).click();
     await page.waitForSelector('html[data-theme="dark"]', { timeout: 5000 });
     await page.getByLabel('减少动态效果').check();
     await page.waitForSelector('html[data-reduced-motion="true"]', { timeout: 5000 });
-    await page.getByRole('button', { name: '外观与偏好' }).click();
+    await page.getByRole('button', { name: '关闭设置', exact: true }).click();
 
     await page.getByRole('button', { name: '纯研究' }).click();
     await page.waitForSelector('.px-shell[data-display-mode="research"]', { timeout: 6000 });

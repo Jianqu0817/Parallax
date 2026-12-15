@@ -1,5 +1,6 @@
 import type { Scope } from '../../../contracts/v0.ts';
 
+export type SceneId = 'clean_white' | 'seminar_day' | 'study_warm';
 export type PaletteId = 'clair' | 'ether' | 'celadon' | 'twilight';
 export type ThemeMode = 'light' | 'dark';
 export type FontScaleId = 'sm' | 'md' | 'lg';
@@ -11,6 +12,7 @@ export const IMMERSIVE_FRAMING_VERSION = 4;
 
 export interface StoredPreferences {
   theme: ThemeMode;
+  scene: SceneId;
   palette: PaletteId;
   fontScale: FontScaleId;
   reducedMotion: boolean;
@@ -56,6 +58,7 @@ export function defaultPreferences(): StoredPreferences {
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   return {
     theme: 'light',
+    scene: 'clean_white',
     palette: 'clair',
     fontScale: 'md',
     reducedMotion: sysReduced,
@@ -164,6 +167,7 @@ export function loadPreferences(): StoredPreferences {
 
   return {
     theme,
+    scene: source.scene === 'seminar_day' || source.scene === 'study_warm' ? source.scene : 'clean_white',
     palette,
     fontScale,
     reducedMotion,

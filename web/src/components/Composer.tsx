@@ -384,7 +384,7 @@ export function Composer() {
                     cursor: 'pointer',
                   }}
                 >
-                  <span>关闭资料检索（仅使用选段，不查整页）</span>
+                  <span>仅使用选段，不查资料库、路径或网络</span>
                   <input
                     type="checkbox"
                     checked={disableAutoRetrieval}

@@ -331,9 +331,9 @@ async function run() {
       0,
       'Pure Research mode must hide XiaoZ completely',
     );
-    await page.getByRole('button', { name: '外观与偏好' }).click();
+    await page.getByRole('button', { name: '设置', exact: true }).click();
     await page.getByRole('button', { name: '深海夜色' }).click();
-    await page.getByRole('button', { name: '外观与偏好' }).click();
+    await page.getByRole('button', { name: '关闭设置', exact: true }).click();
     await page.getByRole('tab', { name: '记忆中心' }).click();
     await page.waitForSelector('[data-testid="memory-range-badge"]');
     await page.waitForTimeout(300);
@@ -345,9 +345,9 @@ async function run() {
     // 7. Narrow 820x720 Responsive Light Clair Mode
     // ------------------------------------------------------------------
     await page.getByRole('button', { name: '专注工作台' }).click();
-    await page.getByRole('button', { name: '外观与偏好' }).click();
+    await page.getByRole('button', { name: '设置', exact: true }).click();
     await page.getByRole('button', { name: '澄明浅色' }).click();
-    await page.getByRole('button', { name: '外观与偏好' }).click();
+    await page.getByRole('button', { name: '关闭设置', exact: true }).click();
     await page.setViewportSize({ width: 820, height: 720 });
     await page.getByRole('tab', { name: '原文阅读' }).click();
     await page.waitForTimeout(350);
@@ -359,18 +359,18 @@ async function run() {
     // 8. Ether Palette + Composer Mode Popover (1366x768)
     // ------------------------------------------------------------------
     await page.setViewportSize({ width: 1366, height: 768 });
-    await page.getByRole('button', { name: '外观与偏好' }).click();
-    await page.locator('.stage-palettes button[data-palette="ether"]').click();
-    await page.getByRole('button', { name: '外观与偏好' }).click();
+    await page.getByRole('button', { name: '设置', exact: true }).click();
+    await page.locator('dialog[open] button[data-palette="ether"]').click();
+    await page.getByRole('button', { name: '关闭设置', exact: true }).click();
     await page.getByRole('button', { name: '讨论方式' }).click();
     await page.waitForSelector('.px-mode-popover');
     await page.waitForTimeout(300);
     await assertNoHorizontalOverflow(page, 'ether-1366');
     await page.screenshot({ path: path.join(CLAIR_DIR, '08-palette-ether-1366.png') });
     await page.getByRole('button', { name: '收起讨论方式' }).click();
-    await page.getByRole('button', { name: '外观与偏好' }).click();
-    await page.locator('.stage-palettes button[data-palette="clair"]').click();
-    await page.getByRole('button', { name: '外观与偏好' }).click();
+    await page.getByRole('button', { name: '设置', exact: true }).click();
+    await page.locator('dialog[open] button[data-palette="clair"]').click();
+    await page.getByRole('button', { name: '关闭设置', exact: true }).click();
 
     // ------------------------------------------------------------------
     // Phase C: Round 2 RC2 Occlusion Hit-Tests, Spaces, Grant, Verify, ModelSettings
@@ -435,17 +435,17 @@ async function run() {
     await assertNoHorizontalOverflow(page, 'round2-spaces-library-1280');
     await page.screenshot({ path: path.join(ROUND2_DIR, '03-spaces-library-verify.png') });
 
-    // C4. Model Settings Modal (accessible via 外观与偏好 -> 模型配置 even at <= 1440px; hasKey shown, no plaintext key, changed URL warning)
-    await page.getByRole('button', { name: '外观与偏好' }).click();
+    // C4. Model settings (accessible via 设置 -> 模型配置 even at <= 1440px; hasKey shown, no plaintext key, changed URL warning)
+    await page.getByRole('button', { name: '设置', exact: true }).click();
     await page.getByRole('button', { name: '模型配置' }).click();
-    await page.waitForSelector('[aria-label="模型与 API 配置"]');
+    await page.getByRole('dialog', { name: '设置', exact: true }).getByRole('form', { name: '模型与 API 配置' }).waitFor();
     const keyVal = await page.getByLabel('API Key').inputValue();
-    assert.equal(keyVal, '', 'ModelSettingsModal must never echo saved apiKey');
+    assert.equal(keyVal, '', 'Model settings must never echo saved apiKey');
     await page.getByLabel('接口地址').fill('https://api.anthropic.com/v1');
     await page.waitForSelector('[role="note"]');
     await page.waitForTimeout(200);
     await page.screenshot({ path: path.join(ROUND2_DIR, '04-model-settings-modal.png') });
-    await page.getByRole('button', { name: '关闭模型配置' }).click();
+    await page.getByRole('button', { name: '关闭设置' }).click();
 
     // C5. 1280x820 Desktop Spacious View: Floating XiaoZ clear of bottom replies + 5-item UI controls
     await page.getByRole('button', { name: '新对话' }).click();

@@ -107,6 +107,10 @@ test("RC2 独立评估：教师板书与已给答案不算学生贡献，允许�
     {answer:{...answer,text:paraphrase},hints:"",teacherHints}).status,"insufficient");
   const newText = "若两个阶段并行两秒，十秒中有两秒重叠，故总用时八秒。";
   const own = {answer:{...answer,text:response + newText},hints:"",teacherHints};
+  const wrongSpan = grade({quote:response,contribution:"transfer"},own);
+  assert.equal(wrongSpan.status,"pending");
+  assert.equal(wrongSpan.quote,response);
+  assert.equal(wrongSpan.due,undefined);
   assert.equal(grade({quote:newText},own).status,"pending");
   const transfer = grade({quote:newText,contribution:"transfer",reason:"排除重叠部分。"},own);
   assert.equal(transfer.status,"supported");

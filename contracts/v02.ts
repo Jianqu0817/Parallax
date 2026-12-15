@@ -57,6 +57,7 @@ export interface LibraryHost {
   library(id: string): Promise<DocumentInfo[]>; // id = conversationId; includes previous revisions
   importSources(id: string, mode: "files" | "directory" | "refresh", grant?: "conversation" | "project" | "domain"): Promise<DocumentInfo[]>;
   pageView(id: string, ref: PageRef): Promise<PageView>;
+  ocrPage(id:string, ref:PageRef, language?:string):Promise<{text:string;language:string;engine:string}>;
   selectRegion(id: string, ref: PageRef, region: Region): Promise<Anchor>; // quote empty for image only
   searchSources(id: string, request: SearchInput): Promise<SearchResult>;
   paperCard(id: string, source: SourceRef, action: "read" | "initial" | "deep" | "correct" | "verify", correction?: string): Promise<PaperCard | null>;

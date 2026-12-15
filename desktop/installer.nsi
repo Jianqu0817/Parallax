@@ -34,7 +34,7 @@ VIAddVersionKey "LegalCopyright" "Parallax · Jianqu0817"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\app\Parallax.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "启动 Parallax"
 !define MUI_FINISHPAGE_TITLE "Parallax 已安装"
-!define MUI_FINISHPAGE_TEXT "现在可以从开始菜单打开视差。$\r$\n$\r$\n首次使用可直接阅读本地资料。要向小Z提问，请在「外观与偏好 → 模型配置」中设置模型。"
+!define MUI_FINISHPAGE_TEXT "现在可以从开始菜单打开视差。$\r$\n$\r$\n首次使用可直接阅读本地资料。要向小Z提问，请在左下角的「设置 → 模型配置」中设置模型。"
 !insertmacro MUI_PAGE_FINISH
 !define MUI_UNCONFIRMPAGE_TEXT_TOP "将移除 Parallax 程序与快捷方式。你的工作区、笔记、历史对话和模型设置将保留。请先从托盘完全退出应用。"
 !insertmacro MUI_UNPAGE_CONFIRM

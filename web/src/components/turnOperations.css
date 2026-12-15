@@ -1,0 +1,60 @@
+.px-ops {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  font-size: var(--text-ui-sm);
+  color: var(--color-ink-soft);
+  overflow-wrap: anywhere;
+}
+.px-op__line, .px-op__link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 7px;
+  border-radius: var(--radius-xs);
+}
+.px-op__line {
+  white-space: nowrap;
+  background: var(--color-surface);
+}
+.px-op > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.px-op[open] > summary svg { transform: rotate(90deg); }
+.px-op__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.px-op[open] .px-op__label { white-space: normal; }
+.px-op__state { font-weight: 600; }
+[data-state="running"] .px-op__state { color: var(--color-accent-ink); }
+[data-state="done"] .px-op__state { color: var(--color-success); }
+[data-state="failed"] .px-op__state, .px-op__error { color: var(--color-danger); }
+.px-op__detail {
+  max-height: 22vh;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  padding: 5px 7px;
+  line-height: 1.55;
+}
+.px-ops .px-approval-card .px-op__detail {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border-radius: var(--radius-xs);
+}
+.px-op__link {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  color: var(--color-accent-ink);
+  line-height: 1.45;
+}
+.px-op__link small {
+  display: block;
+  color: var(--color-ink-soft);
+}
+.px-op__link svg { flex: none; }
+.px-op__link:hover, .px-op > summary:hover { background: var(--color-accent-soft); }

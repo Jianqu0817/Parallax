@@ -81,7 +81,7 @@ function brandExecutable(path, iconPath) {
   const [group] = Resource.IconGroupEntry.fromEntries(res.entries);
   Resource.IconGroupEntry.replaceIconsForResource(res.entries, group.id, group.lang, icons);
   const [info] = Resource.VersionInfo.fromEntries(res.entries);
-  const numeric = productVersion.replace(/-rc\.?/, ".");
+  const numeric = productVersion.replace(/-(?:rc|beta)\.?/, ".");
   info.setFileVersion(numeric, group.lang);
   info.setProductVersion(numeric, group.lang);
   info.setStringValues({ lang: group.lang, codepage: 1200 }, {
@@ -112,14 +112,17 @@ function copyRuntime(outDir) {
 }
 
 if (import.meta.main) {
-  const destination = join(root, "dist", version ?? "Parallax");
+  const output = process.argv.find(arg => arg.startsWith("--output="))?.slice(9);
+  const dist = output ? resolve(output) : join(root, "dist");
+  const destination = join(dist, version ?? "Parallax");
   if (process.platform !== "win32" || process.arch !== "x64") throw new Error("需要 Windows x64");
   if (!existsSync(join(root, "dist", "math-worker", "math-worker.exe"))) {
     throw new Error("请先运行 pwsh -NoProfile -File services/math/build.ps1");
   }
   const workbench = process.argv.includes("--web") && join(root, "web", "src", "mount.tsx");
   if (release && !workbench) throw new Error("发布包必须包含工作台。");
-  const stage = mkdtempSync(join(root, "dist", "desktop-"));
+  mkdirSync(dist, { recursive: true });
+  const stage = mkdtempSync(join(dist, "desktop-"));
   try {
     await buildApp(join(stage, "resources", "app"), { workbench });
     copyRuntime(stage);

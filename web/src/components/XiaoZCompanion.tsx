@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { EyeOff, Maximize2, Minimize2, PanelBottomClose, RotateCcw } from 'lucide-react';
 import { useWorkbenchStore } from '../state/WorkbenchContext.tsx';
 import { XiaoZAvatar } from './XiaoZAvatar.tsx';
+import { useXiaoZCue } from './useXiaoZCue.ts';
 
 export type XiaoZResolvedForm = 'full' | 'half' | 'avatar' | 'hidden';
 
@@ -56,6 +57,7 @@ export function XiaoZCompanion({
   const readingCompanionForm = useWorkbenchStore((s) => s.readingCompanionForm);
   const turns = useWorkbenchStore((s) => s.turns);
   const activeTurnId = useWorkbenchStore((s) => s.activeTurnId);
+  const cue = useXiaoZCue(turns.at(-1), activeTurnId);
   const workspaceTab = useWorkbenchStore((s) => s.workspaceTab);
   const boardOrder = useWorkbenchStore((s) => s.boardOrder);
 
@@ -233,21 +235,8 @@ export function XiaoZCompanion({
     return null;
   }
 
-  const latestTurn = turns[turns.length - 1] ?? null;
-  const quietReading = isReadingDense && !activeTurnId;
-  const emotion = quietReading
-    ? 'neutral'
-    : latestTurn?.status === 'failed' || latestTurn?.status === 'cancelled'
-      ? 'empathetic'
-      : latestTurn?.status === 'awaiting_approval'
-        ? 'focused'
-        : latestTurn?.turn.action === 'compare'
-          ? 'curious'
-          : latestTurn?.status === 'streaming'
-            ? 'explaining'
-            : 'neutral';
   const isHalf = resolvedForm === 'half';
-  const pointing = !quietReading && boardOrder.length > 0 && workspaceTab === 'board';
+  const pointing = cue.emotion !== 'thinking' && boardOrder.length > 0 && workspaceTab === 'board';
 
   return (
     <aside
@@ -315,11 +304,9 @@ export function XiaoZCompanion({
         <XiaoZAvatar
           framing={isHalf ? 'half' : 'full'}
           closeup={isHalf}
-          emotion={emotion}
+          {...cue}
           pose={pointing ? 'point' : 'idle'}
           pointing={pointing}
-          speaking={!quietReading && !!activeTurnId}
-          question={!quietReading && latestTurn?.turn.action === 'compare'}
         />
       </div>
 

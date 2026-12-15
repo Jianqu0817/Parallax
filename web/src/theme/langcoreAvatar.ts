@@ -201,7 +201,8 @@ export class LangCoreClassroomDriver {
     const phase = this.speakingTime * 30;
     const silentSpeech = 0.34 * Math.abs(Math.sin(phase / 2)) * (0.82 + 0.18 * Math.cos(phase * 0.32));
     const opening = input.speaking ? silentSpeech : input.mouth * 0.85;
-    this.mouth += (opening - this.mouth) * approach(opening > this.mouth ? 30 : 18);
+    if (!input.speaking && !input.mouth) this.mouth = 0;
+    else this.mouth += (opening - this.mouth) * approach(opening > this.mouth ? 30 : 18);
 
     const { x, y, mouth, frame } = this;
     const reaction = Math.sin(Math.PI * Math.min(1, this.reactionTime / 0.58));

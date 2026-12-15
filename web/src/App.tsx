@@ -19,7 +19,7 @@ import { DialecticaPanel } from './components/DialecticaPanel.tsx';
 import { ImmersiveStage } from './components/ImmersiveStage.tsx';
 import { LibraryPanel } from './components/LibraryPanel.tsx';
 import { MemoryPanel } from './components/MemoryPanel.tsx';
-import { ModelSettingsModal } from './components/ModelSettingsModal.tsx';
+import { SettingsCenter } from './components/SettingsCenter.tsx';
 import { NotesPanel } from './components/NotesPanel.tsx';
 import { PaperReader } from './components/PaperReader.tsx';
 import { ResearchPanel } from './components/ResearchPanel.tsx';
@@ -29,6 +29,7 @@ import { TopBar } from './components/TopBar.tsx';
 import { XiaoZCompanion, type XiaoZResolvedForm } from './components/XiaoZCompanion.tsx';
 import { useWorkbenchStore } from './state/WorkbenchContext.tsx';
 import type { WorkspaceTab } from './state/workbenchStore.ts';
+import { VoiceProvider } from './voice/VoiceControls.tsx';
 import { MotionShell } from './theme/MotionShell.tsx';
 import './theme/tokens.css';
 import './theme/stage-palette.css';
@@ -157,7 +158,7 @@ export function App() {
   };
 
   return (
-    <MotionShell reducedMotion={reducedMotion}>
+    <VoiceProvider><MotionShell reducedMotion={reducedMotion}>
       {splashActive && splashMode && (
         <BrandSplash mode={splashMode} onComplete={dismissSplash} />
       )}
@@ -290,7 +291,7 @@ export function App() {
           />
         </div>
       )}
-      <ModelSettingsModal />
-    </MotionShell>
+      <SettingsCenter />
+    </MotionShell></VoiceProvider>
   );
 }

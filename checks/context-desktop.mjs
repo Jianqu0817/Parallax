@@ -67,7 +67,7 @@ async function launch() {
 }
 
 async function settings() {
-  await button("外观与偏好").click();
+  await button("设置").click();
   await button("模型配置").click();
   await page.locator(".px-profile-summary").waitFor();
   assert.equal(await page.getByLabel("接口地址").inputValue(), endpoint.baseUrl);
@@ -121,7 +121,7 @@ try {
   });
   await screenshot("01-apply");
   await button("保存配置").click();
-  await page.locator(".px-settings").waitFor({ state: "hidden" });
+  await page.getByRole("dialog", { name: "设置", exact: true }).waitFor({ state: "hidden" });
   const saved = JSON.parse(await readFile(modelFile, "utf8"));
   assert.equal(saved.baseUrl, endpoint.baseUrl);
   assert.equal(saved.contextProfile, "study-500k");
@@ -136,7 +136,7 @@ try {
   assert.equal(result.afterRestart.maxTokens, 65536);
   assert.match(result.afterRestart.label, /由服务端决定/);
   await screenshot("02-restart");
-  await button("关闭模型配置").click();
+  await button("关闭设置").click();
   assert.equal(endpoint.requests.length, 0);
   result.steps.push("profile persisted across app restart; no chat on setup");
 
@@ -168,7 +168,7 @@ try {
   assert.equal((await settings()).profileSelected, "学习与研究 · 500K");
   await button("学习与研究 · 1M").click();
   await button("保存配置").click();
-  await page.locator(".px-settings").waitFor({ state: "hidden" });
+  await page.getByRole("dialog", { name: "设置", exact: true }).waitFor({ state: "hidden" });
   const expanded = JSON.parse(await readFile(modelFile, "utf8"));
   assert.equal(expanded.baseUrl, endpoint.baseUrl);
   assert.equal(expanded.contextProfile, "study-1m");

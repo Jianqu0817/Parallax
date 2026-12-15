@@ -113,6 +113,28 @@ test("依据公开作答与提示，按能力去重、按范围查询；到期�
   assert.deepEqual(await learning.abilities(id, { dueOnly: true }), []);
 });
 
+test("紧邻教师答复与板书保留出处，不跨新选段、撤权或已撤回的记忆", async t => {
+  const { store, id } = await fixture(t);
+  const base = { conversationId: id, scope, activity: "teach_back", action: "ask" };
+  const source = { resourceId: "public", revision: "r1" };
+  store.begin({ ...base, turnId: "prior", text: "解释一下" });
+  store.record({ type: "delta", turnId: "prior", seq: 1, text: "两项是同时开始的。" });
+  store.record({ type: "board", turnId: "prior", seq: 2, blockId: "formula", markdown: "max(4, 3)" });
+  store.db.prepare("INSERT INTO context_turns(turn, entry, refs, memory_ids, temporary) VALUES(?,?,?,?,0)")
+    .run("prior", "prior", JSON.stringify([source]), '["memo"]');
+  const answer = { ...base, turnId: "attempt", text: "并行用时取较大值，故四秒。" };
+  store.begin(answer);
+  const view = { allows: ref => ref.revision === "r1", memories: new Set(["memo"]) };
+  const hints = (access, turn = answer) => store.teacherHints(turn, undefined, access);
+  assert.deepEqual(hints(view), [
+    { turnId: "prior", kind: "answer", text: "两项是同时开始的。" },
+    { turnId: "prior", kind: "board", text: "max(4, 3)" },
+  ]);
+  assert.deepEqual(hints({ ...view, allows: () => false }), []);
+  assert.deepEqual(hints({ ...view, memories: new Set() }), []);
+  assert.deepEqual(hints(view, { ...answer, selection: { ...source, page: 2, quote: "另一题" } }), []);
+});
+
 test("教师引文须对回同一条公开记录；定位失败保留学生原答，修正后可重新送评", async t => {
   const { store, id, learning, reopen } = await fixture(t);
   const base = { conversationId: id, scope, activity: "teach_back", action: "ask" };

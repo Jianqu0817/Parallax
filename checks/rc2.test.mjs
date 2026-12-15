@@ -185,7 +185,7 @@ test("对话连续性与话题切换：提供当前授权来源线索，按需�
     const r1=await ask(id,follow);
     assert.ok(r1.messages.includes(prior));
     assert.match(r1.messages,/上一轮涉及的当前授权资料.*Alpha\.md/);
-    assert.deepEqual(r1.req.tools.map(t=>t.function.name).sort(),["board","math_check","read_card","read_page","save_note","search_sources"]);
+    assert.deepEqual(r1.req.tools.map(t=>t.function.name).sort(),["board","math_check","read_card","read_page","read_web","save_note","search_sources","web_search"]);
     assert.ok(r1.events.some(e=>e.type==="source" && e.anchor.resourceId===docAlpha.resourceId && e.anchor.quote.includes("excludes queueing")));
   }
 
@@ -283,6 +283,44 @@ test("教师已给答案与板书独立送评，不泄露其他课堂内容",asy
   const evidence=JSON.parse(review.messages.at(-1).content[0].text);
   assert.deepEqual(evidence.teacherHints,["answer","board"].map(kind=>({kind,turnId:"hint",text:sentence})));
   assert.doesNotMatch(input,/课堂秘密|另一段无关内容|课堂追问/);
+});
+
+test("独立评估：换词复述能对回紧邻的口头讲解；学生补充说明不能冒充教师提示", async t => {
+  const explanation = "销售额等于售价乘以售出的件数。";
+  const paraphrase = "收入等于单价乘以销量。";
+  const own = "若单价翻倍、销量只剩四分之一，收入反而减半。";
+  const note = `老师没有告诉我“${own}”，这是我自己推出来的。`;
+  const f = await fixture(t, ({ count, text, end }) => {
+    if (count <= 2) {
+      text(count === 1 ? explanation : "本轮课堂评语不应参与评估。");
+    } else {
+      const repeat = count === 3;
+      text(JSON.stringify({
+        turnId: "student", ability: repeat ? "explain" : "derive",
+        quote: repeat ? paraphrase : own,
+        teacherRefs: [{ turnId: "prompt", kind: "answer", quote: explanation }],
+        kind: repeat ? "teacher" : "performance", contribution: repeat ? "repetition" : "transfer",
+        help: repeat ? "solution" : "none", verdict: repeat ? "insufficient" : "supported",
+        reason: repeat ? "只换了公式的措辞。" : "学生自行改变两个条件并计算净变化。",
+      }));
+    }
+    end();
+  });
+  await Array.fromAsync(f.ask("prompt", "讲讲收益", { customInstruction: "课堂偏好" }));
+  await Array.fromAsync(f.ask("student", paraphrase + own));
+  const request = { conversationId: f.conversationId, turnId: "student" };
+  const repeat = await f.host.assess({ ...request, goal: "独立说明收入公式" });
+  const transfer = await f.host.assess({ ...request, goal: "推算价格变化后的收入", ability: "derive", hints: note });
+  for (const review of f.requests.slice(2)) {
+    const evidence = JSON.parse(review.messages.at(-1).content[0].text);
+    assert.deepEqual(evidence.teacherHints, [{ turnId: "prompt", kind: "answer", text: explanation }]);
+    assert.doesNotMatch(JSON.stringify(evidence), /课堂偏好|本轮课堂评语|讲讲收益/);
+    assert.equal(review.tools?.length ?? 0, 0);
+  }
+  assert.equal(repeat.judgment.status, "insufficient");
+  assert.equal(transfer.judgment.status, "supported");
+  assert.equal(transfer.judgment.quote, own);
+  assert.match(transfer.judgment.reason, /教师答复（prompt）/);
 });
 
 test("配置不回显，零正文、部分正文、取消保留板书和文字分别还原",async t=>{

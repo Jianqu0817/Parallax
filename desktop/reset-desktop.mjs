@@ -41,7 +41,8 @@ async function launch() {
 }
 
 async function openReset() {
-  await button("外观与偏好").click();
+  await button("设置").click();
+  await button("学习数据").click();
   await button("清空学习记录").click();
 }
 
@@ -81,6 +82,8 @@ try {
   await field.fill("不要清空");
   assert.ok(await button("备份并清空").isDisabled());
   await button("取消").click();
+  await field.waitFor({ state: "hidden" });
+  await button("关闭设置").click();
   assert.equal(await page.evaluate(async () => (await window.parallax.listSpaces()).length), 1);
   await openReset();
   await field.fill("清空");

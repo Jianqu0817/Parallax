@@ -212,6 +212,7 @@ export class HistoryStore extends NavigationStore {
     const references=(turn:Turn)=>turn.selection ? [turn.selection,...turn.sources??[]] : turn.sources??[];
     const targets=references(answer);
     const hints:TeacherHint[]=[];
+    let adjacentReply: TeacherHint | undefined;
     let remaining=3000;
     for(const row of previous){
       const parent:Turn=JSON.parse(String(row.input));
@@ -238,19 +239,25 @@ export class HistoryStore extends NavigationStore {
       const sameExcerpt=answer.selection && parent.selection && answer.selection.resourceId===parent.selection.resourceId &&
         answer.selection.revision===parent.selection.revision && answer.selection.page===parent.selection.page &&
         !!answer.selection.quote && answer.selection.quote===parent.selection.quote;
+      // Keep a worked board and its explanation together. Without a board, use
+      // the adjacent public reply only if there was no more specific match.
+      const preceding = row === previous[0] && !task?.trim() && !answer.selection;
+      const wholeExchange = sameTask || sameExcerpt || (preceding && board.size > 0);
       for(const [kind,body] of [["answer",spoken],["board",[...board.values()].join("\n")]] as const){
+        if (!body.trim()) continue;
         const lines=body.split(/(?<=[。！？])|\n/u).filter(line=>line.trim());
-        // A worked step on the immediately preceding board can be used
-        // without repeating its wording. The evaluator decides its relevance.
-        const precedingBoard = row === previous[0] && kind === "board" && !task?.trim();
-        const relevant = sameTask || sameExcerpt || precedingBoard ? body :
+        const relevant = wholeExchange ? body :
           lines.filter(line=>related(line,answer.text) || related(line,task??"")).join("\n");
+        if (preceding && !relevant && kind === "answer") {
+          adjacentReply = { kind, turnId: parent.turnId, text: body.slice(0, 1500) };
+        }
         const text = relevant.slice(0,Math.min(1500,remaining));
         if(text) hints.push({kind,turnId:parent.turnId,text});
         remaining-=text.length;
       }
       if(!remaining) break;
     }
+    if (!hints.length && adjacentReply) hints.push(adjacentReply);
     return hints;
   }
 

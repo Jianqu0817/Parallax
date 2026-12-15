@@ -24,6 +24,7 @@ export interface StudyInput {
     dependencies:Dependencies;
   }>;
   trimmed():void;
+  usedPrivateContext?():void;
   failure?:string;
 }
 
@@ -257,6 +258,7 @@ export function createStudyContext(manager:SessionManager, input:StudyInput|unde
       if (history.checkpoint) seen.push(history.checkpoint.details);
       const refs=uniqueRefs(seen.flatMap(source=>source.refs));
       const memoryIds=[...new Set(seen.flatMap(source=>source.memoryIds))];
+      if (refs.length || memoryIds.length) input.usedPrivateContext?.();
       // Calibrate from the last accepted request, not the full local tool
       // result: a folded page may already be just a small receipt on the wire.
       let temporary=estimateText(prefix());

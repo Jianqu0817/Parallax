@@ -50,6 +50,7 @@ import {
 import type {
   ConversationEdit,
   ConversationItem,
+  DialecticaEntry,
   Space,
   SpaceEdit,
   WorkspaceState,
@@ -63,13 +64,15 @@ import {
   type ImmersiveFraming,
   type LayoutPreset,
   type PaletteId,
+  type SceneId,
   type ThemeMode,
   type XiaoZMode,
 } from './preferences.ts';
 
+export type SettingsPage = 'general' | 'model' | 'voice' | 'classroom' | 'data' | 'about';
 export type DisplayMode = 'focus' | 'immersive' | 'research';
 export type { FontScaleId, ImmersiveFraming, LayoutPreset, PaletteId, ThemeMode, XiaoZMode };
-export type SceneId = 'clean_white' | 'seminar_day' | 'study_warm';
+export type { SceneId };
 export type WorkspaceTab = 'library' | 'reader' | 'roadmap' | 'research' | 'memory' | 'board' | 'dialectica' | 'notes';
 export type ImmersiveTab = 'board' | 'reader' | 'library' | 'roadmap' | 'research' | 'memory' | 'dialectica' | 'transcript';
 
@@ -136,32 +139,9 @@ export interface ReaderHighlight {
   createdAt: number;
 }
 
-export interface DialecticaEvidence {
-  text: string;
-  anchor?: Anchor;
-}
-
-export interface DialecticaRevision {
-  text: string;
-  note: string;
-  at: number;
-}
-
-export interface DialecticaEntry {
-  id: string;
-  originalClaim: string;
-  createdAt: number;
-  relatedAnchor?: Anchor;
-  aiTurnId?: string;
-  aiJudgment: string;
-  consensus: string[];
-  disputedPremises: string[];
-  supportingEvidence: DialecticaEvidence[];
-  opposingEvidence: DialecticaEvidence[];
-  verificationQuestions: string[];
-  status: 'draft' | 'comparing' | 'open' | 'revised' | 'suspended';
-  revisions: DialecticaRevision[];
-}
+export type { DialecticaEntry };
+export type DialecticaEvidence = DialecticaEntry['supportingEvidence'][number];
+export type DialecticaRevision = DialecticaEntry['revisions'][number];
 
 export interface ConversationEntry {
   conversationId: string;
@@ -268,7 +248,7 @@ export interface WorkbenchState {
   focusedNoteId: string | null;
   spacesLoaded: boolean;
   spacesError: string | null;
-  modelSettingsOpen: boolean;
+  settingsPage: SettingsPage | null;
   disableAutoRetrieval: boolean;
 
   // Layout & appearance (preserved across mode switches)
@@ -281,7 +261,6 @@ export interface WorkbenchState {
   splashEnabled: boolean;
   splashActive: boolean;
   splashMode: 'full' | 'short' | null;
-  aboutOpen: boolean;
   scene: SceneId;
   sidebarCollapsed: boolean;
   splitRatio: number;
@@ -406,7 +385,6 @@ export interface WorkbenchState {
   setSplashEnabled: (enabled: boolean) => void;
   dismissSplash: () => void;
   replaySplash: (mode: 'full' | 'short') => void;
-  setAboutOpen: (open: boolean) => void;
   setScene: (scene: SceneId) => void;
   toggleSidebar: () => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
@@ -428,7 +406,7 @@ export interface WorkbenchState {
     noteId?: string,
   ) => Promise<void>;
   mutateSpace: (edit: SpaceEdit) => Promise<Space | null>;
-  setModelSettingsOpen: (open: boolean) => void;
+  setSettingsPage: (page: SettingsPage | null) => void;
   refreshModelInfo: () => Promise<void>;
   setDisableAutoRetrieval: (disable: boolean) => void;
   flushWorkspaceSave: (targetConversationId?: string, opts?: { throwOnError?: boolean }) => Promise<void>;
@@ -479,7 +457,7 @@ export interface WorkbenchState {
   runLibrarySearch: (query?: string, sources?: SourceRef[]) => Promise<void>;
   performPaperCardAction: (source: SourceRef, action: 'read' | 'initial' | 'deep' | 'correct' | 'verify', correction?: string) => Promise<void>;
 
-  submitTurn: (overrides?: Partial<Pick<Turn, 'text' | 'activity' | 'action' | 'selection' | 'customInstruction' | 'helpCeiling' | 'sources' | 'intent' | 'ownReasoning' | 'recall'>>) => Promise<TurnRecord | null>;
+  submitTurn: (overrides?: Partial<Pick<Turn, 'text' | 'activity' | 'action' | 'selection' | 'customInstruction' | 'helpCeiling' | 'sources' | 'intent' | 'ownReasoning' | 'recall' | 'materialPrompt'>>) => Promise<TurnRecord | null>;
   cancelActiveTurn: () => Promise<void>;
   decideApproval: (turnId: string, requestId: string, allow: boolean) => Promise<void>;
 
@@ -503,65 +481,22 @@ export interface WorkbenchState {
   dispatchMemoryAction: (action: MemoryAction) => Promise<void>;
   clearMemoryNotice: () => void;
 
-  createDialectica: (claim: string, anchor?: Anchor | null) => string;
+  createDialectica: (claim: string, anchor?: Anchor | null, origin?: DialecticaEntry['origin']) => string;
   setActiveDialectica: (id: string | null) => void;
   runDialecticaCompare: (id: string) => Promise<void>;
   addDialecticaRevision: (id: string, text: string, note: string) => void;
   setDialecticaStatus: (id: string, status: DialecticaEntry['status']) => void;
 }
 
-function parseDialecticaResponse(text: string, fallbackAnchor?: Anchor): {
-  aiJudgment: string;
-  consensus: string[];
-  disputedPremises: string[];
-  supportingEvidence: DialecticaEvidence[];
-  opposingEvidence: DialecticaEvidence[];
-  verificationQuestions: string[];
-} {
-  const sections = new Map<string, string[]>();
-  let current = 'judgment';
-  for (const rawLine of text.split(/\r?\n/)) {
-    const headingMatch = /^#{1,4}\s*(.+)$/.exec(rawLine.trim());
-    if (headingMatch) {
-      const h = headingMatch[1];
-      if (h.includes('共识')) current = 'consensus';
-      else if (h.includes('分歧')) current = 'disputed';
-      else if (h.includes('证据')) current = 'evidence';
-      else if (h.includes('验证')) current = 'verify';
-      else current = 'judgment';
-      continue;
-    }
-    const list = sections.get(current) ?? [];
-    list.push(rawLine);
-    sections.set(current, list);
-  }
-
-  const bullets = (key: string): string[] =>
-    (sections.get(key) ?? [])
-      .map((l) => l.trim().replace(/^[-*•\d.)]+\s*/, '').trim())
-      .filter(Boolean);
-
-  const evidenceLines = bullets('evidence');
-  const supporting: DialecticaEvidence[] = [];
-  const opposing: DialecticaEvidence[] = [];
-  for (const line of evidenceLines) {
-    if (line.includes('反对') || line.includes('反例')) {
-      opposing.push({ text: line.replace(/^\*\*[^*]+\*\*[:：]?\s*/, ''), anchor: fallbackAnchor });
-    } else {
-      supporting.push({ text: line.replace(/^\*\*[^*]+\*\*[:：]?\s*/, ''), anchor: fallbackAnchor });
-    }
-  }
-
-  const judgmentLines = (sections.get('judgment') ?? []).join('\n').trim();
-
-  return {
-    aiJudgment: judgmentLines || text.trim(),
-    consensus: bullets('consensus'),
-    disputedPremises: bullets('disputed'),
-    supportingEvidence: supporting,
-    opposingEvidence: opposing,
-    verificationQuestions: bullets('verify'),
-  };
+// 旧记录和摘录笔记没有来源字段。仅原样引用选段或旧版自动生成的框选标记可认作摘录。
+export function dialecticaOrigin(entry: Pick<DialecticaEntry, 'origin' | 'originalClaim' | 'relatedAnchor'>) {
+  if (entry.origin) return entry.origin;
+  const anchor = entry.relatedAnchor;
+  if (!anchor) return 'student';
+  const claim = entry.originalClaim.trim();
+  if (anchor.quote.trim()) return claim === anchor.quote.trim() ? 'excerpt' : 'student';
+  return claim === `第 ${anchor.page} 页框选区域` || claim === `第 ${anchor.page} 页图像区域标记`
+    ? 'excerpt' : 'student';
 }
 
 const VALID_WORKSPACE_TABS = new Set<WorkspaceTab>([
@@ -824,7 +759,7 @@ export function createWorkbenchStore(
     focusedNoteId: null,
     spacesLoaded: false,
     spacesError: null,
-    modelSettingsOpen: false,
+    settingsPage: null,
     disableAutoRetrieval: false,
 
     displayMode: 'focus',
@@ -836,8 +771,7 @@ export function createWorkbenchStore(
     splashEnabled: prefs.splashEnabled,
     splashActive: shouldShowSplash,
     splashMode: initialSplashMode,
-    aboutOpen: false,
-    scene: 'clean_white',
+    scene: prefs.scene,
     sidebarCollapsed: false,
     splitRatio: PRESET_SPLIT[initialPreset],
     layoutPreset: initialPreset,
@@ -985,8 +919,10 @@ export function createWorkbenchStore(
     replaySplash: (mode) => {
       set({ splashActive: true, splashMode: mode });
     },
-    setAboutOpen: (aboutOpen) => set({ aboutOpen }),
-    setScene: (scene) => set({ scene }),
+    setScene: (scene) => {
+      updateStoredPreferences({ scene });
+      set({ scene });
+    },
     toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
     setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
     setSplitRatio: (ratio) => set({ splitRatio: Math.max(0.32, Math.min(0.74, ratio)) }),
@@ -1020,7 +956,7 @@ export function createWorkbenchStore(
       set({ immersiveFraming, closeup });
     },
     setSoloCleanView: (soloCleanView) => set({ soloCleanView }),
-    setModelSettingsOpen: (modelSettingsOpen) => set({ modelSettingsOpen }),
+    setSettingsPage: (settingsPage) => set({ settingsPage }),
     setDisableAutoRetrieval: (disableAutoRetrieval) => {
       set({ disableAutoRetrieval });
       markWorkspaceDirty(['disableAutoRetrieval'], true);
@@ -2442,7 +2378,7 @@ export function createWorkbenchStore(
       const turnId = `t-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
       const activity = overrides?.activity ?? state.activity;
       const action = overrides?.action ?? state.composerAction;
-      const selection = overrides?.selection !== undefined ? overrides.selection : state.selectedAnchor ?? undefined;
+      const selection = overrides && 'selection' in overrides ? overrides.selection : state.selectedAnchor ?? undefined;
       const helpCeiling = overrides?.helpCeiling !== undefined ? overrides.helpCeiling : state.helpCeiling;
       const selected = state.selectedCompareSources.length ? state.selectedCompareSources : undefined;
       const sources = state.disableAutoRetrieval ? [] : overrides?.sources ?? selected;
@@ -2464,6 +2400,7 @@ export function createWorkbenchStore(
         ...(helpCeiling !== undefined ? { helpCeiling } : {}),
         ...(intent ? { intent } : {}),
         ...(ownReasoning ? { ownReasoning } : {}),
+        ...(overrides?.materialPrompt ? { materialPrompt: true } : {}),
         ...(selection ? { selection } : {}),
         ...(sources !== undefined ? { sources } : {}),
         ...(overrides?.recall ? { recall: overrides.recall } : {}),
@@ -2490,7 +2427,14 @@ export function createWorkbenchStore(
             const applied = applyTurnEvent(prev.turns[idx], event);
             if (applied.ignored) return prev;
             const nextTurns = prev.turns.slice();
-            nextTurns[idx] = applied.record;
+            const record = applied.record;
+            if (event.type === 'delta' && event.text.trim()) {
+              record.lastTextAt = performance.now();
+            } else if (event.type === 'approval' || event.type === 'activity' ||
+                       event.type === 'context' || event.type === 'end') {
+              record.lastTextAt = undefined;
+            }
+            nextTurns[idx] = record;
 
             let boardBlocks = prev.boardBlocks;
             let boardOrder = prev.boardOrder;
@@ -2942,14 +2886,22 @@ export function createWorkbenchStore(
 
     clearMemoryNotice: () => set({ memoryNotice: null }),
 
-    createDialectica(claim, anchor) {
-      const trimmed = claim.trim();
+    createDialectica(claim, anchor = get().selectedAnchor, origin) {
+      const relatedAnchor = anchor ?? undefined;
+      // “以此句进入辨析”也能选中先前自动生成的核对请求，不能把请求当成新的个人观点。
+      const fromExcerptTurn = !origin && relatedAnchor && get().turns.some(({ turn }) =>
+        turn.materialPrompt && turn.ownReasoning === 'not_shared' && turn.selection === relatedAnchor && turn.text === claim,
+      );
+      const trimmed = fromExcerptTurn
+        ? relatedAnchor.quote.trim() || `第 ${relatedAnchor.page} 页框选区域`
+        : claim.trim();
       const id = `dia-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
       const entry: DialecticaEntry = {
         id,
         originalClaim: trimmed,
         createdAt: Date.now(),
-        relatedAnchor: anchor ?? get().selectedAnchor ?? undefined,
+        relatedAnchor,
+        origin: fromExcerptTurn ? 'excerpt' : dialecticaOrigin({ origin, originalClaim: trimmed, relatedAnchor }),
         aiJudgment: '',
         consensus: [],
         disputedPremises: [],
@@ -2984,12 +2936,28 @@ export function createWorkbenchStore(
         ),
       }));
 
+      const revision = entry.revisions.at(-1);
+      const excerpt = dialecticaOrigin(entry) === 'excerpt';
+      const onlyMaterial = excerpt && !revision;
+      let text = entry.originalClaim;
+      if (revision) {
+        text = revision.text;
+        const basis = excerpt && entry.revisions.length === 1 ? '判断依据' : '改判依据';
+        if (revision.note) text += `\n\n${basis}：${revision.note}`;
+      } else if (excerpt) {
+        // 原句随 selection 单独传入，避免资料内容混进学生的请求和可执行指令。
+        text = '请独立辨析这段待核原文。';
+      }
       const turnResult = await get().submitTurn({
-        text: entry.originalClaim,
+        text,
         activity: 'debate',
         action: 'compare',
-        intent: 'review',
-        ownReasoning: 'shared',
+        intent: onlyMaterial ? 'direct' : 'review',
+        ownReasoning: onlyMaterial ? 'not_shared' : 'shared',
+        ...(excerpt ? { materialPrompt: true } : {}),
+        customInstruction: onlyMaterial
+          ? '核对选段，不把摘录当作我的观点。请解释证据能说明什么、有哪些局限。'
+          : '以本次陈述为准，独立判断，说明每项证据支持或质疑什么、有哪些局限。',
         selection: entry.relatedAnchor,
       });
 
@@ -3022,24 +2990,14 @@ export function createWorkbenchStore(
         return;
       }
 
-      const parsed = parseDialecticaResponse(
-        turnResult.text,
-        turnResult.sources[0],
-      );
-
       set((prev) => ({
         dialecticaItems: prev.dialecticaItems.map((item) =>
           item.id === id
             ? {
                 ...item,
                 aiTurnId: turnResult.turn.turnId,
-                aiJudgment: parsed.aiJudgment,
-                consensus: parsed.consensus,
-                disputedPremises: parsed.disputedPremises,
-                supportingEvidence: parsed.supportingEvidence,
-                opposingEvidence: parsed.opposingEvidence,
-                verificationQuestions: parsed.verificationQuestions,
-                status: 'open',
+                aiJudgment: turnResult.text,
+                status: item.revisions.length === entry.revisions.length ? 'open' : 'revised',
               }
             : item,
         ),

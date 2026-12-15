@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { type RenderOptions } from './langcore-upstream/types/live2d.ts';
 import { subscribeStageFocus } from './live2dBridge';
 import {
@@ -53,7 +53,7 @@ export default function LangCoreAvatarEngine({
   const cue = useRef({ expression: face, pointing, closeup, speaking, beat, question });
   const wake = useRef<() => void>(undefined);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     cue.current = { expression: face, pointing, closeup, speaking, beat, question };
     wake.current?.();
   }, [face, pointing, closeup, speaking, beat, question]);

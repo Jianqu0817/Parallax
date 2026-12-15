@@ -140,25 +140,25 @@ async function run() {
     await page.waitForTimeout(900);
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '04-immersive-classroom-1920.png') });
 
-    // 6. Switch to Pure Research mode + dark theme + jade palette at 1366x768
+    // 6. Switch to Pure Research mode + dark theme + celadon palette at 1366x768
     await page.getByRole('button', { name: '纯研究' }).click();
     await page.waitForSelector('.px-shell[data-display-mode="research"]');
     assert.equal(await page.locator('[data-persona="zhipu_xiaoz"]').count(), 0, 'Research mode hides avatar');
     await page.setViewportSize({ width: 1366, height: 768 });
-    await page.getByLabel('外观与演示控制').click();
-    await page.getByRole('button', { name: '曜石夜蓝' }).click();
-    await page.locator('.stage-palettes button[data-palette="jade"]').click();
-    await page.getByLabel('外观与演示控制').click();
+    await page.getByRole('button', { name: '设置', exact: true }).click();
+    await page.getByRole('button', { name: '深海夜色' }).click();
+    await page.locator('dialog[open] button[data-palette="celadon"]').click();
+    await page.getByRole('button', { name: '关闭设置', exact: true }).click();
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '05-research-mode-dark-1366.png') });
 
-    // 7. Switch back to light/classic/focus at narrow 820x720 and test approval + deny + permission deny
+    // 7. Switch back to light/clair/focus at narrow 820x720 and test approval + deny + permission deny
     await page.getByRole('button', { name: '专注工作台' }).click();
-    await page.getByLabel('外观与演示控制').click();
-    await page.getByRole('button', { name: '浅雾白' }).click();
-    await page.locator('.stage-palettes button[data-palette="classic"]').click();
+    await page.getByRole('button', { name: '设置', exact: true }).click();
+    await page.getByRole('button', { name: '澄明浅色' }).click();
+    await page.locator('dialog[open] button[data-palette="clair"]').click();
     await page.getByLabel('演示异常状态').selectOption('approval');
-    await page.getByLabel('外观与演示控制').click();
+    await page.getByRole('button', { name: '关闭设置', exact: true }).click();
 
     await page.setViewportSize({ width: 820, height: 720 });
     await page.getByLabel('输入问题或自己的判断').fill('请帮我把对照实验参数写入记录');
@@ -174,25 +174,25 @@ async function run() {
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '06-states-approval-narrow-820.png') });
 
     // Verify permission elevation denial & tool failure & source unavailable
-    await page.getByLabel('外观与演示控制').click();
+    await page.getByRole('button', { name: '设置', exact: true }).click();
     await page.getByLabel('演示异常状态').selectOption('deny_elevation');
-    await page.getByLabel('外观与演示控制').click();
+    await page.getByRole('button', { name: '关闭设置', exact: true }).click();
     await page.locator('.px-access-btn').click();
     await page.getByRole('menuitemradio', { name: /完全访问/ }).click();
     await page.waitForSelector('.px-banner');
     assert.match(await page.locator('.px-banner').innerText(), /宿主未授予/);
 
-    await page.getByLabel('外观与演示控制').click();
+    await page.getByRole('button', { name: '设置', exact: true }).click();
     await page.getByLabel('演示异常状态').selectOption('tool_failure');
-    await page.getByLabel('外观与演示控制').click();
+    await page.getByRole('button', { name: '关闭设置', exact: true }).click();
     await page.getByLabel('输入问题或自己的判断').fill('请运行受控验算');
     await page.getByRole('button', { name: '发送' }).click();
     await page.waitForSelector('.px-msg-ai[data-turn-status="failed"]', { timeout: 10000 });
     assert.ok((await page.locator('.px-msg-ai[data-turn-status="failed"]').last().innerText()).includes('工具执行失败'));
 
-    await page.getByLabel('外观与演示控制').click();
+    await page.getByRole('button', { name: '设置', exact: true }).click();
     await page.getByLabel('演示异常状态').selectOption('source_unavailable');
-    await page.getByLabel('外观与演示控制').click();
+    await page.getByRole('button', { name: '关闭设置', exact: true }).click();
     await page.getByRole('tab', { name: '原文阅读' }).click();
     await page.getByRole('button', { name: '下一页' }).click();
     await page.waitForSelector('.px-error-box');

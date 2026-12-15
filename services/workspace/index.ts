@@ -155,6 +155,11 @@ export class Workspace {
     return { title: snapshot.title, text: snapshot.pages[page - 1], pdf: snapshot.pdf };
   }
 
+  // Unlike readPage, an empty text layer is a valid result for OCR.
+  async pageText(conversationId:string, ref:PageRef) {
+    return (await this.#page(ref,conversationId)).text;
+  }
+
   async readPage(resourceId: string, revision: string, page: number, conversationId?:string): Promise<string> {
     const { text } = await this.#page({ resourceId, revision, page }, conversationId??legacyReader);
     if (!text.trim()) throw new Error(`第 ${page} 页没有可提取的文字。`);

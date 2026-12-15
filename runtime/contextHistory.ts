@@ -42,7 +42,7 @@ export function publicText(message:AgentMessage):string {
   return message.content.flatMap(block => block.type === "text" ? [block.text] : []).join("\n");
 }
 
-export const researchTools = new Set(["read_card","read_page","search_sources"]);
+export const researchTools = new Set(["read_card","read_page","search_sources","list_files","read_file","web_search","read_web"]);
 
 // Older Parallax builds did not persist a link between the Pi user entry and
 // its workbench turn. Source tool receipts themselves carry versioned anchors.

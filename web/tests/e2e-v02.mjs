@@ -87,9 +87,9 @@ async function run() {
 
     // 3. Narrow 820x720 + restricted gap & failed scanned PDF view
     await page.setViewportSize({ width: 820, height: 720 });
-    await page.getByLabel('外观与演示控制').click();
+    await page.getByRole('button', { name: '设置', exact: true }).click();
     await page.getByLabel('演示异常状态').selectOption('source_unavailable');
-    await page.getByLabel('外观与演示控制').click();
+    await page.getByRole('button', { name: '关闭设置', exact: true }).click();
     await page.getByRole('tab', { name: /资料库/ }).click();
     await page.getByRole('button', { name: '检索并比较' }).click();
     await page.waitForSelector('.px-gap-box');

@@ -1,3 +1,4 @@
+import { ReadAloud } from '../voice/VoiceControls.tsx';
 import { ABILITY_LABEL, EVIDENCE_STATUS_LABEL } from './assessmentLabels.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { Ability } from '../../../contracts/v03.ts';
@@ -15,6 +16,7 @@ import {
 import { useWorkbenchStore } from '../state/WorkbenchContext.tsx';
 import { BrandSpinner } from './BrandSpinner.tsx';
 import { MarkdownText } from './MarkdownText.tsx';
+import { TurnOperations } from './TurnOperations.tsx';
 import { XiaoZAvatar } from './XiaoZAvatar.tsx';
 
 const STATUS_LABEL: Record<string, string> = {
@@ -50,7 +52,6 @@ export function ConversationPanel() {
 
   const jumpToCitation = useWorkbenchStore((s) => s.jumpToCitation);
   const setWorkspaceTab = useWorkbenchStore((s) => s.setWorkspaceTab);
-  const decideApproval = useWorkbenchStore((s) => s.decideApproval);
   const createDialectica = useWorkbenchStore((s) => s.createDialectica);
   const runDialecticaCompare = useWorkbenchStore((s) => s.runDialecticaCompare);
   const openAssessmentEditor = useWorkbenchStore((s) => s.openAssessmentEditor);
@@ -62,6 +63,7 @@ export function ConversationPanel() {
   const [abilityDraft, setAbilityDraft] = useState<Ability>('explain');
 
   const endRef = useRef<HTMLDivElement>(null);
+  const latest = turns.at(-1);
   const hideAvatar = displayMode === 'research';
   const canAssess = typeof host.assess === 'function';
 
@@ -81,7 +83,7 @@ export function ConversationPanel() {
     if (turns.length > 0) {
       endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
     }
-  }, [turns.length, turns[turns.length - 1]?.text.length, turns[turns.length - 1]?.status]);
+  }, [turns.length, latest?.text.length, latest?.status, latest?.activities.length, latest?.approvals.length]);
 
   if (turns.length === 0) {
     if (!source) {
@@ -124,8 +126,11 @@ export function ConversationPanel() {
   return (
     <div className="px-chat-scroll">
       {turns.map((item) => {
-        const { turn, status, text, sources, boardIds, approvals, endReason, error } = item;
-        const compacting = item.compacting && activeTurnId === turn.turnId;
+        const { turn, text, sources, boardIds, endReason, error } = item;
+        const live = activeTurnId === turn.turnId;
+        const status = !live && (item.status === 'streaming' || item.status === 'awaiting_approval')
+          ? 'cancelled' : item.status;
+        const compacting = item.compacting && live;
         const assessment = assessmentsByTurn[turn.turnId];
         const isEditingAssess = assessmentEditorTurnId === turn.turnId;
         const turnReadyForAssess = status !== 'streaming' && status !== 'awaiting_approval';
@@ -305,6 +310,7 @@ export function ConversationPanel() {
                     </div>
                   )}
                   <span>{hideAvatar ? '研究助手' : '小Z'}</span>
+                  <ReadAloud record={item} />
                 </div>
 
                 <span className="px-status-chip" data-status={status}>
@@ -320,7 +326,7 @@ export function ConversationPanel() {
                 <div className="px-msg-ai__body">
                   <MarkdownText source={text} links="desktop" />
                 </div>
-              ) : status === 'streaming' && !compacting ? (
+              ) : status === 'streaming' && !compacting && !item.activities.some(a => a.state === 'running') ? (
                 <BrandSpinner size={16} label="小Z 正在梳理…" />
               ) : status === 'completed' ? (
                 <div style={{ fontSize: 12.5, color: 'var(--color-ink-muted)' }}>
@@ -330,55 +336,7 @@ export function ConversationPanel() {
 
               {compacting && <BrandSpinner size={16} label="正在整理前文，原对话仍可回看" />}
 
-              {approvals.map((app) => (
-                <div key={app.requestId} className="px-approval-card" role="region" aria-label="授权确认">
-                  <div>
-                    <strong>需要你的确认：</strong>
-                    {app.operation}
-                  </div>
-                  <div style={{ fontSize: 12, color: 'var(--color-ink-soft)' }}>
-                    涉及对象：<code>{app.target}</code>
-                  </div>
-                  <div className="px-approval-card__actions">
-                    {app.status === 'pending' ? (
-                      status === 'completed' || status === 'cancelled' || status === 'failed' ? (
-                        <span style={{ color: 'var(--color-ink-muted)', fontWeight: 500 }}>
-                          本轮已结束，确认已关闭
-                        </span>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            className="px-btn px-btn--primary"
-                            onClick={() => void decideApproval(turn.turnId, app.requestId, true)}
-                          >
-                            允许本次操作
-                          </button>
-                          <button
-                            type="button"
-                            className="px-btn px-btn--danger"
-                            onClick={() => void decideApproval(turn.turnId, app.requestId, false)}
-                          >
-                            拒绝
-                          </button>
-                        </>
-                      )
-                    ) : app.status === 'deciding' ? (
-                      <BrandSpinner size={14} label="正在提交你的决定…" />
-                    ) : app.status === 'allowed' ? (
-                      <span style={{ color: 'var(--color-success)', fontWeight: 600 }}>已允许本次操作</span>
-                    ) : app.status === 'denied' ? (
-                      <span style={{ color: 'var(--color-danger)', fontWeight: 600 }}>
-                        已拒绝该操作（仅影响本次操作执行，不影响讨论、观点表达与能力评估）
-                      </span>
-                    ) : (
-                      <span style={{ color: 'var(--color-danger)', fontWeight: 600 }}>
-                        操作确认回执异常（并非对你思考或作答的评价）：{app.error}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))}
+              <TurnOperations record={item} live={live} />
 
               {(sources.length > 0 || boardIds.length > 0) && (
                 <div className="px-msg-chips">
@@ -416,7 +374,7 @@ export function ConversationPanel() {
                 >
                   {error ||
                     endReason ||
-                    (status === 'cancelled' ? '生成已由你中止，已保留现有输出。' : '本次回复未能完成。')}
+                    (status === 'cancelled' ? '回复已中断，已保留现有输出。' : '本次回复未能完成。')}
                 </div>
               )}
             </div>

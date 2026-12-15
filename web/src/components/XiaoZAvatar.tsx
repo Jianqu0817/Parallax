@@ -116,6 +116,7 @@ export function XiaoZAvatar({
       data-rig={langcoreModel && liveReady ? 'langcore' : 'sprite'}
       data-persona="zhipu_xiaoz"
       data-emotion={emotion}
+      data-speaking={speaking}
       data-pose={pointing ? 'point' : pose}
     >
       {(isAvatar || !liveReady) && (

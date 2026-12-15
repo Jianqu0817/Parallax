@@ -227,6 +227,67 @@ test('RC2 reverify (1b): student agency applyQuickStance and submitTurn intent/o
   assert.equal(diaTurn.intent, 'review');
   assert.equal(diaTurn.ownReasoning, 'shared');
 
+  store.getState().addDialecticaRevision(diaId, '排序改变时才可能有收益', '首个反例');
+  store.getState().addDialecticaRevision(diaId, '仅按排序调度时，改进预测不保证按时交付率上升', '前后顺序完全相同');
+  await store.getState().runDialecticaCompare(diaId);
+  const revised = recordedTurns.at(-1);
+  assert.equal(revised.text, '仅按排序调度时，改进预测不保证按时交付率上升\n\n改判依据：前后顺序完全相同');
+  assert.equal(revised.ownReasoning, 'shared');
+  assert.equal(revised.materialPrompt, undefined);
+  assert.equal(store.getState().dialecticaItems[0].originalClaim, diaTurn.text);
+  assert.equal(store.getState().dialecticaItems[0].revisions.length, 2);
+
+  store.getState().disposeStore();
+});
+
+test('辨析摘录与个人判断分开，原答和逐条来源不由前端分类或配对', async () => {
+  setupMockStorage();
+  const quote = { resourceId: 'a', revision: 'r1', page: 3, quote: '计时从开始计算起算。' };
+  const other = { resourceId: 'b', revision: 'r2', page: 9, quote: '总时间含等待。' };
+  const answer = '### 证据\n- 不支持。\n- 未发现反例，也不说明两篇可比。';
+  const host = {
+    ...createDemoHost({ chunkDelayMs: 0 }),
+    async *run({ turnId }) {
+      yield { turnId, seq: 1, type: 'delta', text: answer };
+      yield { turnId, seq: 2, type: 'source', anchor: other };
+      yield { turnId, seq: 3, type: 'source', anchor: quote };
+      yield { turnId, seq: 4, type: 'end', status: 'completed' };
+    },
+  };
+  const store = createWorkbenchStore(host);
+  await store.getState().openConversation({ kind: 'free' }, 'dialectica-excerpt');
+  const id = store.getState().createDialectica(quote.quote, quote, 'excerpt');
+  await store.getState().runDialecticaCompare(id);
+  const entry = store.getState().dialecticaItems[0];
+  const record = store.getState().turns.find(item => item.turn.turnId === entry.aiTurnId);
+  assert.equal(record.turn.ownReasoning, 'not_shared');
+  assert.equal(record.turn.materialPrompt, true);
+  assert.match(record.turn.text, /待核原文/);
+  assert.ok(!record.turn.text.includes(quote.quote));
+  assert.deepEqual(record.turn.selection, quote);
+  assert.equal(entry.aiJudgment, answer);
+  assert.deepEqual(entry.supportingEvidence, []);
+  assert.deepEqual(entry.opposingEvidence, []);
+  assert.deepEqual(record.sources, [other, quote]);
+  store.getState().createDialectica(record.turn.text, record.turn.selection);
+  assert.equal(store.getState().dialecticaItems[0].origin, 'excerpt');
+  assert.equal(store.getState().dialecticaItems[0].originalClaim, quote.quote);
+
+  // 无来源字段的旧版摘录仍按资料处理，重跑不得覆盖既有分栏和自己的修订。
+  const legacy = { ...entry, origin: undefined, disputedPremises: ['旧记录'] };
+  store.setState({ dialecticaItems: [legacy] });
+  await store.getState().runDialecticaCompare(id);
+  assert.equal(store.getState().turns.at(-1).turn.ownReasoning, 'not_shared');
+  store.getState().addDialecticaRevision(id, '我认为不能直接比较。', '两者计时范围不同');
+  await store.getState().runDialecticaCompare(id);
+  const updated = store.getState().turns.at(-1).turn;
+  assert.equal(updated.ownReasoning, 'shared');
+  assert.equal(updated.materialPrompt, true);
+  assert.equal(updated.text, '我认为不能直接比较。\n\n判断依据：两者计时范围不同');
+  assert.deepEqual(store.getState().dialecticaItems[0].disputedPremises, ['旧记录']);
+  const own = store.getState().createDialectica(quote.quote, quote, 'student');
+  await store.getState().runDialecticaCompare(own);
+  assert.equal(store.getState().turns.at(-1).turn.ownReasoning, 'shared');
   store.getState().disposeStore();
 });
 

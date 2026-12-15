@@ -362,6 +362,19 @@ test('4e. speaking=true produces ParamMouthOpenY > 0 vs 0 when idle', () => {
   assert.ok(maxSpeakingMouth > 0.1, `Expected ParamMouthOpenY > 0 when speaking, got ${maxSpeakingMouth}`);
 });
 
+test('text stops on the first silent frame, including a pause for thought', () => {
+  const driver = new LangCoreClassroomDriver();
+  for (const expression of ['thinking', 'neutral']) {
+    const talking = driver.step(1 / 60, makeIdleInput({ speaking: true }), false);
+    assert.ok(talking.ParamMouthOpenY > 0);
+    for (let i = 0; i < 90; i++) {
+      const silent = driver.step(1 / 60, makeIdleInput({ expression }), false);
+      assert.equal(silent.ParamMouthOpenY, 0);
+      assert.equal(Math.abs(silent.ParamMouthFunnel), 0);
+    }
+  }
+});
+
 test('4f. closeupView(800, 900, 760) vs LANGCORE_VIEW produces significantly higher zoom and distinct panY', () => {
   const closeup = closeupView(800, 900, 760);
 

@@ -100,7 +100,7 @@ test("自主查证：已选两篇真实 PDF 在简问、自然改写、调换顺
     const firstReq = res.requests[0];
     checkFirstEvidence(firstReq);
     assert.match(firstReq.messages[0].content, /read_card.*search_sources.*read_page/);
-    assert.deepEqual(firstReq.tools.map(t => t.function.name).sort(), ["board", "math_check", "read_card", "read_page", "save_note", "search_sources"]);
+    assert.deepEqual(firstReq.tools.map(t => t.function.name).sort(), ["board", "math_check", "read_card", "read_page", "read_web", "save_note", "search_sources", "web_search"]);
 
     // User context clearly lists both selected versions.
     const userMsg = JSON.stringify(firstReq.messages.at(-1));

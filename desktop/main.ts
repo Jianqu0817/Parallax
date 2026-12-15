@@ -1,10 +1,11 @@
-import { app, BrowserWindow, dialog, Menu, net, Notification, protocol, session, Tray } from "electron";
+import { app, shell, BrowserWindow, dialog, Menu, net, Notification, protocol, session, safeStorage, Tray } from "electron";
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { release } from "node:os";
 import { pathToFileURL } from "node:url";
 import type { ExitPolicy } from "../contracts/v0.ts";
 import type { createHost } from "../runtime/index.ts";
+import { createVoice } from "./voice.ts";
 import { bindHost } from "./bridge.ts";
 import { archiveLearningData, recoverInterruptedReset } from "./reset.ts";
 
@@ -15,13 +16,14 @@ interface HostModule {
 
 const origin = "parallax://app/";
 const page = origin + "index.html";
-const dataDir = resolve(process.env.PARALLAX_DATA_DIR || join(process.env.LOCALAPPDATA!, "Parallax"));
+const preview = app.getVersion().includes("-beta.");
+const dataDir = resolve(process.env.PARALLAX_DATA_DIR || join(process.env.LOCALAPPDATA!, preview ? "Parallax-Preview" : "Parallax"));
 const profile = join(dataDir, "browser");
 mkdirSync(profile, { recursive: true });
 app.setPath("userData", profile);
 app.setPath("sessionData", profile);
 // A disposable QA executable must never take over the installed shortcut.
-const appId = process.env.PARALLAX_DATA_DIR ? "Parallax.Isolated" : "Parallax.Desktop";
+const appId = process.env.PARALLAX_DATA_DIR ? "Parallax.Isolated" : preview ? "Parallax.Preview" : "Parallax.Desktop";
 app.setAppUserModelId(appId);
 protocol.registerSchemesAsPrivileged([{
   scheme: "parallax",
@@ -164,7 +166,7 @@ async function openWorkbench() {
     app.quit();
   });
   let policy: ExitPolicy = "ask";
-  host = await createHost({ dataDir, pickFile: () => pickFile(workbench),
+  host = await createHost({ dataDir, openExternal: url => shell.openExternal(url), pickFile: () => pickFile(workbench),
     setExitPolicy(next) { policy=next; },
     async pickDirectory(mode) {
       const result = await dialog.showOpenDialog(workbench,{
@@ -211,7 +213,10 @@ async function openWorkbench() {
       workbench.hide();
     }
   });
-  bindHost(contents, page, host, resetLearningData);
+  const speech = createVoice(dataDir, safeStorage);
+  contents.on("destroyed", speech.stop);
+  contents.on("render-process-gone", speech.stop);
+  bindHost(contents, page, host, resetLearningData, speech.voice);
   const firstPaint=new Promise<void>(resolve=>workbench.once("ready-to-show",()=>resolve()));
   await Promise.all([workbench.loadURL(page),firstPaint]);
   if(mica && !workbench.isDestroyed()){

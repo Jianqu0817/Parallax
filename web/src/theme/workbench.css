@@ -139,7 +139,7 @@ select:focus-visible {
 }
 
 .px-shell[data-sidebar-collapsed="true"] {
-  grid-template-columns: 0 minmax(0, 1fr);
+  grid-template-columns: 44px minmax(0, 1fr);
 }
 
 /* ---------- Sidebar (Clair Translucent Chrome) ---------- */
@@ -708,19 +708,6 @@ select:focus-visible {
   font-size: var(--text-ui-xs);
   color: var(--color-ink-soft);
   line-height: 1.45;
-}
-
-.px-model-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 28px;
-  padding: 0 9px;
-  border-radius: var(--radius-sm);
-  color: var(--color-ink-soft);
-  font-size: var(--text-ui-xs);
-  font-weight: 500;
-  white-space: nowrap;
 }
 
 /* ---------- Modal (About / Quote) ---------- */
@@ -2311,12 +2298,6 @@ dialog.px-discussion::before {
 }
 
 /* ==================== Responsive Breakpoints ==================== */
-@media (max-width: 1440px) {
-  .px-model-badge {
-    display: none;
-  }
-}
-
 @media (max-width: 1280px) {
   .px-scope-crumb__title {
     display: none;

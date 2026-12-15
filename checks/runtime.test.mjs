@@ -51,7 +51,7 @@ test("no model fails visibly; one free question streams through Pi with only the
   assert.equal(requests[0].model, "parallax-test");
   assert.equal(requests[0].stream, true);
   assert.match(requests[0].messages[0].content, /小Z/);
-  assert.deepEqual(requests[0].tools.map(t => t.function.name).sort(), ["board", "math_check", "save_note"]);
+  assert.deepEqual(requests[0].tools.map(t => t.function.name).sort(), ["board", "math_check", "read_web", "save_note", "web_search"]);
 });
 
 test("quiet reading → verified page 3 → Pi tool rounds → restore → compare in the same project", async t => {
@@ -123,13 +123,15 @@ test("denial, read-only and approval are enforced on an actual Pi save_note call
     return events;
   }
   const denied = await save("denied", false);
-  verify(denied, "failed");
+  verify(denied, "completed");
+  assert.ok(denied.some(e=>e.type==="activity" && e.activity.state==="declined"));
+  assert.ok(denied.some(e=>e.type==="delta" && e.text.includes("保存结果")));
   assert.equal(denied[0].type, "approval");
   assert.match(denied.at(-1).reason, /拒绝/);
   await assert.rejects(host.decide(denied[0].requestId, true));
   await host.setAccess(conversationId, "read");
   const readonly = await save("readonly", true);
-  verify(readonly, "failed");
+  verify(readonly, "completed");
   assert.match(readonly.at(-1).reason, /仅阅读/);
   assert.ok(!existsSync(join(dataDir, "视差手稿")));
   await host.setAccess(conversationId, "autonomous");

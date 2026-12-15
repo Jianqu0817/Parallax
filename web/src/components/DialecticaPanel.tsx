@@ -2,15 +2,14 @@ import { useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
-  CheckCircle2,
   GitCompare,
-  HelpCircle,
   Lock,
   Plus,
   Scale,
   Sparkles,
 } from 'lucide-react';
 import { useWorkbenchStore } from '../state/WorkbenchContext.tsx';
+import { dialecticaOrigin } from '../state/workbenchStore.ts';
 import { BrandSpinner } from './BrandSpinner.tsx';
 import { MarkdownText } from './MarkdownText.tsx';
 
@@ -21,6 +20,8 @@ export function DialecticaPanel() {
   const activeTurnId = useWorkbenchStore((s) => s.activeTurnId);
   const readingBookmark = useWorkbenchStore((s) => s.readingBookmark);
   const source = useWorkbenchStore((s) => s.source);
+  const documents = useWorkbenchStore((s) => s.libraryDocs);
+  const tabs = useWorkbenchStore((s) => s.openTabs);
 
   const createDialectica = useWorkbenchStore((s) => s.createDialectica);
   const setActiveDialectica = useWorkbenchStore((s) => s.setActiveDialectica);
@@ -33,14 +34,26 @@ export function DialecticaPanel() {
   const [newClaim, setNewClaim] = useState('');
   const [revisionText, setRevisionText] = useState('');
   const [revisionNote, setRevisionNote] = useState('');
-  const [showRevisionForm, setShowRevisionForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const active = items.find((item) => item.id === activeId) ?? items[0] ?? null;
+  const comparison = useWorkbenchStore((s) => s.turns.find((record) => record.turn.turnId === active?.aiTurnId));
+  const excerpt = active && dialecticaOrigin(active) === 'excerpt';
+  const firstOpinion = excerpt && !active.revisions.length;
+  const heading = excerpt ? '待核原文' : '我的判断';
+  const judgment = comparison?.text || active?.aiJudgment;
+  const legacySections: [string, string[]][] = active ? [
+    ['共识', active.consensus],
+    ['分歧', active.disputedPremises],
+    ['支持', active.supportingEvidence.map((record) => record.text)],
+    ['反例与边界', active.opposingEvidence.map((record) => record.text)],
+    ['待验证', active.verificationQuestions],
+  ] : [];
 
   const handleCreateAndCompare = async (runNow: boolean) => {
     const text = newClaim.trim();
     if (!text) return;
-    const id = createDialectica(text, selectedAnchor);
+    const id = createDialectica(text, selectedAnchor, 'student');
     setNewClaim('');
     if (runNow) {
       await runDialecticaCompare(id);
@@ -62,7 +75,7 @@ export function DialecticaPanel() {
           <Scale size={16} style={{ color: 'var(--color-accent-ink)' }} />
           <strong style={{ fontSize: 15 }}>辨析 · Dialectica</strong>
           <span style={{ fontSize: 12, color: 'var(--color-ink-muted)' }}>
-            保留你的原话，与独立判断并列对照
+            分开保留原文、你的判断和小Z 的回答
           </span>
         </div>
 
@@ -119,7 +132,7 @@ export function DialecticaPanel() {
               onClick={() => setActiveDialectica(item.id)}
             >
               <span>
-                命题 #{items.length - idx}：{item.originalClaim.slice(0, 16)}
+                {dialecticaOrigin(item) === 'excerpt' ? '原文' : '判断'} #{items.length - idx}：{item.originalClaim.slice(0, 16)}
                 {item.originalClaim.length > 16 ? '…' : ''}
               </span>
             </button>
@@ -137,16 +150,16 @@ export function DialecticaPanel() {
       ) : (
         <>
           <div className="px-dia-columns">
-            <section className="px-dia-card px-dia-card--mine" aria-label="我的判断">
+            <section className="px-dia-card px-dia-card--mine" aria-label={heading}>
               <div className="px-dia-card__header">
-                <span>我的判断</span>
+                <span>{heading}</span>
                 <span className="px-dia-lock-tag">
                   <Lock size={11} style={{ verticalAlign: 'text-bottom', marginRight: 3 }} />
-                  原话已锁定
+                  {excerpt ? '资料摘录' : '原话已锁定'}
                 </span>
               </div>
               <div
-                style={{ fontSize: 14.5, lineHeight: 1.7, fontWeight: 500 }}
+                style={{ fontSize: 14.5, lineHeight: 1.7, fontWeight: 500, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
                 data-testid="dialectica-original-claim"
               >
                 {active.originalClaim}
@@ -175,7 +188,7 @@ export function DialecticaPanel() {
                   }}
                 >
                   <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--color-ink-muted)' }}>
-                    认识演化记录 · Aufheben（原话仍完整保留）
+                    {excerpt ? '我的判断与修订' : '修订记录'}
                   </span>
                   {active.revisions.map((rev, i) => (
                     <div
@@ -188,12 +201,12 @@ export function DialecticaPanel() {
                       }}
                     >
                       <div>
-                        <strong>修订 #{i + 1}：</strong>
+                        <strong>{i === active.revisions.length - 1 ? '当前判断' : `第 ${i + 1} 版`}：</strong>
                         {rev.text}
                       </div>
                       {rev.note && (
                         <div style={{ color: 'var(--color-ink-muted)', marginTop: 2 }}>
-                          改判依据：{rev.note}
+                          {excerpt && i === 0 ? '判断依据' : '改判依据'}：{rev.note}
                         </div>
                       )}
                     </div>
@@ -205,9 +218,15 @@ export function DialecticaPanel() {
                 <button
                   type="button"
                   className="px-btn"
-                  onClick={() => setShowRevisionForm((v) => !v)}
+                  onClick={() => {
+                    if (editingId !== active.id) {
+                      setRevisionText('');
+                      setRevisionNote('');
+                    }
+                    setEditingId(editingId === active.id ? null : active.id);
+                  }}
                 >
-                  记录认识修订
+                  {firstOpinion ? '写下我的判断' : '记录认识修订'}
                 </button>
                 <button
                   type="button"
@@ -218,17 +237,17 @@ export function DialecticaPanel() {
                 </button>
               </div>
 
-              {showRevisionForm && (
+              {editingId === active.id && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 6 }}>
                   <input
                     className="px-custom-instr"
-                    placeholder="修订后的陈述…"
+                    placeholder={firstOpinion ? '我对这段原文的判断…' : '修订后的陈述…'}
                     value={revisionText}
                     onChange={(e) => setRevisionText(e.target.value)}
                   />
                   <input
                     className="px-custom-instr"
-                    placeholder="改判依据或新反例"
+                    placeholder={firstOpinion ? '判断依据' : '改判依据或新反例'}
                     value={revisionNote}
                     onChange={(e) => setRevisionNote(e.target.value)}
                   />
@@ -240,10 +259,10 @@ export function DialecticaPanel() {
                       addDialecticaRevision(active.id, revisionText, revisionNote);
                       setRevisionText('');
                       setRevisionNote('');
-                      setShowRevisionForm(false);
+                      setEditingId(null);
                     }}
                   >
-                    保存修订（保留原命题）
+                    {firstOpinion ? '保存判断（保留原文）' : '保存修订（保留原命题）'}
                   </button>
                 </div>
               )}
@@ -262,7 +281,7 @@ export function DialecticaPanel() {
                   <span>
                     {active.status === 'comparing'
                       ? '正在对照…'
-                      : active.aiJudgment
+                      : judgment
                         ? '重新对照'
                         : '请求独立对照'}
                   </span>
@@ -271,135 +290,61 @@ export function DialecticaPanel() {
 
               {active.status === 'comparing' ? (
                 <BrandSpinner size={16} label="小Z 正在分析前提、反例与边界…" />
-              ) : active.aiJudgment ? (
+              ) : judgment ? (
                 <div className="px-msg-ai__body">
-                  <MarkdownText source={active.aiJudgment} links="desktop" />
+                  {active.status === 'revised' && (
+                    <p style={{ color: 'var(--color-ink-muted)' }}>这是上次的回答。重新对照时将使用当前判断和依据。</p>
+                  )}
+                  <MarkdownText source={judgment} links="desktop" />
                 </div>
               ) : (
                 <div style={{ fontSize: 13, color: 'var(--color-ink-muted)', lineHeight: 1.6 }}>
-                  已保留你的原话。点击「请求独立对照」，小Z 将从前提假设、反例与可验证步骤给出对照意见。
+                  {firstOpinion
+                    ? '可以直接请小Z 核对这段原文，也可以先写下自己的判断。'
+                    : '请求独立对照后，小Z 会结合依据分析当前判断的前提和边界。'}
                 </div>
               )}
 
+              {active.status !== 'comparing' && comparison && comparison.sources.length > 0 && (
+                <section className="px-dia-panel" aria-label="本次对照来源">
+                  <h4>本次对照来源</h4>
+                  {comparison.sources.map((anchor, index) => {
+                    const doc = [...documents, ...tabs].find((item) =>
+                      item.resourceId === anchor.resourceId && item.revision === anchor.revision,
+                    );
+                    return (
+                      <div key={index} style={{ overflowWrap: 'anywhere' }}>
+                        <button type="button" className="px-cite-btn" onClick={() => void jumpToCitation(anchor)}>
+                          <BookOpen size={12} />
+                          <span>{doc?.title ?? anchor.resourceId} · 第 {anchor.page} 页</span>
+                        </button>
+                        {anchor.quote && <div>{anchor.quote}</div>}
+                      </div>
+                    );
+                  })}
+                </section>
+              )}
+
               <div style={{ fontSize: 12, color: 'var(--color-ink-muted)', lineHeight: 1.5 }}>
-                小Z 的独立判断仅供参考，不自动改写你的原话；你可以自由补充理由、保留异议，或随时改判与切换视角。
+                {firstOpinion ? '摘录只作为待核材料，不代表你的立场。' : '小Z 的独立判断仅供参考，不自动改写你的原话。'}
               </div>
             </section>
           </div>
 
-          {(active.consensus.length > 0 ||
-            active.disputedPremises.length > 0 ||
-            active.supportingEvidence.length > 0 ||
-            active.opposingEvidence.length > 0 ||
-            active.verificationQuestions.length > 0) && (
-            <div className="px-dia-grid">
-              {active.consensus.length > 0 && (
-                <div className="px-dia-panel">
-                  <h4>
-                    <CheckCircle2
-                      size={13}
-                      style={{ verticalAlign: 'text-bottom', marginRight: 5, color: 'var(--color-success)' }}
-                    />
-                    双方共识
-                  </h4>
+          {legacySections.some(([, lines]) => lines.length > 0) && (
+            <details className="px-dia-panel">
+              <summary>旧版分栏记录 · 分类和页码未经核对</summary>
+              {legacySections.map(([label, lines]) => lines.length > 0 && (
+                <div key={label}>
+                  <h4>{label}</h4>
                   <ul>
-                    {active.consensus.map((item, idx) => (
-                      <li key={idx}>
-                        <MarkdownText source={item} inline />
-                      </li>
+                    {lines.map((line, index) => (
+                      <li key={index}><MarkdownText source={line} inline /></li>
                     ))}
                   </ul>
                 </div>
-              )}
-
-              {active.disputedPremises.length > 0 && (
-                <div className="px-dia-panel">
-                  <h4>
-                    <Scale
-                      size={13}
-                      style={{ verticalAlign: 'text-bottom', marginRight: 5, color: 'var(--color-warning)' }}
-                    />
-                    分歧所在
-                  </h4>
-                  <ul>
-                    {active.disputedPremises.map((item, idx) => (
-                      <li key={idx}>
-                        <MarkdownText source={item} inline />
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {(active.supportingEvidence.length > 0 || active.opposingEvidence.length > 0) && (
-                <div className="px-dia-panel">
-                  <h4>证据对照</h4>
-                  <ul>
-                    {active.supportingEvidence.map((ev, idx) => (
-                      <li key={`sup-${idx}`}>
-                        <strong>支持：</strong>
-                        <MarkdownText source={ev.text} inline />
-                        {ev.anchor && (
-                          <>
-                            {' '}
-                            <button
-                              type="button"
-                              className="px-cite-btn"
-                              style={{ padding: '1px 7px', fontSize: 11 }}
-                              onClick={() => void jumpToCitation(ev.anchor!)}
-                            >
-                              第 {ev.anchor.page} 页
-                            </button>
-                          </>
-                        )}
-                      </li>
-                    ))}
-                    {active.opposingEvidence.map((ev, idx) => (
-                      <li key={`opp-${idx}`}>
-                        <strong>反例/边界：</strong>
-                        <MarkdownText source={ev.text} inline />
-                        {ev.anchor && (
-                          <>
-                            {' '}
-                            <button
-                              type="button"
-                              className="px-cite-btn"
-                              style={{ padding: '1px 7px', fontSize: 11 }}
-                              onClick={() => void jumpToCitation(ev.anchor!)}
-                            >
-                              第 {ev.anchor.page} 页
-                            </button>
-                          </>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {active.verificationQuestions.length > 0 && (
-                <div className="px-dia-panel">
-                  <h4>
-                    <HelpCircle
-                      size={13}
-                      style={{
-                        verticalAlign: 'text-bottom',
-                        marginRight: 5,
-                        color: 'var(--color-accent-ink)',
-                      }}
-                    />
-                    可验证的下一步
-                  </h4>
-                  <ul>
-                    {active.verificationQuestions.map((q, idx) => (
-                      <li key={idx}>
-                        <MarkdownText source={q} inline />
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
+              ))}
+            </details>
           )}
         </>
       )}

@@ -1,0 +1,19 @@
+.px-voice { display: flex; flex-direction: column; gap: 13px; }
+.px-voice footer { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.px-voice footer > :first-child { margin-right: auto; }
+.px-voice label { display: grid; gap: 5px; min-width: 0; font-size: 13px; }
+.px-voice input, .px-voice select { width: 100%; min-width: 0; accent-color: var(--color-accent-ink); }
+.px-voice input:not([type="range"]), .px-voice select {
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  padding: 7px 9px;
+  font: inherit;
+}
+.px-voice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.px-voice summary { cursor: pointer; color: var(--color-accent-ink); }
+.px-voice details > :not(summary) { margin-top: 9px; }
+.px-voice p { font-size: 12.5px; line-height: 1.6; color: var(--color-ink-soft); margin: 0; }
+.px-read-aloud { white-space: nowrap; }
+.vn-dock__actions { flex-wrap: wrap; justify-content: flex-end; }

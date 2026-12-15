@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { studyPresets, supportsStudyProfile, type ModelSettings } from "../contracts/rc2.ts";
+import { searchEndpoint, studyPresets, supportsStudyProfile, type ModelSettings } from "../contracts/rc2.ts";
 import type { TeacherHint } from "../contracts/v03.ts";
 import { join } from "node:path";
 import type { AssessmentRequest, Turn } from "../contracts/v0.ts";
@@ -21,6 +21,7 @@ interface ModelConfig {
   contextProfile?: ModelSettings["contextProfile"];
   contextWindow?: number;
   maxTokens?: number;
+  searchMode?: ModelSettings["searchMode"];
   encryptedKey?:string;
   useEnvironment?:boolean;
 }
@@ -44,7 +45,7 @@ export function modelSettings(dataDir:string){
   const config=fileConfig(dataDir);
   return {model:config?.model??"",baseUrl:config?.baseUrl??"",api:config?.api??"openai-completions",
     contextWindow:config?.contextWindow ?? 65536,maxTokens:config?.maxTokens ?? 4096,
-    contextProfile:config?.contextProfile, thinking:"server" as const,
+    searchMode:config?.searchMode ?? "free",contextProfile:config?.contextProfile, thinking:"server" as const,
     hasKey:!!config?.encryptedKey || (config?.useEnvironment!==false && !!process.env.PARALLAX_API_KEY)};
 }
 
@@ -60,6 +61,9 @@ function validateConfig(config: ModelConfig) {
   } catch {
     throw new UserError("请检查 model.json 的格式、模型名和接口地址。");
   }
+  if(config.searchMode && !["free","zai","off"].includes(config.searchMode)) throw new UserError("请选择可用的搜索服务。");
+  if(config.searchMode==="zai" && !searchEndpoint(config.baseUrl))
+    throw new UserError("要复用模型密钥，请使用智谱或 Z.AI 官方接口。");
   if (config.contextProfile) {
     const preset = studyPresets[config.contextProfile];
     if (!Object.hasOwn(studyPresets, config.contextProfile) || !supportsStudyProfile(config.model) ||
@@ -80,6 +84,7 @@ export function saveModelSettings(dataDir:string, input:ModelSettings & {apiKey?
   const {contextWindow,maxTokens}=contextProfile ? studyProfile(contextProfile) : input;
   const unchanged=current?.baseUrl===baseUrl.trim();
   const config:ModelConfig={model:model.trim(),baseUrl:baseUrl.trim(),api,contextProfile,contextWindow,maxTokens,
+    searchMode: input.searchMode ?? (unchanged ? current?.searchMode : undefined),
     encryptedKey: unchanged ? current?.encryptedKey : undefined,
     useEnvironment:!current || (unchanged && current.useEnvironment!==false)};
   const local=validateConfig(config);
@@ -100,6 +105,15 @@ function readConfig(dataDir:string){
     : config.useEnvironment!==false ? process.env.PARALLAX_API_KEY : undefined;
   if (!local && !key) throw new UserError("未配置主模型密钥，请设置 PARALLAX_API_KEY 后重新启动。");
   return { config, key: key || "local-no-auth" };
+}
+
+// Only the configured official provider receives its own key. Search never
+// borrows a credential from a proxy or an unrelated chat endpoint.
+export function searchAccount(dataDir:string) {
+  const {config,key}=readConfig(dataDir);
+  const endpoint=searchEndpoint(config.baseUrl);
+  if(config.searchMode!=="zai" || !endpoint) throw new UserError("当前未启用智谱联网检索。");
+  return {endpoint,apiKey:key};
 }
 
 export function modelFailure(message="") {

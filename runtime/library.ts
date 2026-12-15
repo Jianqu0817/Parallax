@@ -2,11 +2,12 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { lstat, mkdir, readdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
-import type { LibraryHost, SourceRef, DocumentInfo, PaperCard, Evidence, SearchInput, SearchResult } from "../contracts/v02.ts";
+import type { LibraryHost, PageRef, SourceRef, DocumentInfo, PaperCard, Evidence, SearchInput, SearchResult } from "../contracts/v02.ts";
 import type { Anchor, SourceInfo, Turn } from "../contracts/v0.ts";
 import type { ModelSettings, RC2Host } from "../contracts/rc2.ts";
 import { buildCard, comparisonContext, retrieve, verifyCard } from "../intelligence/index.ts";
 import type { SourceToolkit } from "./tools.ts";
+import { recognizeImage } from "../services/ocr/index.ts";
 import { PageIndex } from "../services/search/index.ts";
 import type { HistoryStore } from "./history.ts";
 import type { Workspace } from "../services/workspace/index.ts";
@@ -118,7 +119,7 @@ export function openLibrary(options: HostOptions, store: HistoryStore, workspace
       await index.put(id,source,blocks);
       doc = {...source, stage:blocks.length ? "indexed":"registered", format:format(source.title),
         indexedPages:blocks.length, current:true,
-        status: blocks.length < source.pages ? `${source.pages-blocks.length} 页无文字层，可查看页图；未作 OCR。` : undefined};
+        status: blocks.length < source.pages ? `${source.pages-blocks.length} 页无文字层，可在阅读器中识别。` : undefined};
     } catch (error) {
       const reason = error instanceof Error ? error.message : "登记失败";
       if (previous && previous.stage !== "failed") {
@@ -157,6 +158,16 @@ export function openLibrary(options: HostOptions, store: HistoryStore, workspace
     await verify(id,allowed,result.evidence);
     options.onTiming?.({recallMs:recalled-start,rankMs:ranked-recalled,verifyMs:performance.now()-ranked,candidates:blocks.length});
     return result;
+  }
+  async function ocrPage(id:string, ref:PageRef, language?:string, signal = new AbortController().signal) {
+    store.conversation(id);
+    const view = await workspace.pageView(id,ref);
+    if (!view.image || view.status==="empty") throw new Error(view.detail || "本页没有可识别的图像。");
+    const bytes = Buffer.from(view.image.slice(view.image.indexOf(",")+1),"base64");
+    const recognized = await recognizeImage(bytes, signal, language);
+    store.conversation(id);
+    if (!library(id).some(d=>same(d,ref))) throw new Error("资料授权已变化，未返回识别结果。");
+    return recognized;
   }
   const api: LibraryHost & Pick<RC2Host,"findInSource"|"revokeSource"> = {
     async library(id) { return library(id); },
@@ -212,6 +223,7 @@ export function openLibrary(options: HostOptions, store: HistoryStore, workspace
       }
       return {hits,unavailablePages};
     },
+    ocrPage:(id,ref,language)=>ocrPage(id,ref,language),
     async pageView(id,ref) {
       store.conversation(id);
       return workspace.pageView(id,ref);
@@ -562,14 +574,22 @@ export function openLibrary(options: HostOptions, store: HistoryStore, workspace
           });
         } catch (error) { return failure(error); }
       },
-      async readPage(page, resourceId, quote, revision) {
+      async readPage(page, resourceId, quote, revision, ocr, language) {
         const doc = single(resourceId, revision);
         if (typeof doc === "string") return doc;
         const ref = { resourceId: doc.resourceId, revision: doc.revision, page };
         const key = JSON.stringify([doc.resourceId, doc.revision, page]);
         try {
-          const text = await workspace.readPage(doc.resourceId, doc.revision, page, conversationId);
+          const text = ocr ? "" : await workspace.pageText(conversationId,ref);
           if (!active().some(d => same(d, doc))) return denied;
+          if (!text.trim()) {
+            if (doc.format !== "pdf") return "本页无可提取的文字。";
+            const recognized=await ocrPage(conversationId,ref,language,signal);
+            if (!active().some(d=>same(d,doc))) return denied;
+            record({...ref,quote:""});
+            return JSON.stringify({title:doc.title,...ref,pages:doc.pages,...recognized,
+              ocr:true,quoteWarning:"本地识别的文字，可能有误。可回跳原页，不是已核验逐字引文。"});
+          }
           const quoteWarning = quote && (!quote.trim() || !text.includes(quote))
             ? "所附 quote 未能在该页逐字匹配，未生成回跳锚点；如需标注请从 text 逐字复制。" : undefined;
           const cited = seen.some(a => same(a, ref) && a.page === page);
