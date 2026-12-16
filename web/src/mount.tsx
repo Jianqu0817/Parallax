@@ -16,6 +16,12 @@ export function mountWorkbenchWithOptions(
   const unregisterBeforeClose = host.onBeforeClose?.(() =>
     store.getState().flushWorkspaceSave(undefined, { throwOnError: true }),
   );
+  const unregisterAgent = host.onAgentChange?.(conversationId => {
+    const current = store.getState();
+    if (current.conversationId === conversationId && current.workspaceHydratedId === conversationId) {
+      void current.updateAgentWorkspace();
+    }
+  });
   void store.getState().openConversation(
     options?.initialScope ?? { kind: 'free' },
     options?.initialConversationId,
@@ -33,6 +39,7 @@ export function mountWorkbenchWithOptions(
   );
 
   return () => {
+    unregisterAgent?.();
     unregisterBeforeClose?.();
     store.getState().disposeStore();
     reactRoot.unmount();

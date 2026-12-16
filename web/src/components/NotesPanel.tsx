@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen, BookmarkCheck, Highlighter, NotebookPen, Plus, Scale, Trash2 } from 'lucide-react';
 import { useWorkbenchStore } from '../state/WorkbenchContext.tsx';
+import type { LocalNote } from '../../../contracts/rc2.ts';
+
+function noteAnchor({ resourceId, revision, page, quote }: LocalNote) {
+  if (resourceId && revision && page) return { resourceId, revision, page, quote: quote ?? '' };
+}
 
 export function NotesPanel() {
   const host = useWorkbenchStore((s) => s.host);
@@ -16,6 +21,7 @@ export function NotesPanel() {
   const jumpToCitation = useWorkbenchStore((s) => s.jumpToCitation);
   const goToPage = useWorkbenchStore((s) => s.goToPage);
   const setWorkspaceTab = useWorkbenchStore((s) => s.setWorkspaceTab);
+  const setImmersiveTab = useWorkbenchStore(s => s.setImmersiveTab);
   const createDialectica = useWorkbenchStore((s) => s.createDialectica);
 
   const [draftNote, setDraftNote] = useState('');
@@ -170,22 +176,18 @@ export function NotesPanel() {
                     type="button"
                     className="px-btn"
                     style={{ minHeight: 24, padding: '0 8px' }}
-                    onClick={() =>
-                      createDialectica(
-                        note.text,
-                        note.resourceId && note.revision && note.page
-                          ? {
-                              resourceId: note.resourceId,
-                              revision: note.revision,
-                              page: note.page,
-                              quote: note.quote ?? '',
-                            }
-                          : undefined,
-                      )
-                    }
+                    onClick={() => {
+                      const anchor = noteAnchor(note);
+                      if (note.author !== 'agent') createDialectica(note.text, anchor);
+                      else if (anchor) createDialectica(anchor.quote || '第 ' + anchor.page + ' 页框选区域', anchor, 'excerpt');
+                      else {
+                        setWorkspaceTab('dialectica');
+                        setImmersiveTab('dialectica');
+                      }
+                    }}
                   >
                     <Scale size={11} />
-                    <span>送去辨析</span>
+                    <span>{note.author !== 'agent' ? '送去辨析' : noteAnchor(note) ? '核对原文' : '写下我的判断'}</span>
                   </button>
                   {host.updateMemory && !note.savedToMemory && (
                     <button
@@ -198,16 +200,7 @@ export function NotesPanel() {
                           item: {
                             kind: 'idea',
                             text: note.text,
-                            ...(note.resourceId && note.revision && note.page
-                              ? {
-                                  anchor: {
-                                    resourceId: note.resourceId,
-                                    revision: note.revision,
-                                    page: note.page,
-                                    quote: note.quote ?? '',
-                                  },
-                                }
-                              : {}),
+                            anchor: noteAnchor(note),
                           },
                         }).then(() => markNoteSavedToMemory(note.id));
                       }}

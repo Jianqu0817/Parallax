@@ -36,7 +36,7 @@ function verify(events, status) {
   assert.equal(events.at(-1).status, status, JSON.stringify(events));
 }
 
-test("no model fails visibly; one free question streams through Pi with only the learning tools", async t => {
+test("no model fails visibly; free chat exposes the studio toolset without granting a filesystem or command session", async t => {
   const { host, configure, requests } = await fixture(t);
   const { conversationId } = await host.open(free);
   const first = await Array.fromAsync(host.run({ ...ask, conversationId }));
@@ -51,7 +51,10 @@ test("no model fails visibly; one free question streams through Pi with only the
   assert.equal(requests[0].model, "parallax-test");
   assert.equal(requests[0].stream, true);
   assert.match(requests[0].messages[0].content, /小Z/);
-  assert.deepEqual(requests[0].tools.map(t => t.function.name).sort(), ["board", "math_check", "read_web", "save_note", "web_search"]);
+  assert.deepEqual(requests[0].tools.map(t => t.function.name).sort(), [
+      "board", "download_pdf", "math_check", "organize_spaces", "read_web",
+      "research_desk", "save_note", "study_memory", "study_notebook", "study_route", "web_search", "workspace_jobs"
+    ]);
 });
 
 test("quiet reading → verified page 3 → Pi tool rounds → restore → compare in the same project", async t => {
@@ -75,9 +78,10 @@ test("quiet reading → verified page 3 → Pi tool rounds → restore → compa
   const question = { ...turn, conversationId, scope, selection };
   const events = await Array.fromAsync(host.run(question));
   verify(events, "completed");
-  assert.deepEqual(events.map(e => e.type), ["source", "board", "delta", "end"]);
+  assert.deepEqual(events.map(e => e.type), ["source", "activity", "board", "activity", "delta", "end"]);
+  assert.deepEqual(events.filter(e=>e.type==="activity").map(e=>e.activity.label), ["核对原文","板书"]);
   assert.deepEqual(events[0].anchor, selection);
-  assert.equal(events[1].blockId, "latency");
+  assert.equal(events[2].blockId, "latency");
   assert.equal(requests.length, 3);
   assert.ok(JSON.stringify(requests[1].messages.at(-1)).includes(pageText));
   assert.match(requests[0].messages[0].content, /合成策略标记：ask/);

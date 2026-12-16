@@ -27,6 +27,8 @@ export function bindHost(contents: WebContents, url: string, host: DesktopHost, 
   handle("voice:save", voice.save);
   handle("voice:next", voice.next);
   handle("voice:stop", voice.stop);
+  handle("agentWorkspace", host.agentWorkspace.bind(host));
+  handle("changeAgentWorkspace", host.changeAgentWorkspace.bind(host));
   handle("recent", host.recent.bind(host));
   handle("open", host.open.bind(host));
   handle("setAccess", host.setAccess.bind(host));

@@ -4,9 +4,17 @@
 
 Parallax 是一款本地优先的学习与研究工作台。你可以安静地读一篇论文，划出一句话请小Z解释，也可以先写下自己的判断，再让小Z找出最有力的反例。原文、笔记、分歧和改判过程留在同一个工作空间里。
 
-**[下载 Windows x64 安装程序 · v1.2.0](https://github.com/Jianqu0817/Parallax/releases/download/v1.2.0/Parallax-1.2.0-win-x64-Setup.exe)**　·　[版本说明与升级指南](docs/15-release-1.2.0.md)　·　[设计理念](docs/08-design-philosophy.md)
+**[下载 Windows x64 安装程序 · v1.3.0](https://github.com/Jianqu0817/Parallax/releases/download/v1.3.0/Parallax-1.3.0-win-x64-Setup.exe)**　·　[版本说明与工作区指南](docs/17-release-1.3.0.md)　·　[设计理念](docs/08-design-philosophy.md)
 
 升级前先从系统托盘完全退出 Parallax，备份整个 `%LOCALAPPDATA%\Parallax` 或自定义数据目录。正式版沿用原工作区和模型配置，不会自动合并测试版的记录和设置。
+
+## 1.3 新功能：把一个目录变成研究工作区
+
+把论文文件夹的完整路径发给小Z，要求它将资料导入当前对话，打开两篇原文并排阅读。想持续跟进新稿，在 **设置 → 工作区** 绑定目录，按需开启自动同步。资料库默认折叠历史版本，展开即可对照旧稿。
+
+配置支持图片的主模型后，开启 **设置 → 模型配置 → 按需查看 PDF 原图**，就能请小Z核对图表或放大公式。GLM-5.3-Flash 默认开启。相关页图或局部会发往当前模型；「仅使用选段」不发送图片。
+
+[用两篇示例笔记和一份 CSV 复算延迟](docs/16-workspace-beta.md) · [工作区权限、运行命令与后台核查](docs/17-release-1.3.0.md)
 
 ## 用一篇论文开始
 
@@ -95,6 +103,7 @@ npm run build:math
 npm run build:release
 npm run check:package -- --release
 npm run check:workbench -- --release
+node checks/v2-desktop.mjs
 node checks/context-desktop.mjs --release
 ~~~
 

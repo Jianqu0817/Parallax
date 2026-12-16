@@ -18,6 +18,7 @@ interface ModelConfig {
   baseUrl: string;
   api?: "openai-completions" | "anthropic-messages";
   model: string;
+  vision?:boolean;
   contextProfile?: ModelSettings["contextProfile"];
   contextWindow?: number;
   maxTokens?: number;
@@ -43,7 +44,7 @@ function vault(){
 
 export function modelSettings(dataDir:string){
   const config=fileConfig(dataDir);
-  return {model:config?.model??"",baseUrl:config?.baseUrl??"",api:config?.api??"openai-completions",
+  return {vision:config?.vision ?? supportsStudyProfile(config?.model ?? ""),model:config?.model??"",baseUrl:config?.baseUrl??"",api:config?.api??"openai-completions",
     contextWindow:config?.contextWindow ?? 65536,maxTokens:config?.maxTokens ?? 4096,
     searchMode:config?.searchMode ?? "free",contextProfile:config?.contextProfile, thinking:"server" as const,
     hasKey:!!config?.encryptedKey || (config?.useEnvironment!==false && !!process.env.PARALLAX_API_KEY)};
@@ -84,6 +85,7 @@ export function saveModelSettings(dataDir:string, input:ModelSettings & {apiKey?
   const {contextWindow,maxTokens}=contextProfile ? studyProfile(contextProfile) : input;
   const unchanged=current?.baseUrl===baseUrl.trim();
   const config:ModelConfig={model:model.trim(),baseUrl:baseUrl.trim(),api,contextProfile,contextWindow,maxTokens,
+    vision: input.vision ?? (unchanged && current?.model === model.trim() ? current?.vision : undefined),
     searchMode: input.searchMode ?? (unchanged ? current?.searchMode : undefined),
     encryptedKey: unchanged ? current?.encryptedKey : undefined,
     useEnvironment:!current || (unchanged && current.useEnvironment!==false)};
@@ -136,6 +138,11 @@ export function modelInfo(dataDir: string) {
 
 // Pi owns the transcript and tool loop. A turn gets a fresh resource loadout,
 // while SessionManager continues the same native transcript on disk.
+// With an empty library, register the tools for a possible same-turn download
+// but wait until there is material to advertise them to the model.
+const libraryOnly = new Set(["read_card","search_sources","read_page","view_pdf_page","list_sources","open_document",
+  "refresh_library","update_paper_card","parallel_review"]);
+
 export async function openPi(dataDir: string, conversationId: string | null, systemPrompt: string, tools: ToolDefinition[],
   recall?: (budget:number)=>Promise<string>,sourceContext="",input?:StudyInput) {
   const { config, key } = readConfig(dataDir);
@@ -159,7 +166,9 @@ export async function openPi(dataDir: string, conversationId: string | null, sys
     baseUrl: config.baseUrl,
     api: config.api ?? "openai-completions",
     models: [{
-      id: config.model, name: config.model, input: ["text"], reasoning: explicitThinkingOff,
+      id: config.model, name: config.model,
+      input: (config.vision ?? supportsStudyProfile(config.model)) ? ["text","image"] : ["text"],
+      reasoning: explicitThinkingOff,
       contextWindow, maxTokens: config.maxTokens ?? 4096,
       cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
       compat: config.api === "anthropic-messages" ? { supportsEagerToolInputStreaming: false }
@@ -200,18 +209,35 @@ export async function openPi(dataDir: string, conversationId: string | null, sys
     },
     budget?.keepRecentTokens ?? settingsManager.getCompactionKeepRecentTokens(model),
     [memory || (recall && "本轮未找到可引用的历史记忆。"),sourceContext].filter(Boolean).join("\n"));
+  if (conversationId !== null && tools.some(tool => tool.name === "view_pdf_page")) {
+    const append = sessionManager.appendMessage.bind(sessionManager);
+    sessionManager.appendMessage = message => {
+      if (message.role !== "toolResult" || message.toolName !== "view_pdf_page") return append(message);
+      // Pi rebuilds live messages from the stored branch. Persist page coordinates
+      // only, while keeping this turn's image under the entry ID until disposal.
+      const id = append({ ...message, content: message.content.filter(block => block.type !== "image") });
+      projection.retainImage(id, message);
+      return id;
+    };
+  }
   const resourceLoader = new DefaultResourceLoader({
     cwd, agentDir, settingsManager, noExtensions: true, noContextFiles: true,
     noPromptTemplates: true, noSkills: true, noThemes: true, appendSystemPrompt: [],
     systemPrompt: "Parallax",
     // Replace Pi's coding prompt and its machine-local cwd section.
+    // Only host-assembled extensions run here. Project Skills are text, never auto-loaded JS.
     extensionFactories: [pi => {
+      for (const tool of tools) pi.registerTool(tool);
       pi.on("before_agent_start", () => ({ systemPrompt }));
       if (conversationId !== null) {
         pi.on("session_before_compact", event=>projection.nativeCompact(event.reason,event.signal));
         pi.on("before_provider_request", ({payload})=>{
-          const body = payload as {max_tokens?:number;max_completion_tokens?:number};
+          const body = payload as {max_tokens?:number;max_completion_tokens?:number;
+            tools?:{name?:string;function?:{name:string}}[]};
           projection.updateStats({maxOutput:body.max_tokens ?? body.max_completion_tokens});
+          if (input?.hasLibrary && !input.hasLibrary() && Array.isArray(body.tools)) {
+            return { ...body, tools:body.tools.filter(t=>!libraryOnly.has(t.function?.name ?? t.name ?? "")) };
+          }
         });
       }
     }],
@@ -220,7 +246,7 @@ export async function openPi(dataDir: string, conversationId: string | null, sys
   const { session } = await createAgentSession({
     cwd, agentDir, settingsManager, modelRuntime, model, resourceLoader, sessionManager,
     thinkingLevel: "off",
-    tools: tools.map(tool => tool.name), customTools: tools, noTools: "builtin",
+    tools: tools.map(tool => tool.name), noTools: "builtin",
   });
   if (conversationId !== null) {
     // Pi catches errors in extension "context" handlers and can resume with

@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import type { Ability } from '../../../contracts/v03.ts';
 import {
   AlertCircle,
-  BookOpen,
   CheckCircle2,
   ClipboardCheck,
   Presentation,
@@ -15,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useWorkbenchStore } from '../state/WorkbenchContext.tsx';
 import { BrandSpinner } from './BrandSpinner.tsx';
+import { CitationButton } from './CitationButton.tsx';
 import { MarkdownText } from './MarkdownText.tsx';
 import { TurnOperations } from './TurnOperations.tsx';
 import { XiaoZAvatar } from './XiaoZAvatar.tsx';
@@ -50,8 +50,7 @@ export function ConversationPanel() {
   const assessmentsByTurn = useWorkbenchStore((s) => s.assessmentsByTurn);
   const assessmentEditorTurnId = useWorkbenchStore((s) => s.assessmentEditorTurnId);
 
-  const jumpToCitation = useWorkbenchStore((s) => s.jumpToCitation);
-  const setWorkspaceTab = useWorkbenchStore((s) => s.setWorkspaceTab);
+  const showBoard = useWorkbenchStore(s => displayMode === 'immersive' ? s.setImmersiveTab : s.setWorkspaceTab);
   const createDialectica = useWorkbenchStore((s) => s.createDialectica);
   const runDialecticaCompare = useWorkbenchStore((s) => s.runDialecticaCompare);
   const openAssessmentEditor = useWorkbenchStore((s) => s.openAssessmentEditor);
@@ -139,7 +138,8 @@ export function ConversationPanel() {
             <div className="px-msg-user">
               {turn.selection && (
                 <div className="px-msg-user__quote">
-                  第 {turn.selection.page} 页：「{turn.selection.quote}」
+                  第 {turn.selection.page} 页{turn.selection.region ? '框选' : ''}：
+                  {turn.selection.quote ? `「${turn.selection.quote}」` : '图像区域定位'}
                 </div>
               )}
               <div>{turn.text}</div>
@@ -341,22 +341,14 @@ export function ConversationPanel() {
               {(sources.length > 0 || boardIds.length > 0) && (
                 <div className="px-msg-chips">
                   {sources.map((anchor, idx) => (
-                    <button
-                      key={`${anchor.resourceId}-${anchor.page}-${idx}`}
-                      type="button"
-                      className="px-cite-btn"
-                      onClick={() => void jumpToCitation(anchor)}
-                    >
-                      <BookOpen size={12} />
-                      <span>回到原文 · 第 {anchor.page} 页</span>
-                    </button>
+                    <CitationButton key={`${anchor.resourceId}-${anchor.page}-${idx}`} anchor={anchor} />
                   ))}
                   {boardIds.map((blockId) => (
                     <button
                       key={blockId}
                       type="button"
                       className="px-cite-btn"
-                      onClick={() => setWorkspaceTab('board')}
+                      onClick={() => showBoard('board')}
                     >
                       <Presentation size={12} />
                       <span>查看白板</span>

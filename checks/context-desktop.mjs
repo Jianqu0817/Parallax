@@ -64,6 +64,8 @@ async function launch() {
   page.setDefaultTimeout(12000);
   await page.locator(".px-composer textarea").waitFor();
   await page.locator(".px-brand-splash").waitFor({ state: "hidden" });
+  const skipIntro = page.getByRole('button', { name: '跳过引导', exact: true });
+  if (await skipIntro.isVisible()) await skipIntro.click();
 }
 
 async function settings() {

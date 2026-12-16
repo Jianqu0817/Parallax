@@ -1,5 +1,7 @@
 import { currentStance, quickStances, type QuickStance } from './quickStances.ts';
+import { turnWorkbench } from './workbenchView.ts';
 import { createStore, type StoreApi } from 'zustand';
+import type { AgentChange, AgentEffect, AgentWorkspace } from '../../../contracts/agent.ts';
 import type {
   Access,
   Activity,
@@ -51,6 +53,7 @@ import type {
   ConversationEdit,
   ConversationItem,
   DialecticaEntry,
+  LocalNote,
   Space,
   SpaceEdit,
   WorkspaceState,
@@ -69,12 +72,12 @@ import {
   type XiaoZMode,
 } from './preferences.ts';
 
-export type SettingsPage = 'general' | 'model' | 'voice' | 'classroom' | 'data' | 'about';
+export type SettingsPage = 'general' | 'model' | 'voice' | 'classroom' | 'workspace' | 'data' | 'about';
 export type DisplayMode = 'focus' | 'immersive' | 'research';
 export type { FontScaleId, ImmersiveFraming, LayoutPreset, PaletteId, ThemeMode, XiaoZMode };
 export type { SceneId };
 export type WorkspaceTab = 'library' | 'reader' | 'roadmap' | 'research' | 'memory' | 'board' | 'dialectica' | 'notes';
-export type ImmersiveTab = 'board' | 'reader' | 'library' | 'roadmap' | 'research' | 'memory' | 'dialectica' | 'transcript';
+export type ImmersiveTab = WorkspaceTab | 'transcript';
 
 let splashPlayedInRuntime = false;
 
@@ -91,6 +94,19 @@ export function docPageKeyOf(resourceId: string, revision: string, page: number)
 }
 
 export type SourceMeta = SourceInfo;
+
+export function findSource(state: WorkbenchState, ref: SourceRef) {
+  const matches = (doc: SourceInfo) => doc.resourceId === ref.resourceId && doc.revision === ref.revision;
+  return state.libraryDocs.find(matches) ?? state.boundSources.find(matches) ?? state.openTabs.find(matches)
+    ?? (state.source && matches(state.source) ? state.source : undefined)
+    ?? (state.secondarySource && matches(state.secondarySource) ? state.secondarySource : undefined);
+}
+
+function workspaceError(error: unknown, fallback: string) {
+  return error instanceof Error
+    ? error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '') || fallback
+    : fallback;
+}
 
 export interface TurnAssessmentState {
   status: 'loading' | 'completed' | 'failed';
@@ -117,17 +133,7 @@ export interface BoardBlockState {
   updatedAt: number;
 }
 
-export interface LocalNote {
-  id: string;
-  resourceId?: string;
-  revision?: string;
-  sourceTitle?: string;
-  page?: number;
-  quote?: string;
-  text: string;
-  savedToMemory?: boolean;
-  createdAt: number;
-}
+export type { LocalNote };
 
 export interface ReaderHighlight {
   id: string;
@@ -249,6 +255,10 @@ export interface WorkbenchState {
   spacesLoaded: boolean;
   spacesError: string | null;
   settingsPage: SettingsPage | null;
+  agentWorkspace: AgentWorkspace | null;
+  agentBusy: boolean;
+  agentError: string | null;
+  updateAgentWorkspace: (action?: AgentChange) => Promise<void>;
   disableAutoRetrieval: boolean;
 
   // Layout & appearance (preserved across mode switches)
@@ -355,6 +365,8 @@ export interface WorkbenchState {
   readerFitWidth: boolean;
   readerViewMode: 'paged' | 'continuous';
   readerSplitBoard: boolean;
+  // A citation is a viewing position, never a selection for the next question.
+  imageCitation: Anchor | null;
   readerHighlights: ReaderHighlight[];
   scrollByPage: Record<number, number>;
   selectedAnchor: Anchor | null;
@@ -561,7 +573,7 @@ function permittedReading(state: SessionSnapshot, docs: DocumentInfo[]) {
     readerHighlights: state.readerHighlights.filter(allowed),
     searchResult: state.searchResult && state.searchResult.evidence.every((item) => allowed(item.anchor))
       ? state.searchResult : null,
-    ...(!source && { pageView: null, pageText: '', highlightedQuote: null, pageLoading: false }),
+    ...(!source && { pageView: null, pageText: '', highlightedQuote: null, imageCitation: null, pageLoading: false }),
     ...(!secondarySource && { secondaryPageView: null, secondaryPageLoading: false }),
   };
 }
@@ -596,6 +608,8 @@ export function createWorkbenchStore(
 
   let openGeneration = 0;
   let directoryGeneration = 0;
+  let agentGeneration = 0;
+  let agentRefreshPending = false;
   let dirtyConvId: string | null = null;
   const dirtyKeys = new Set<keyof WorkspaceState>();
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -745,6 +759,82 @@ export function createWorkbenchStore(
     await state.openConversation(next?.scope ?? { kind: 'free' }, next?.conversationId);
   }
 
+  function sourceFor(ref: PageRef) {
+    return findSource(storeApi.getState(), ref)
+      ?? { resourceId: ref.resourceId, revision: ref.revision, title: ref.resourceId, pages: ref.page };
+  }
+
+  async function restorePoint(point: ReturnPoint, keepDraft = false) {
+    const state = storeApi.getState();
+    const { page, scrollTop } = point;
+    if (page) {
+      storeApi.setState({
+        scrollByPage: { ...state.scrollByPage, [page.page]: scrollTop },
+        scrollByDocPage: {
+          ...state.scrollByDocPage,
+          [docPageKeyOf(page.resourceId, page.revision, page.page)]: scrollTop,
+        },
+      });
+      markWorkspaceDirty(['scrollByDocPage'], true);
+    }
+    const reading = page && state.openKnownSource(sourceFor(page), page.page);
+    if (keepDraft) state.setSelectedAnchor(state.selectedAnchor);
+    else {
+      storeApi.setState({
+        draftText: point.draft,
+        activity: point.activity,
+        customInstruction: point.customInstruction ?? '',
+        helpCeiling: point.helpCeiling,
+        selectedAnchor: point.selection ?? null,
+        highlightedQuote: point.selection?.quote ?? null,
+      });
+      markWorkspaceDirty(['draftText', 'activity', 'customInstruction', 'helpCeiling', 'selectedAnchor'], true);
+    }
+    await reading;
+  }
+
+  // Only the live stream calls this. Reopening a chat hydrates saved state instead.
+  async function applyAgentEffect(effect: AgentEffect, turn: Turn) {
+    const state = storeApi.getState();
+    const { note, dialectica, reader, restored, refresh = [] } = effect;
+    const showTab = (tab: WorkspaceTab) => {
+      state.setWorkspaceTab(tab);
+      state.setImmersiveTab(tab);
+    };
+    if (note && !state.localNotes.some(item => item.id === note.id)) {
+      storeApi.setState({ localNotes: [note, ...state.localNotes], focusedNoteId: note.id });
+      markWorkspaceDirty(['localNotes'], true);
+      showTab('notes');
+    }
+    if (dialectica && !state.dialecticaItems.some(item => item.id === dialectica.id)) {
+      storeApi.setState({
+        dialecticaItems: [dialectica, ...state.dialecticaItems],
+        activeDialecticaId: dialectica.id,
+      });
+      markWorkspaceDirty(['dialecticaItems', 'activeDialecticaId'], true);
+      showTab('dialectica');
+    }
+    await Promise.all([
+      refresh.includes('spaces') && state.refreshSpaces(),
+      refresh.includes('library') && state.refreshLibrary(),
+      refresh.includes('route') && state.refreshRoute(),
+      refresh.includes('research') && state.refreshResearch(),
+      refresh.includes('memory') && state.refreshMemory(),
+      (refresh.includes('files') || refresh.includes('tasks')) && state.updateAgentWorkspace(),
+    ]);
+    const current = storeApi.getState();
+    if (current.conversationId !== turn.conversationId || current.activeTurnId !== turn.turnId) return;
+    if (restored) await restorePoint(restored, !!current.draftText);
+    else if (reader) {
+      const { primary, secondary } = reader;
+      if (!secondary && current.dualReadEnabled) current.setDualReadEnabled(false);
+      const left = current.openKnownSource(sourceFor(primary), primary.page);
+      const right = secondary && current.openKnownSource(sourceFor(secondary), secondary.page, 'secondary');
+      if (current.draftText && current.selectedAnchor) current.setSelectedAnchor(current.selectedAnchor);
+      await Promise.all([left, right]);
+    }
+  }
+
   storeApi = createStore<WorkbenchState>((set, get) => ({
     host,
     isDemoMode: options?.isDemoMode ?? false,
@@ -760,6 +850,38 @@ export function createWorkbenchStore(
     spacesLoaded: false,
     spacesError: null,
     settingsPage: null,
+    agentWorkspace: null,
+    agentBusy: false,
+    agentError: null,
+    async updateAgentWorkspace(action) {
+      const { host, conversationId, agentBusy, agentWorkspace } = get();
+      if (!host.agentWorkspace || !host.changeAgentWorkspace) return;
+      // A job can finish while a settings change is still waiting for its own snapshot.
+      if (agentBusy) {
+        if (!action) agentRefreshPending = true;
+        return;
+      }
+      agentRefreshPending = false;
+      const generation = ++agentGeneration;
+      if (action) set({ agentBusy: true, agentError: null });
+      try {
+        const workspace = action
+          ? await host.changeAgentWorkspace(conversationId, action)
+          : await host.agentWorkspace(conversationId);
+        if (generation !== agentGeneration || conversationId !== get().conversationId) return;
+        set({ agentWorkspace: workspace, agentBusy: false, agentError: null });
+        const synced = workspace.jobs.some(job => job.kind === 'sync' && job.status === 'completed'
+          && !agentWorkspace?.jobs.some(old => old.id === job.id && old.status === 'completed'));
+        if (synced && agentWorkspace) await Promise.all([get().refreshLibrary(), get().refreshSpaces()]);
+      } catch (error) {
+        if (generation !== agentGeneration || conversationId !== get().conversationId) return;
+        set({ agentBusy: false, agentError: workspaceError(error, '无法更新工作区。') });
+      } finally {
+        if (agentRefreshPending && generation === agentGeneration && conversationId === get().conversationId) {
+          void get().updateAgentWorkspace();
+        }
+      }
+    },
     disableAutoRetrieval: false,
 
     displayMode: 'focus',
@@ -857,6 +979,7 @@ export function createWorkbenchStore(
     readerFitWidth: false,
     readerViewMode: 'paged',
     readerSplitBoard: false,
+    imageCitation: null,
     readerHighlights: [],
     scrollByPage: {},
     selectedAnchor: null,
@@ -1159,7 +1282,7 @@ export function createWorkbenchStore(
             dirtyConvId = convId;
             for (const k of keysToSend) dirtyKeys.add(k);
           }
-          const msg = error instanceof Error ? error.message : '保存工作区状态失败';
+          const msg = workspaceError(error, '保存工作区状态失败');
           set({
             workspaceSaveStatus: 'error',
             workspaceSaveError: msg,
@@ -1428,10 +1551,14 @@ export function createWorkbenchStore(
             conversations,
             openingConversation: false,
             workspaceHydratedId: result.conversationId,
+            agentWorkspace: null,
+            agentBusy: false,
+            agentError: null,
             workspaceSaveStatus: state.host.saveWorkspace ? 'idle' : 'unsupported',
             workspaceSaveError: null,
             workspaceTab: restoredTab,
             pageLoading: !!restoredPrimary,
+            imageCitation: null,
             pageError: null,
             boundSources: [],
             libraryDocs: directoryDocs ?? [],
@@ -1555,6 +1682,7 @@ export function createWorkbenchStore(
             h.research ? h.research(result.conversationId) : Promise.resolve(undefined),
             h.memory ? h.memory(result.conversationId) : Promise.resolve(undefined),
             get().refreshSpaces(),
+            get().updateAgentWorkspace(),
           ]);
         if (gen === openGeneration && get().conversationId === result.conversationId) {
           set((curr) => ({
@@ -1622,6 +1750,7 @@ export function createWorkbenchStore(
       const { host, conversationId } = get();
       try {
         const actual = await host.setAccess(conversationId, requested);
+        if (conversationId !== get().conversationId) return;
         set({
           access: actual,
           accessNotice:
@@ -1630,8 +1759,9 @@ export function createWorkbenchStore(
               : null,
         });
       } catch (error) {
+        if (conversationId !== get().conversationId) return;
         set({
-          accessNotice: error instanceof Error ? error.message : '权限更改失败，保持当前宿主权限。',
+          accessNotice: workspaceError(error, '权限更改失败，保持当前宿主权限。'),
         });
       }
     },
@@ -1718,6 +1848,7 @@ export function createWorkbenchStore(
           pageError: null,
           selectedAnchor: null,
           highlightedQuote: null,
+          imageCitation: null,
           dualReadEnabled: false,
         });
         markWorkspaceDirty(['openTabs', 'source', 'selectedAnchor', 'dualReadEnabled'], true);
@@ -1833,6 +1964,7 @@ export function createWorkbenchStore(
           pageLoading: true,
           pageError: null,
           highlightedQuote: null,
+          imageCitation: null,
         };
       });
       markWorkspaceDirty(['currentPage', 'pageByDoc'], true);
@@ -1899,7 +2031,7 @@ export function createWorkbenchStore(
       const { host, conversationId } = get();
       if (!host.selectRegion) {
         const fallback: Anchor = { ...ref, quote: '', region };
-        set({ selectedAnchor: fallback });
+        set({ selectedAnchor: fallback, imageCitation: null });
         markWorkspaceDirty(['selectedAnchor'], true);
         return fallback;
       }
@@ -1907,7 +2039,7 @@ export function createWorkbenchStore(
         const anchor = await host.selectRegion(conversationId, ref, region);
         if (conversationId !== get().conversationId) return null;
         if (host.listConversations && get().source?.resourceId !== ref.resourceId) return null;
-        set({ selectedAnchor: anchor });
+        set({ selectedAnchor: anchor, imageCitation: null });
         markWorkspaceDirty(['selectedAnchor'], true);
         return anchor;
       } catch (error) {
@@ -1938,7 +2070,7 @@ export function createWorkbenchStore(
     },
 
     setSelectedAnchor: (selectedAnchor) => {
-      set({ selectedAnchor });
+      set({ selectedAnchor, imageCitation: null });
       markWorkspaceDirty(['selectedAnchor'], true);
     },
 
@@ -1958,31 +2090,7 @@ export function createWorkbenchStore(
             }
           : null);
 
-      const matchedMeta =
-        state.libraryDocs.find(
-          (d) => d.resourceId === anchor.resourceId && d.revision === anchor.revision,
-        ) ??
-        state.boundSources.find(
-          (d) => d.resourceId === anchor.resourceId && d.revision === anchor.revision,
-        ) ??
-        state.boundSources.find((d) => d.resourceId === anchor.resourceId);
-
-      const targetSource: SourceMeta =
-        state.source && state.source.resourceId === anchor.resourceId && state.source.revision === anchor.revision
-          ? state.source
-          : matchedMeta
-            ? {
-                resourceId: matchedMeta.resourceId,
-                revision: matchedMeta.revision,
-                title: matchedMeta.title,
-                pages: matchedMeta.pages,
-              }
-            : {
-                resourceId: anchor.resourceId,
-                revision: anchor.revision,
-                title: anchor.resourceId,
-                pages: Math.max(anchor.page, 1),
-              };
+      const targetSource = sourceFor(anchor);
 
       set((prev) => {
         const exists = prev.openTabs.some(
@@ -2000,6 +2108,7 @@ export function createWorkbenchStore(
           pageLoading: true,
           pageError: null,
           highlightedQuote: anchor.quote,
+          imageCitation: !anchor.quote ? anchor : null,
           workspaceTab: 'reader',
           immersiveTab: 'reader',
         };
@@ -2080,6 +2189,7 @@ export function createWorkbenchStore(
         immersiveTab: 'reader',
         currentPage: target.page,
         highlightedQuote: target.quote ?? null,
+        imageCitation: null,
         returnBookmark: null,
         pageLoading: true,
         pageError: null,
@@ -2234,6 +2344,7 @@ export function createWorkbenchStore(
                   pageError: null,
                   selectedAnchor: null,
                   highlightedQuote: null,
+                  imageCitation: null,
                   dualReadEnabled: false,
                   workspaceTab: nextWorkspaceTab,
                 }
@@ -2396,6 +2507,7 @@ export function createWorkbenchStore(
         text,
         activity,
         action,
+        workbench: turnWorkbench(state, sources?.length === 0),
         ...(customInstruction ? { customInstruction } : {}),
         ...(helpCeiling !== undefined ? { helpCeiling } : {}),
         ...(intent ? { intent } : {}),
@@ -2419,13 +2531,21 @@ export function createWorkbenchStore(
         markWorkspaceDirty(['draftText'], true);
       }
 
+      const appliedEffects = new Set<string>();
       try {
         for await (const event of get().host.run(turn)) {
+          let effect: AgentEffect | undefined;
           set((prev) => {
+            if (prev.conversationId !== turn.conversationId || prev.activeTurnId !== turnId) return prev;
             const idx = prev.turns.findIndex((t) => t.turn.turnId === turnId);
             if (idx < 0) return prev;
             const applied = applyTurnEvent(prev.turns[idx], event);
             if (applied.ignored) return prev;
+            if (event.type === 'activity' && event.activity.state === 'done' &&
+                event.activity.effect && !appliedEffects.has(event.activity.id)) {
+              effect = event.activity.effect;
+              appliedEffects.add(event.activity.id);
+            }
             const nextTurns = prev.turns.slice();
             const record = applied.record;
             if (event.type === 'delta' && event.text.trim()) {
@@ -2460,6 +2580,7 @@ export function createWorkbenchStore(
               activeTurnId: isTerminal ? null : prev.activeTurnId,
             };
           });
+          if (effect) await applyAgentEffect(effect, turn);
         }
       } catch (error) {
         const message = error instanceof Error ? error.message : '流式通道异常中断';
@@ -2588,6 +2709,7 @@ export function createWorkbenchStore(
       set({ routeLoading: true, routeError: null });
       try {
         const snap = await host.route(conversationId);
+        if (conversationId !== get().conversationId) return;
         set({
           routeSnapshot: snap,
           routeLoading: false,
@@ -2595,6 +2717,7 @@ export function createWorkbenchStore(
           filteredAbilities: snap.evidence,
         });
       } catch (error) {
+        if (conversationId !== get().conversationId) return;
         set({
           routeLoading: false,
           routeError: error instanceof Error ? error.message : '读取学习路线失败',
@@ -2611,57 +2734,16 @@ export function createWorkbenchStore(
       set({ routeLoading: true, routeError: null });
       try {
         const snap = await host.changeRoute(conversationId, action);
+        if (conversationId !== get().conversationId) return;
         set({
           routeSnapshot: snap,
           routeLoading: false,
           routeError: null,
           filteredAbilities: snap.evidence,
         });
-        if (snap.restored) {
-          const r: ReturnPoint = snap.restored;
-          set((prev) => ({
-            draftText: r.draft,
-            activity: r.activity,
-            customInstruction: r.customInstruction ?? '',
-            helpCeiling: r.helpCeiling,
-            selectedAnchor: r.selection ?? null,
-            scrollByPage: r.page ? { ...prev.scrollByPage, [r.page.page]: r.scrollTop } : prev.scrollByPage,
-            ...(r.page
-              ? {
-                  scrollByDocPage: {
-                    ...prev.scrollByDocPage,
-                    [docPageKeyOf(r.page.resourceId, r.page.revision, r.page.page)]: r.scrollTop,
-                  },
-                }
-              : {}),
-          }));
-          markWorkspaceDirty(
-            ['draftText', 'activity', 'customInstruction', 'helpCeiling', 'selectedAnchor', 'scrollByDocPage'],
-            true,
-          );
-          if (r.page) {
-            const matchedMeta =
-              get().libraryDocs.find(
-                (d) => d.resourceId === r.page!.resourceId && d.revision === r.page!.revision,
-              ) ??
-              get().boundSources.find((d) => d.resourceId === r.page!.resourceId);
-            await get().openKnownSource(
-              matchedMeta ?? {
-                resourceId: r.page.resourceId,
-                revision: r.page.revision,
-                title: r.page.resourceId,
-                pages: r.page.page,
-              },
-              r.page.page,
-              'primary',
-            );
-            set({
-              selectedAnchor: r.selection ?? null,
-              highlightedQuote: r.selection?.quote ?? null,
-            });
-          }
-        }
+        if (snap.restored) await restorePoint(snap.restored);
       } catch (error) {
+        if (conversationId !== get().conversationId) return;
         set({
           routeLoading: false,
           routeError: error instanceof Error ? error.message : '更新学习路线失败',
@@ -2754,6 +2836,7 @@ export function createWorkbenchStore(
         }
         set({ researchSnapshot: snap, researchLoading: false, researchError: null });
       } catch (error) {
+        if (conversationId !== get().conversationId) return;
         set({
           researchLoading: false,
           researchError: error instanceof Error ? error.message : '获取研究与任务状态失败',
@@ -2838,6 +2921,7 @@ export function createWorkbenchStore(
         if (state.conversationId !== get().conversationId) return;
         set({ memorySnapshot: snap, memoryLoading: false, memoryError: null });
       } catch (error) {
+        if (state.conversationId !== get().conversationId) return;
         set({
           memoryLoading: false,
           memoryError: error instanceof Error ? error.message : '读取记忆中心失败',

@@ -90,7 +90,7 @@ async function run() {
 
     // Click citation jump button -> check highlight on Page 3 at 1366x768
     await page.setViewportSize({ width: 1366, height: 768 });
-    await page.getByRole('button', { name: '回到原文 · 第 3 页' }).first().click();
+    await page.getByRole('button', { name: /回到原文 · .+ · 第 3 页/ }).first().click();
     await page.waitForSelector('[data-testid="citation-highlight"]');
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '02-paper-qa-and-citation-1366.png') });

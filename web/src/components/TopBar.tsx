@@ -15,6 +15,7 @@ import type { Access, Scope } from '../../../contracts/v0.ts';
 import { accessLabels } from '../../../contracts/rc2.ts';
 import type { Space } from '../../../contracts/rc2.ts';
 import { useWorkbenchStore } from '../state/WorkbenchContext.tsx';
+import { modeLabels, workspacePanel } from '../state/workbenchView.ts';
 import type {
   DisplayMode,
   LayoutPreset,
@@ -79,26 +80,14 @@ export function TopBar({ xiaoZForm = 'full', isReadingDense = false }: TopBarPro
   const host = useWorkbenchStore((s) => s.host);
   const researchSnapshot = useWorkbenchStore((s) => s.researchSnapshot);
   const setWorkspaceTab = useWorkbenchStore((s) => s.setWorkspaceTab);
-  const boardOrder = useWorkbenchStore((s) => s.boardOrder);
-  const dialecticaItems = useWorkbenchStore((s) => s.dialecticaItems);
-  const localNotes = useWorkbenchStore((s) => s.localNotes);
-  const searchResult = useWorkbenchStore((s) => s.searchResult);
-  const workspaceTab = useWorkbenchStore((s) => s.workspaceTab);
+  const hasWorkspacePane = useWorkbenchStore(workspacePanel) !== null;
 
   const [accessOpen, setAccessOpen] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
-  const hasWorkspacePane =
-    !!source ||
-    boardOrder.length > 0 ||
-    dialecticaItems.length > 0 ||
-    localNotes.length > 0 ||
-    !!searchResult ||
-    workspaceTab !== 'reader';
-
-  const modes: { id: DisplayMode; label: string; icon: typeof LayoutGrid }[] = [
-    { id: 'focus', label: '专注工作台', icon: LayoutGrid },
-    { id: 'immersive', label: '沉浸课堂', icon: Sparkles },
-    { id: 'research', label: '纯研究', icon: FlaskConical },
+  const modes: { id: DisplayMode; icon: typeof LayoutGrid }[] = [
+    { id: 'focus', icon: LayoutGrid },
+    { id: 'immersive', icon: Sparkles },
+    { id: 'research', icon: FlaskConical },
   ];
 
   const cycleXiaoZ = () => {
@@ -193,7 +182,7 @@ export function TopBar({ xiaoZForm = 'full', isReadingDense = false }: TopBarPro
               >
                 {active && <SelectionPill layoutId="px-display-mode-pill" />}
                 <Icon size={13} />
-                <span>{m.label}</span>
+                <span>{modeLabels[m.id]}</span>
               </button>
             );
           })}

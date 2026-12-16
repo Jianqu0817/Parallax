@@ -3,7 +3,7 @@ import { link, lstat, mkdir, readFile, realpath, unlink, writeFile } from "node:
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import type { Anchor, SourceInfo } from "../../contracts/v0.ts";
 import type { PageBlock, PageRef, PageView, Region, SourceRef } from "../../contracts/v02.ts";
-import { renderPdf, selectedQuote } from "./pdf.ts";
+import { pdfPixels, renderPdf, selectedQuote } from "./pdf.ts";
 
 type Snapshot = {
   conversationId: string;
@@ -15,6 +15,16 @@ type Snapshot = {
 
 const safeId = /^[a-zA-Z0-9_-]{1,128}$/;
 const legacyReader = Symbol("v0.readPage");
+
+function checkedRegion(region: Region): Region {
+  if (!region) throw new Error("请先在页图内框选。");
+  const { x, y, width, height } = region;
+  if (![x, y, width, height].every(Number.isFinite) || x < 0 || y < 0 ||
+      width <= 0 || height <= 0 || x + width > 1 || y + height > 1) {
+    throw new Error("框选范围必须在页图内。");
+  }
+  return { x, y, width, height };
+}
 
 async function extractPages(filePath: string) {
   if (!isAbsolute(filePath)) throw new Error("请从本机选择资料文件。");
@@ -166,6 +176,29 @@ export class Workspace {
     return text;
   }
 
+  async #pdfBytes({ resourceId, revision }: SourceRef, signal?: AbortSignal) {
+    const path = join(this.#root, "sources", `${resourceId}.${revision}.pdf`);
+    try {
+      if (!(await lstat(path)).isFile()) throw new Error();
+      return await readFile(path, { signal });
+    } catch {
+      signal?.throwIfAborted();
+      throw new Error("无法读取这个版本的 PDF 快照，请重新导入。");
+    }
+  }
+
+  async pdfImage(conversationId: string, { resourceId, revision, page }: PageRef, region?: Region, signal?: AbortSignal) {
+    signal?.throwIfAborted();
+    const ref = { resourceId, revision, page };
+    const box = region === undefined ? undefined : checkedRegion(region);
+    const { pdf } = await this.#page(ref, conversationId);
+    if (!pdf) throw new Error("此版本没有 PDF 页图，请读取文字或重新导入 PDF。");
+    const bytes = await this.#pdfBytes(ref, signal);
+    const data = await pdfPixels(bytes, page, box, signal);
+    signal?.throwIfAborted();
+    return data;
+  }
+
   async pageView(conversationId: string, ref: PageRef): Promise<PageView> {
     const { resourceId, revision, page } = ref;
     const { title, text, pdf } = await this.#page(ref, conversationId);
@@ -174,10 +207,8 @@ export class Workspace {
       if (extname(title).toLowerCase() === ".pdf") view.detail = "旧版只保留了文字，重新导入后可查看新版页图。";
       return view;
     }
-    const path = join(this.#root, "sources", `${resourceId}.${revision}.pdf`);
     try {
-      if (!(await lstat(path)).isFile()) throw new Error();
-      return await renderPdf(view, await readFile(path));
+      return await renderPdf(view, await this.#pdfBytes(view));
     } catch {
       return { ...view, status: "failed", detail: "无法显示这个版本的 PDF 页图，请检查快照或重新导入。" };
     }
@@ -185,15 +216,10 @@ export class Workspace {
 
   async selectRegion(conversationId: string, ref: PageRef, region: Region): Promise<Anchor> {
     const { resourceId, revision, page } = ref;
-    if (!region) throw new Error("请先在页图内框选。");
-    const { x, y, width, height } = region;
-    if (![x, y, width, height].every(Number.isFinite) || x < 0 || y < 0 ||
-        width <= 0 || height <= 0 || x + width > 1 || y + height > 1) {
-      throw new Error("框选范围必须在页图内。");
-    }
+    const box = checkedRegion(region);
     const view = await this.pageView(conversationId, ref);
-    const quote = await selectedQuote(view, region);
-    return { resourceId, revision, page, quote, region: { x, y, width, height } };
+    const quote = await selectedQuote(view, box);
+    return { resourceId, revision, page, quote, region: box };
   }
 
   async verify(conversationId: string, anchor: Anchor): Promise<void> {

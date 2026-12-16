@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import {
   BookOpen,
   FileText,
@@ -15,20 +15,18 @@ import { BlackboardPanel } from './components/BlackboardPanel.tsx';
 import { BrandSplash } from './components/BrandSplash.tsx';
 import { Composer } from './components/Composer.tsx';
 import { ConversationPanel } from './components/ConversationPanel.tsx';
-import { DialecticaPanel } from './components/DialecticaPanel.tsx';
+import { DraftPanels } from './components/DraftPanels.tsx';
+import { FirstLaunchGuide } from './components/FirstLaunchGuide.tsx';
 import { ImmersiveStage } from './components/ImmersiveStage.tsx';
-import { LibraryPanel } from './components/LibraryPanel.tsx';
-import { MemoryPanel } from './components/MemoryPanel.tsx';
 import { SettingsCenter } from './components/SettingsCenter.tsx';
-import { NotesPanel } from './components/NotesPanel.tsx';
 import { PaperReader } from './components/PaperReader.tsx';
-import { ResearchPanel } from './components/ResearchPanel.tsx';
-import { RoadmapPanel } from './components/RoadmapPanel.tsx';
 import { Sidebar } from './components/Sidebar.tsx';
 import { TopBar } from './components/TopBar.tsx';
 import { XiaoZCompanion, type XiaoZResolvedForm } from './components/XiaoZCompanion.tsx';
 import { useWorkbenchStore } from './state/WorkbenchContext.tsx';
 import type { WorkspaceTab } from './state/workbenchStore.ts';
+import { loadPreferences } from './state/preferences.ts';
+import { documentCount, tabAvailable, workspaceLabels, workspacePanel } from './state/workbenchView.ts';
 import { VoiceProvider } from './voice/VoiceControls.tsx';
 import { MotionShell } from './theme/MotionShell.tsx';
 import './theme/tokens.css';
@@ -49,7 +47,7 @@ export function App() {
   const sidebarCollapsed = useWorkbenchStore((s) => s.sidebarCollapsed);
   const splitRatio = useWorkbenchStore((s) => s.splitRatio);
   const layoutPreset = useWorkbenchStore((s) => s.layoutPreset);
-  const workspaceTab = useWorkbenchStore((s) => s.workspaceTab);
+  const effectiveWorkspaceTab = useWorkbenchStore(workspacePanel);
   const source = useWorkbenchStore((s) => s.source);
   const secondarySource = useWorkbenchStore((s) => s.secondarySource);
   const turns = useWorkbenchStore((s) => s.turns);
@@ -58,7 +56,6 @@ export function App() {
   const dialecticaItems = useWorkbenchStore((s) => s.dialecticaItems);
   const localNotes = useWorkbenchStore((s) => s.localNotes);
   const libraryDocs = useWorkbenchStore((s) => s.libraryDocs);
-  const searchResult = useWorkbenchStore((s) => s.searchResult);
   const accessNotice = useWorkbenchStore((s) => s.accessNotice);
   const openError = useWorkbenchStore((s) => s.openError);
 
@@ -70,6 +67,10 @@ export function App() {
   const pickAndOpenSource = useWorkbenchStore((s) => s.pickAndOpenSource);
   const openKnownSource = useWorkbenchStore((s) => s.openKnownSource);
 
+  // Capture this before dismissSplash records first launch. Replaying the
+  // brand animation, changing conversations or switching modes cannot reset it.
+  const [showGuide, setShowGuide] = useState(() => !loadPreferences().hasSeenFirstLaunch);
+  const librarySize = useMemo(() => documentCount(libraryDocs), [libraryDocs]);
   const [xiaoZFloating, setXiaoZFloating] = useState(false);
   const [xiaoZForm, setXiaoZForm] = useState<XiaoZResolvedForm>('full');
 
@@ -104,30 +105,18 @@ export function App() {
     }
   }, [theme, palette, fontScale, reducedMotion]);
 
-  const tabs: { id: WorkspaceTab; label: string; icon: typeof BookOpen; count?: number }[] = [
-    ...(host.library
-      ? [{ id: 'library' as const, label: '资料库', icon: Layers, count: libraryDocs.length || undefined }]
-      : []),
-    { id: 'reader', label: '原文阅读', icon: BookOpen },
-    ...(host.route ? [{ id: 'roadmap' as const, label: '路线·认知', icon: RouteIcon }] : []),
-    ...(host.research ? [{ id: 'research' as const, label: '问题·研究', icon: FlaskConical }] : []),
-    ...(host.memory ? [{ id: 'memory' as const, label: '记忆中心', icon: History }] : []),
-    { id: 'board', label: '白板', icon: Presentation, count: boardOrder.length || undefined },
-    { id: 'dialectica', label: '辨析', icon: Scale, count: dialecticaItems.length || undefined },
-    { id: 'notes', label: '手稿笔记', icon: NotebookPen, count: localNotes.length || undefined },
+  const tabs: { id: WorkspaceTab; icon: typeof BookOpen; count?: number }[] = [
+    { id: 'library', icon: Layers, count: librarySize },
+    { id: 'reader', icon: BookOpen },
+    { id: 'roadmap', icon: RouteIcon },
+    { id: 'research', icon: FlaskConical },
+    { id: 'memory', icon: History },
+    { id: 'board', icon: Presentation, count: boardOrder.length },
+    { id: 'dialectica', icon: Scale, count: dialecticaItems.length },
+    { id: 'notes', icon: NotebookPen, count: localNotes.length },
   ];
 
-  const effectiveWorkspaceTab: WorkspaceTab = tabs.some((t) => t.id === workspaceTab)
-    ? workspaceTab
-    : 'reader';
-
-  const showWorkspacePane =
-    !!source ||
-    boardOrder.length > 0 ||
-    dialecticaItems.length > 0 ||
-    localNotes.length > 0 ||
-    !!searchResult ||
-    effectiveWorkspaceTab !== 'reader';
+  const showWorkspacePane = effectiveWorkspaceTab !== null;
 
   const isReadingDense =
     effectiveWorkspaceTab === 'notes' ||
@@ -208,7 +197,7 @@ export function App() {
                   <section className="px-workspace-pane" aria-label="阅读与研究工作区">
                     <div className="px-workspace-tabs">
                       <div className="px-workspace-tabs__list" role="tablist">
-                        {tabs.map((tab) => {
+                        {tabs.filter(tab => tabAvailable(host, tab.id)).map((tab) => {
                           const Icon = tab.icon;
                           const active = effectiveWorkspaceTab === tab.id;
                           return (
@@ -221,7 +210,7 @@ export function App() {
                               onClick={() => setWorkspaceTab(tab.id)}
                             >
                               <Icon size={14} />
-                              <span>{tab.label}</span>
+                              <span>{workspaceLabels[tab.id]}</span>
                               {tab.count ? <span className="px-tab-badge">{tab.count}</span> : null}
                             </button>
                           );
@@ -229,14 +218,9 @@ export function App() {
                       </div>
                     </div>
 
-                    {effectiveWorkspaceTab === 'library' && host.library && <LibraryPanel />}
+                    <DraftPanels tab={effectiveWorkspaceTab} />
                     {effectiveWorkspaceTab === 'reader' && <PaperReader />}
-                    {effectiveWorkspaceTab === 'roadmap' && host.route && <RoadmapPanel />}
-                    {effectiveWorkspaceTab === 'research' && host.research && <ResearchPanel />}
-                    {effectiveWorkspaceTab === 'memory' && host.memory && <MemoryPanel />}
                     {effectiveWorkspaceTab === 'board' && <BlackboardPanel />}
-                    {effectiveWorkspaceTab === 'dialectica' && <DialecticaPanel />}
-                    {effectiveWorkspaceTab === 'notes' && <NotesPanel />}
                   </section>
 
                   <div
@@ -291,6 +275,7 @@ export function App() {
           />
         </div>
       )}
+      {!splashActive && showGuide && <FirstLaunchGuide onDismiss={() => setShowGuide(false)} />}
       <SettingsCenter />
     </MotionShell></VoiceProvider>
   );

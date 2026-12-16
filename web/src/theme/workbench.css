@@ -1382,6 +1382,11 @@ dialog.px-discussion::before {
   pointer-events: none;
 }
 
+.px-region-box--citation {
+  border-color: #006b87;
+  box-shadow: 0 0 0 1px white, inset 0 0 0 1px white;
+}
+
 .px-region-hotspot {
   position: absolute;
   border: 1px dashed rgba(20, 154, 179, 0.45);

@@ -91,7 +91,9 @@ export function PaperReader() {
 
   const scrollByPage = useWorkbenchStore((s) => s.scrollByPage);
   const selectedAnchor = useWorkbenchStore((s) => s.selectedAnchor);
+  const selectionOnly = useWorkbenchStore(s => s.disableAutoRetrieval);
   const highlightedQuote = useWorkbenchStore((s) => s.highlightedQuote);
+  const imageCitation = useWorkbenchStore(s => s.imageCitation);
   const returnBookmark = useWorkbenchStore((s) => s.returnBookmark);
 
   const pickAndOpenSource = useWorkbenchStore((s) => s.pickAndOpenSource);
@@ -117,6 +119,7 @@ export function PaperReader() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const highlightRef = useRef<HTMLElement>(null);
   const figureRef = useRef<HTMLDivElement>(null);
+  const citationRegionRef = useRef<HTMLDivElement>(null);
   const findInputRef = useRef<HTMLInputElement>(null);
   const searchCancelRef = useRef(false);
 
@@ -142,13 +145,27 @@ export function PaperReader() {
 
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el || pageLoading) return;
+    if (!el || pageLoading || (imageCitation && pageView?.image)) return;
     if (highlightedQuote && highlightRef.current) {
       highlightRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
     el.scrollTop = scrollByPage[currentPage] ?? 0;
-  }, [currentPage, pageLoading, highlightedQuote, scrollByPage]);
+  }, [currentPage, pageLoading, highlightedQuote, scrollByPage, imageCitation, pageView]);
+
+  // A PDF's intrinsic height is unavailable before its image loads. Jump once, not on user scroll.
+  useEffect(() => {
+    if (!imageCitation || pageLoading) return;
+    const image = figureRef.current?.querySelector('img');
+    if (!image) return;
+    const reveal = () => {
+      const target = citationRegionRef.current ?? image;
+      target.scrollIntoView({ block: imageCitation.region ? 'center' : 'start' });
+    };
+    if (image.complete) reveal();
+    else image.addEventListener('load', reveal, { once: true });
+    return () => image.removeEventListener('load', reveal);
+  }, [imageCitation, pageLoading, pageView]);
 
   // Global Ctrl+F listener when reader has an open document
   useEffect(() => {
@@ -386,6 +403,7 @@ export function PaperReader() {
       return;
     }
     setDragStart(null);
+    setDragBox(null);
     void selectRegionOnPage(
       { resourceId: source.resourceId, revision: source.revision, page: currentPage },
       dragBox,
@@ -530,12 +548,13 @@ export function PaperReader() {
 
   const activeAnchor: Anchor | null = selectedAnchor;
   const isImageOnly = pageView?.status === 'image_only';
-  const regionHighlight =
+  const selectedRegion =
     activeAnchor?.resourceId === source.resourceId &&
     activeAnchor?.revision === source.revision &&
     activeAnchor?.page === currentPage
       ? activeAnchor.region
-      : dragBox;
+      : null;
+  const regionHighlight = dragBox ?? (imageCitation ? imageCitation.region : selectedRegion);
 
   const visibleSpans = showAllSpans
     ? pageView?.spans ?? []
@@ -980,7 +999,11 @@ export function PaperReader() {
                       />
                     )}
                     <div className="px-figure-box__head">
-                      <span>版面图表（可在图上拖动框选区域）</span>
+                      <span>
+                        拖动框选区域。{selectionOnly
+                          ? '如需小Z看图，请先关闭「仅使用选段」。'
+                          : '在模型配置开启「按需查看 PDF 原图」后，可请小Z看图。'}
+                      </span>
                       {pageView.spans.length > 0 && (
                         <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
                           {visibleSpans.map((sp, idx) => (
@@ -1030,7 +1053,7 @@ export function PaperReader() {
                         alt={`${source.title} 第 ${currentPage} 页图表`}
                         draggable={false}
                       />
-                      {pageView.spans.map((sp, idx) => (
+                      {!imageCitation && pageView.spans.map((sp, idx) => (
                         <button
                           key={`hs-${idx}`}
                           type="button"
@@ -1058,7 +1081,9 @@ export function PaperReader() {
                       ))}
                       {regionHighlight && (
                         <div
-                          className="px-region-box"
+                          ref={citationRegionRef}
+                          data-testid={imageCitation?.region && !dragBox ? 'citation-region' : undefined}
+                          className={imageCitation?.region && !dragBox ? 'px-region-box px-region-box--citation' : 'px-region-box'}
                           style={{
                             left: `${regionHighlight.x * 100}%`,
                             top: `${regionHighlight.y * 100}%`,

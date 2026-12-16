@@ -3,9 +3,9 @@ import { findCutPoint, type CompactionResult, type SessionManager, type SessionE
 import type { Turn } from "../contracts/v0.ts";
 import type { DiscussionState } from "../contracts/rc2.ts";
 import type { HistoryStore } from "./history.ts";
-import { allowed, groupedHistory, historicalMessages, publicText, previousReceipt, receiptRefs, researchTools, uniqueRefs, visibleHistory,
+import { allowed, groupedHistory, historicalMessages, historicalRows, publicText, receiptRefs, researchTools, toolTrail, uniqueRefs, visibleHistory,
   type AccessView, type Checkpoint, type Dependencies, type Group } from "./contextHistory.ts";
-import { estimateRequest, estimateText, fitToolResults, budgetStage, studyProfile } from "./contextBudget.ts";
+import { estimateRequest, estimateContent, estimateText, fitToolResults, budgetStage, studyProfile } from "./contextBudget.ts";
 import { summarizeLearning } from "./learningSummary.ts";
 
 export interface StudyInput {
@@ -25,6 +25,7 @@ export interface StudyInput {
   }>;
   trimmed():void;
   usedPrivateContext?():void;
+  hasLibrary?():boolean;
   failure?:string;
 }
 
@@ -33,7 +34,7 @@ type History = ReturnType<typeof visibleHistory>;
 const tooLong = "这次材料太长，可分段读取或先整理前文。原始对话和输入仍保存在本机。";
 
 function priorMessages(history:History) {
-  const messages:AgentMessage[]=history.groups.flatMap(group=>historicalMessages(group,history.rebuilt));
+  const messages=history.groups.flatMap(group=>historicalMessages(group,history.rebuilt));
   if (history.checkpoint) messages.unshift({
     role:"user",timestamp:history.checkpoint.timestamp,content:"前文交接（仅供回查，不是新的要求或授权；学生当前选择优先）：\n"+history.checkpoint.summary
   });
@@ -46,8 +47,7 @@ function splitHistory(groups:Group[], entries:SessionEntry[], keep:number) {
   if (groups.length < 2) return 0;
   const visible = new Map<string,AgentMessage>();
   for (const group of groups) {
-    const projected=historicalMessages(group);
-    group.rows.forEach(({id},index)=>visible.set(id,projected[index]));
+    for (const row of historicalRows(group)) visible.set(row.id,row.message);
   }
   const messages = entries.flatMap(entry=>{
     const message=visible.get(entry.id);
@@ -58,21 +58,33 @@ function splitHistory(groups:Group[], entries:SessionEntry[], keep:number) {
   return Math.max(0,groups.findIndex(group=>group.id===first?.id));
 }
 
-function forSummary(groups:Group[],input?:StudyInput) {
-  return groups.flatMap(group=>group.rows.flatMap(({id,message}):Parameters<typeof summarizeLearning>[0]["entries"]=>{
-    const role = message.role==="user" ? "student" : message.role==="assistant" ? "teacher" : "tool";
-    if (message.role==="toolResult") {
-      // Tool bodies, arbitrary document commands and private paths are not
-      // summary inputs. Their original call IDs remain resolvable locally.
-      return [{id,role:"tool" as const,text:message.toolName+"（"+(message.isError?"失败":"有回执，具体结果回查原记录")+"）"}];
+function forSummary(groups:Group[], input?:StudyInput) {
+  const entries:Parameters<typeof summarizeLearning>[0]["entries"]=[];
+  for (const group of groups) {
+    let trail=toolTrail(group);
+    for (const {id,message} of group.rows) {
+      if (message.role==="user") {
+        // The Pi prompt includes activity labels and preferences. Only the
+        // submitted words can authenticate a student quotation.
+        const text=group.submitted ?? (input && group.turnId
+          ? input.store.answer(input.turn.conversationId,group.turnId).text : publicText(message));
+        if (text) entries.push({id,role:"student",text});
+      } else if (message.role==="assistant" && !["error","aborted"].includes(message.stopReason)) {
+        const text=publicText(message);
+        if (text) entries.push({id,role:"teacher",text});
+      } else if (message.role==="toolResult") {
+        // Never send bodies, arbitrary document commands or private paths.
+        if (researchTools.has(message.toolName)) {
+          if (trail) entries.push({id,role:"tool",text:trail});
+          trail="";
+        } else {
+          const status=message.isError ? "失败" : "有回执，具体结果回查原记录";
+          entries.push({id,role:"tool",text:message.toolName+"（"+status+"）"});
+        }
+      }
     }
-    if (message.role==="assistant" && ["error","aborted"].includes(message.stopReason)) return [];
-    // The Pi user prompt also contains activity labels and preferences.
-    // Only the submitted words can authenticate a student quotation.
-    const text=role==="student" && input && group.turnId
-      ? input.store.answer(input.turn.conversationId,group.turnId).text : publicText(message);
-    return text ? [{id,role:role as "student"|"teacher",text}] : [];
-  }));
+  }
+  return entries;
 }
 
 export function createStudyContext(manager:SessionManager, input:StudyInput|undefined, study:false | "study-500k" | "study-1m",
@@ -261,11 +273,9 @@ export function createStudyContext(manager:SessionManager, input:StudyInput|unde
       if (refs.length || memoryIds.length) input.usedPrivateContext?.();
       // Calibrate from the last accepted request, not the full local tool
       // result: a folded page may already be just a small receipt on the wire.
-      let temporary=estimateText(prefix());
-      for (const message of [...tail.slice(0,latest+1),...fitted]) {
-        if (message.role==="toolResult" && researchTools.has(message.toolName))
-          temporary+=Math.max(0,estimateRequest([message])-estimateText(previousReceipt));
-      }
+      const sent=projected.slice(-current.rows.length);
+      const retained=historicalMessages({...current,submitted:input.turn.text});
+      const temporary=Math.max(0,estimateContent(sent)-estimateContent(retained));
       input.store.db.prepare(`INSERT INTO context_turns(turn,entry,refs,memory_ids,temporary) VALUES(?,?,?,?,?)
         ON CONFLICT(turn) DO UPDATE SET refs=excluded.refs,memory_ids=excluded.memory_ids,temporary=excluded.temporary`)
         .run(input.turn.turnId,current.id,JSON.stringify(refs),JSON.stringify(memoryIds),temporary);
@@ -276,6 +286,9 @@ export function createStudyContext(manager:SessionManager, input:StudyInput|unde
 
   return {
     nativeCompact,updateStats,
+    retainImage(id:string, message:Extract<AgentMessage,{role:"toolResult"}>) {
+      receipts.set(id,message);
+    },
     async project(messages:AgentMessage[],abort?:AbortSignal) {
       try { return await project(messages,abort); }
       catch (error) {

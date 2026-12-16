@@ -12,6 +12,11 @@ ipcRenderer.on("workspace:flush",async()=>{
 });
 
 const bridge: WindowBridge = {
+  onAgentChange(listen){
+    const update=(_event:Electron.IpcRendererEvent,id:string)=>listen(id);
+    ipcRenderer.on("workspace:changed",update);
+    return ()=>{ipcRenderer.removeListener("workspace:changed",update);};
+  },
   onBeforeClose(flush){
     flushers.add(flush);
     return ()=>{flushers.delete(flush);};
@@ -22,6 +27,8 @@ const bridge: WindowBridge = {
     next: (id, text) => ipcRenderer.invoke("voice:next", id, text),
     stop: id => ipcRenderer.invoke("voice:stop", id),
   },
+  agentWorkspace: id => ipcRenderer.invoke("agentWorkspace", id),
+  changeAgentWorkspace: (id, action) => ipcRenderer.invoke("changeAgentWorkspace", id, action),
   recent: () => ipcRenderer.invoke("recent"),
   open: (scope, id) => ipcRenderer.invoke("open", scope, id),
   setAccess: (id, access) => ipcRenderer.invoke("setAccess", id, access),

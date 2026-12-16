@@ -48,7 +48,7 @@ function* candidates(raw: string, quoted: boolean) {
   }
 }
 
-function inside(root: string, path: string) {
+export function inside(root: string, path: string) {
   const rel = relative(root, path);
   return !isAbsolute(rel) && rel !== ".." && !rel.startsWith(".." + sep);
 }
@@ -81,7 +81,7 @@ function absolutePath(input: string, base?: string) {
   return base ? resolve(base, input) : resolve(input);
 }
 
-export async function openScope(text: string, signal: AbortSignal, protectedRoots: readonly string[]) {
+export async function openScope(text: string, signal: AbortSignal, protectedRoots: readonly string[], workspace?: string) {
   const roots: Root[] = [];
   const issues = new Set<string>();
   const protectedPaths = [...protectedRoots];
@@ -111,8 +111,14 @@ export async function openScope(text: string, signal: AbortSignal, protectedRoot
 
   signal.throwIfAborted();
   const paths = [...mentions(text)];
-  if (paths.length) {
+  if (paths.length || workspace) {
     for (const root of protectedRoots) protectedPaths.push(await realpath(root).catch(() => root));
+  }
+  // Only the host can supply this grant. Do not parse a directory name as prose.
+  if (workspace !== undefined) {
+    const path = absolutePath(workspace);
+    if (!(await inspect(path))?.isDirectory()) throw new Error("受托工作区已不可用，请重新选择文件夹。");
+    roots.push({ path, kind: "directory" });
   }
   for (const { raw, quoted } of paths) {
     try {
@@ -134,7 +140,7 @@ export async function openScope(text: string, signal: AbortSignal, protectedRoot
   const directories = roots.filter(root => root.kind === "directory");
   function locate(input: string, directory = false) {
     signal.throwIfAborted();
-    if (!isAbsolute(input) && directories.length > 1) throw new Error("本轮指定了多个目录，请使用完整路径。");
+    if (!workspace && !isAbsolute(input) && directories.length > 1) throw new Error("本轮指定了多个目录，请使用完整路径。");
     const path = absolutePath(input, directories[0]?.path);
     if (!roots.some(root => root.kind === "directory" ? inside(root.path, path) : !directory && relative(root.path, path) === "")) {
       throw new Error(outOfScope);

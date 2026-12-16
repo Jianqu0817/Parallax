@@ -1185,6 +1185,7 @@ export function createDemoHost(options?: { chunkDelayMs?: number }): WorkbenchHo
         api: settings.api,
         baseUrl: nextUrl,
         model: settings.model.trim(),
+        vision: settings.vision,
         contextProfile: settings.contextProfile,
         ...(settings.contextWindow ? { contextWindow: settings.contextWindow } : {}),
         ...(settings.maxTokens ? { maxTokens: settings.maxTokens } : {}),

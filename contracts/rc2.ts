@@ -13,6 +13,7 @@ export type SpaceEdit = {type:"create";kind:SpaceScope["kind"];name:string;paren
   | {type:"domains";id:string;domainIds:string[]} | {type:"trash"|"recover";id:string}
   | {type:"rename";id:string;name:string} | {type:"archive"|"restore";id:string};
 export interface LocalNote {
+  author?:"agent";
   id:string; text:string; createdAt:number; resourceId?:string; revision?:string;
   sourceTitle?:string; page?:number; quote?:string; savedToMemory?:boolean;
 }
@@ -52,6 +53,8 @@ export function searchEndpoint(baseUrl:string):string|undefined {
     return url.origin+"/api/paas/v4/web_search";
 }
 export interface ModelSettings {
+  /** 允许主模型按需查看授权 PDF 页图。旧配置随模型采用缺省值。 */
+  vision?:boolean;
   searchMode?:SearchMode;
   model:string; baseUrl:string; api:"openai-completions"|"anthropic-messages";
   contextWindow?:number; maxTokens?:number;
@@ -85,6 +88,6 @@ export interface RC2Host {
 }
 export const accessLabels = {
   read:"仅阅读：可提问与本地验算，不能写工作文件或启动研究。笔记与会话进度保存在本机。",
-  autonomous:"自主权限：可读本轮指定路径并新建笔记。覆盖文件、对外发送私人内容、保存记忆和后台研究需确认。",
-  full:"完全访问：自由对话也可直接另存手稿。覆盖文件、对外发送私人内容、保存记忆和后台研究仍需确认。",
+  autonomous:"自主权限：可读指定路径与绑定目录、整理资料并按要求新建文件。覆盖、移动、删除、执行命令、外发私人内容、保存记忆或委托研究前需确认。",
+  full:"完全访问：自由对话也可直接另存手稿。绑定工作区外不扩大范围；替换、移动、删除、执行命令、外发隐私和后台研究仍需确认。",
 };

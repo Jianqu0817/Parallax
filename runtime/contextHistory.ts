@@ -14,6 +14,7 @@ export interface Group extends Dependencies {
   id: string;
   number: number;
   turnId?: string;
+  submitted?: string;
   rows: MessageRow[];
   temporary: number;
   // The student's independently submitted words can outlive a teacher
@@ -42,7 +43,13 @@ export function publicText(message:AgentMessage):string {
   return message.content.flatMap(block => block.type === "text" ? [block.text] : []).join("\n");
 }
 
-export const researchTools = new Set(["read_card","read_page","search_sources","list_files","read_file","web_search","read_web"]);
+export const researchTools = new Set([
+  "read_card","read_page","view_pdf_page","search_sources","list_files","read_file","web_search","read_web",
+  "import_sources","refresh_library","list_sources","update_paper_card","open_document","download_pdf",
+  "organize_spaces","study_route","research_desk","study_memory","study_notebook",
+  "bind_workspace","write_file","edit_file","move_file","delete_file","create_directory","undo_file",
+  "read_skill","run_python","run_terminal","file_history","workspace_jobs","parallel_review",
+]);
 
 // Older Parallax builds did not persist a link between the Pi user entry and
 // its workbench turn. Source tool receipts themselves carry versioned anchors.
@@ -50,19 +57,20 @@ export function receiptRefs(message:AgentMessage): SourceRef[] {
   if (message.role !== "toolResult" || !researchTools.has(message.toolName)) return [];
   let data;
   try { data = JSON.parse(publicText(message)); } catch { return []; }
-  return [data, ...(data?.evidence ?? []), ...(data?.gaps ?? [])]
+  return [data, ...(data?.evidence ?? []), ...(data?.gaps ?? []), ...(Array.isArray(data?.documents) ? data.documents : [])]
     .filter(ref => ref?.resourceId && ref.revision);
 }
 
 export function groupedHistory(entries: SessionEntry[], store?:HistoryStore, id?:string) {
   const groups:Group[] = [];
-  const traces = new Map<string, Dependencies & {temporary:number;turnId?:string;independent?:boolean}>();
+  const traces = new Map<string, Omit<Group,"id"|"number"|"rows">>();
   if (store && id) {
-    for (const row of store.db.prepare(`SELECT turn,entry,refs,memory_ids,temporary,
+    for (const row of store.db.prepare(`SELECT turn,entry,refs,memory_ids,temporary,turns.input->>'text' AS submitted,
         (json_type(turns.input,'$.selection') IS NULL AND coalesce(json_array_length(turns.input,'$.sources'),0)=0) AS independent
         FROM context_turns
       JOIN turns ON turns.id=context_turns.turn WHERE turns.conversation=?`).all(id)) {
-      traces.set(String(row.entry),{turnId:String(row.turn),refs:JSON.parse(String(row.refs)),memoryIds:JSON.parse(String(row.memory_ids)),
+      traces.set(String(row.entry),{turnId:String(row.turn),submitted:String(row.submitted),
+        refs:JSON.parse(String(row.refs)),memoryIds:JSON.parse(String(row.memory_ids)),
         temporary:Number(row.temporary),independent:!!row.independent});
     }
   }
@@ -126,21 +134,45 @@ export function visibleHistory(entries:SessionEntry[], groups:Group[], view:Acce
   };
 }
 
-export const previousReceipt = "前轮资料已查阅，原文请按当前权限重新核对。";
+// Count calls, not successes. A tool can return a refusal in a normal response.
+// Keep only one trail per turn, without opening the original documents again.
+export function toolTrail(group:Group) {
+  const counts = new Map<string,number>();
+  for (const {message} of group.rows) {
+    if (message.role!=="toolResult" || !researchTools.has(message.toolName)) continue;
+    const label=message.toolName+(message.isError?"（失败）":"");
+    counts.set(label,(counts.get(label)??0)+1);
+  }
+  if (!counts.size) return "";
+  const labels=Array.from(counts,([name,count])=>count>1 ? name+"×"+count : name);
+  return "【历史调用："+labels.join("、")+"；不代表成功或当前授权，结果须回查。】";
+}
 
-export function historicalMessages(group:Group, rebuilt=false):AgentMessage[] {
-  return group.rows.flatMap(({message}):AgentMessage[]=>{
-    if (message.role==="toolResult" && researchTools.has(message.toolName)) {
-      // Full evidence stays on disk. A later question can re-open the original.
-      return [{...message,content:[{type:"text",text:previousReceipt}]}];
-    }
-    if (message.role !== "assistant") return [message];
-    const content = message.content.filter(b=>b.type!=="thinking");
+export function historicalRows(group:Group, rebuilt=false):MessageRow[] {
+  const trail=toolTrail(group);
+  const last=group.rows.findLast(row=>row.message.role==="assistant");
+  return group.rows.flatMap((row):MessageRow[]=>{
+    const {id,message}=row;
+    // Activity labels and one-turn teaching preferences are not student quotes.
+    if (message.role==="user" && group.submitted!==undefined)
+      return [{id,message:{...message,content:group.submitted}}];
+    if (message.role==="toolResult" && researchTools.has(message.toolName)) return [];
+    if (message.role !== "assistant") return [row];
+    // Remove both halves of transient calls. Board and calculation pairs can
+    // still carry the teacher's public work, even in a mixed tool batch.
+    const content = message.content.filter(block=>block.type!=="thinking" &&
+      !(block.type==="toolCall" && researchTools.has(block.name)));
+    if (row===last && trail) content.push({type:"text",text:"\n"+trail});
+    if (!content.length) return [];
     const usage = message.usage;
     const total = usage.totalTokens || usage.input + usage.cacheRead + usage.cacheWrite + usage.output;
     // Usage for a now-inaccessible checkpoint describes a different prefix.
     const adjusted = !rebuilt && total > group.temporary ? {...usage,totalTokens:total-group.temporary} :
       {...usage,totalTokens:0,input:0,output:0,cacheRead:0,cacheWrite:0};
-    return [{...message,content,usage:adjusted}];
+    return [{id,message:{...message,content,usage:adjusted}}];
   });
+}
+
+export function historicalMessages(group:Group, rebuilt=false):AgentMessage[] {
+  return historicalRows(group,rebuilt).map(row=>row.message);
 }

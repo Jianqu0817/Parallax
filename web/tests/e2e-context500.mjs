@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
-const out = join(import.meta.dirname, '../evidence/context500');
+const out = join(import.meta.dirname, '../evidence/v2-beta2/context500');
 await mkdir(out, { recursive: true });
 const server = await createServer({ server: { host: '127.0.0.1', port: 5188, strictPort: true } });
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
@@ -20,7 +20,7 @@ try {
     body: `
       import { mountWorkbench } from '/src/mount.tsx';
       localStorage.setItem('parallax.ui.prefs.v2',JSON.stringify({
-        soundEnabled:false, splashEnabled:false, xiaoZMode:'hidden'
+        soundEnabled:false, splashEnabled: false, hasSeenFirstLaunch: true, xiaoZMode:'hidden'
       }));
       const settings = {
         model:'GLM-5.3-Flash', api:'anthropic-messages', baseUrl:'https://example.invalid',
@@ -74,9 +74,13 @@ try {
     await page.locator('.px-profile-summary').waitFor();
   };
   const limit = page.getByLabel('单次输出上限');
+  const vision = page.getByRole('checkbox', { name: '按需查看 PDF 原图' });
   const preset = button('学习与研究 · 500K');
   await page.goto('http://127.0.0.1:5188');
   await openSettings();
+  assert.equal(await vision.isChecked(), true);
+  await vision.uncheck();
+  await screenshot('00-vision');
   assert.equal(await limit.inputValue(), '8192');
   assert.equal(await preset.getAttribute('aria-pressed'), 'false');
   await preset.click();
@@ -95,25 +99,32 @@ try {
   await page.getByRole('dialog', { name: '设置', exact: true }).waitFor({ state:'hidden' });
   assert.deepEqual(await page.evaluate(() => window.payload), {
     model:'GLM-5.3-Flash', api:'anthropic-messages', baseUrl:'https://example.invalid',
-    contextWindow:500000, maxTokens:65536, contextProfile:'study-500k',
+    contextWindow:500000, maxTokens:65536, contextProfile:'study-500k', searchMode:'free', vision:false,
   });
   await page.evaluate(() => { window.thinking = 'enabled'; });
   await openSettings();
+  assert.equal(await vision.isChecked(), false);
+  await vision.check();
   assert.match(await page.locator('.px-profile-summary').innerText(), /500,000.*65,536.*已明确启用/);
   await page.setViewportSize({ width:900, height:620 });
   await screenshot('02-profile-reopen');
   await page.getByLabel('模型名称').fill('another-model');
+  assert.equal(await vision.isChecked(), false);
+  await vision.check();
   assert.equal(await preset.count(), 0);
   assert.equal(await limit.inputValue(), '');
   await limit.fill('6000');
   await button('保存配置').click();
   await page.getByRole('dialog', { name: '设置', exact: true }).waitFor({ state:'hidden' });
   assert.deepEqual(await page.evaluate(() => window.payload), {
-    model:'another-model',api:'anthropic-messages',baseUrl:'https://example.invalid',maxTokens:6000
+    model:'another-model',api:'anthropic-messages',baseUrl:'https://example.invalid',maxTokens:6000,searchMode:'free',vision:true
   });
+  await openSettings();
+  assert.equal(await vision.isChecked(), true);
+  await button('关闭设置').click();
   await page.setViewportSize({ width:1366, height:768 });
   await button('讨论方式').click();
-  await page.getByLabel(/关闭资料检索/).check();
+  await page.getByLabel(/仅使用选段/).check();
   await button('收起讨论方式').click();
   await page.getByText('仅用所选片段，不查整页').waitFor();
   await page.getByLabel('输入问题或自己的判断').fill('两次的误差我已经算好了，只给一个线索。');

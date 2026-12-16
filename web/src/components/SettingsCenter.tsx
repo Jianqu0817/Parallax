@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { AudioLines, Check, Database, Info, Monitor, Moon, Palette, Presentation, Sun, X } from 'lucide-react';
+import { AudioLines, Check, Database, FolderOpen, Info, Monitor, Moon, Palette, Presentation, Sun, X } from 'lucide-react';
 import { BRAND_MOTTO } from '../brand/brandData.ts';
 import { useWorkbenchStore } from '../state/WorkbenchContext.tsx';
 import type { SettingsPage } from '../state/workbenchStore.ts';
@@ -7,6 +7,7 @@ import { VoiceSettingsPanel } from '../voice/VoiceControls.tsx';
 import { DemoPreferences } from './DemoPreferences.tsx';
 import { ModelSettingsPanel } from './ModelSettingsModal.tsx';
 import { ResetLearningDialog } from './ResetLearningDialog.tsx';
+import { WorkspaceSettings } from './WorkspaceSettings.tsx';
 import './settings.css';
 
 const pages = [
@@ -14,6 +15,7 @@ const pages = [
   { id: 'model', label: '模型配置', icon: Monitor },
   { id: 'voice', label: '语音设置', icon: AudioLines },
   { id: 'classroom', label: '课堂场景', icon: Presentation },
+  { id: 'workspace', label: '工作区', icon: FolderOpen },
   { id: 'data', label: '学习数据', icon: Database },
   { id: 'about', label: '关于 Parallax', icon: Info },
 ] as const;
@@ -26,6 +28,7 @@ export function SettingsCenter() {
 function SettingsDialog({ page }: { page: SettingsPage }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const host = useWorkbenchStore(s => s.host);
+  const conversationId = useWorkbenchStore(s => s.conversationId);
   const setPage = useWorkbenchStore(s => s.setSettingsPage);
   const close = () => setPage(null);
   const [visited, setVisited] = useState<SettingsPage[]>([page]);
@@ -38,6 +41,7 @@ function SettingsDialog({ page }: { page: SettingsPage }) {
   const visible = pages.filter(item => {
     if (item.id === 'model') return host.getModelSettings || host.saveModelSettings;
     if (item.id === 'voice') return host.voice;
+    if (item.id === 'workspace') return host.agentWorkspace && host.changeAgentWorkspace;
     if (item.id === 'data') return host.resetLearningData || host.setExitPolicy;
     return true;
   });
@@ -72,6 +76,7 @@ function SettingsDialog({ page }: { page: SettingsPage }) {
             <VoiceSettingsPanel active={page === 'voice'} close={close} />
           </section>}
           {page === 'classroom' && <Classroom />}
+          {page === 'workspace' && <WorkspaceSettings key={conversationId} />}
           {page === 'data' && <LearningData />}
           {page === 'about' && <About close={close}/>}
         </div>

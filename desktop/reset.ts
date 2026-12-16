@@ -5,7 +5,7 @@ import { join } from "node:path";
 // must stay together, and source grants never imply permission to move originals.
 const learningEntries = [
   "pi", "sources", "视差手稿", "实验",
-  ...["workbench.sqlite", "page-index.sqlite"].flatMap(database =>
+  ...["workbench.sqlite", "page-index.sqlite", "file-journal.sqlite"].flatMap(database =>
     ["", "-journal", "-wal", "-shm"].map(suffix => database + suffix)),
 ];
 const stagingName = ".parallax-reset-in-progress";

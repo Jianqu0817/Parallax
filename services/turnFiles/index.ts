@@ -1,8 +1,8 @@
-import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { access, link, open, readdir, rename, unlink } from "node:fs/promises";
-import { dirname, extname, join } from "node:path";
-import { note, openScope, type Root } from "./scope.ts";
+import { access, readdir } from "node:fs/promises";
+import { extname, join } from "node:path";
+import { decodeText, fileIO, workspaceText } from "./io.ts";
+import { inside, note, openScope, type Root } from "./scope.ts";
 
 type Page = { offset?: number; limit?: number };
 type Entry = { name: string; kind: "file" | "directory" };
@@ -18,8 +18,26 @@ function page(total: number, options: Page, maximum: number) {
 }
 
 export async function openTurnFiles(text: string, signal: AbortSignal,
-  options: { protectedRoots?: readonly string[] } = {}) {
-  const { roots, issues, locate, inspect, visible } = await openScope(text, signal, options.protectedRoots ?? []);
+  options: { protectedRoots?: readonly string[]; workspace?: string } = {}) {
+  const { roots, issues, locate, inspect, visible } = await openScope(text, signal, options.protectedRoots ?? [], options.workspace);
+  const workspace = options.workspace === undefined ? undefined : roots[0].path;
+
+  const { read, publish } = fileIO(inspect, signal);
+
+  function inWorkspace(input: string) {
+    return !!workspace && inside(workspace, locate(input));
+  }
+
+  async function resolvePath(input: string, kind: "directory" | "file" | "either") {
+    const path = locate(input, kind === "directory");
+    const stat = await inspect(path);
+    if (!stat) throw new Error("未找到指定的文件或文件夹。");
+    if (kind === "file" && !stat.isFile()) throw new Error("请指定文件。");
+    if (kind === "directory" && !stat.isDirectory()) throw new Error("请指定文件夹。");
+    if (stat.isDirectory()) locate(path, true); // a file grant cannot become a directory grant
+    signal.throwIfAborted();
+    return path;
+  }
 
   async function list(input: string, options: Page & { filter?: string } = {}) {
     const path = locate(input, true);
@@ -40,24 +58,6 @@ export async function openTurnFiles(text: string, signal: AbortSignal,
     return { path, entries: entries.slice(offset, end), total: entries.length, nextOffset };
   }
 
-  async function read(path: string, maxBytes: number) {
-    const stat = await inspect(path);
-    if (!stat?.isFile()) throw new Error("未找到该文件，请核对文件名。");
-    if (stat.size > maxBytes) throw new Error("文件过大，请改用较小的文件或提供相关选段。");
-    const file = await open(path, "r");
-    try {
-      const actual = await file.stat({ bigint: true });
-      if (actual.ino !== stat.ino || actual.dev !== stat.dev || actual.size !== stat.size) {
-        throw new Error("文件已变更，请重新读取。");
-      }
-      const bytes = await file.readFile({ signal });
-      signal.throwIfAborted();
-      return { path, bytes };
-    } finally {
-      await file.close();
-    }
-  }
-
   async function readBinary(input: string, maxBytes: number) {
     const path = locate(input);
     if (!/^\.(?:pdf|png|jpe?g|webp|gif|bmp)$/i.test(extname(path))) throw new Error("请选择 PDF 或图片。");
@@ -66,20 +66,12 @@ export async function openTurnFiles(text: string, signal: AbortSignal,
 
   async function readText(input: string, options: Page = {}) {
     const path = locate(input);
-    if (!note.test(extname(path)) && !/^\.(?:csv|tsv|tex|bib|rst|jsonl?)$/i.test(extname(path))) {
+    if (!note.test(extname(path)) && !/^\.(?:csv|tsv|tex|bib|rst|jsonl?)$/i.test(extname(path)) &&
+        !(inWorkspace(path) && workspaceText.test(extname(path)))) {
       throw new Error("请选择 UTF-8 文本、Markdown、CSV、TSV、TeX、BibTeX、RST 或 JSON 文件。");
     }
     const { bytes } = await read(path, 16 * 1024 * 1024);
-    let content: string;
-    try {
-      content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-      if (content.includes("\0")) throw new Error();
-    } catch {
-      throw new Error("不是有效的 UTF-8 文本，请另存为 UTF-8。");
-    }
-    if (/-----BEGIN [\w ]*PRIVATE KEY-----|\bsk-[a-zA-Z0-9_-]{20,}|\b(?:api[_-]?key|access[_-]?token|password)["']?\s*[:=]\s*["']?[^\s"']{8,}/i.test(content)) {
-      throw new Error("文本可能包含凭证，请先提供脱敏副本。");
-    }
+    const content = decodeText(bytes);
     const { offset, end, nextOffset } = page(content.length, options, 32000);
     return { path, text: content.slice(offset, end), total: content.length, nextOffset };
   }
@@ -102,31 +94,9 @@ export async function openTurnFiles(text: string, signal: AbortSignal,
         throw new Error("保存期间文件已变更，未覆盖。请重新查看后再确认。");
       }
     }
-    signal.throwIfAborted();
-    // Same-directory publish as in Workspace.saveNote: a concurrently created file wins.
-    const temporary = join(dirname(path), `.${randomUUID()}.tmp`);
-    const file = await open(temporary, "wx", 0o600);
-    try {
-      try {
-        await file.writeFile(content, { signal });
-        await file.sync();
-      } finally {
-        await file.close();
-      }
-      await checkVersion();
-      signal.throwIfAborted();
-      if (original) await rename(temporary, path);
-      else await link(temporary, path);
-    } catch (error) {
-      signal.throwIfAborted();
-      if (!(error as NodeJS.ErrnoException).code) throw error;
-      if ((error as NodeJS.ErrnoException).code === "EEXIST") throw new Error("目标已存在，未覆盖。");
-      throw new Error("笔记保存失败，请检查文件夹权限、可用空间及文件系统。");
-    } finally {
-      await unlink(temporary).catch(() => {});
-    }
+    await publish(path, content, !!original, checkVersion);
     return { path, bytes: Buffer.byteLength(content), overwritten: !!original };
   }
 
-  return { roots: roots as readonly Root[], issues: issues as readonly string[], list, readText, readBinary, writeText };
+  return { roots: roots as readonly Root[], issues: issues as readonly string[], resolvePath, inWorkspace, list, readText, readBinary, writeText };
 }

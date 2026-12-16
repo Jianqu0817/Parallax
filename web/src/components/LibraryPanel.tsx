@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
   BookOpen,
+  ChevronRight,
   Columns2,
   FilePlus2,
+  FolderOpen,
   FolderPlus,
   Layers,
   RefreshCw,
@@ -12,9 +14,10 @@ import {
   ShieldOff,
   Sparkles,
 } from 'lucide-react';
-import type { Evidence, Stage } from '../../../contracts/v02.ts';
+import type { DocumentInfo, Evidence, Stage } from '../../../contracts/v02.ts';
 import { useWorkbenchStore } from '../state/WorkbenchContext.tsx';
 import { MarkdownText } from './MarkdownText.tsx';
+import './libraryHistory.css';
 
 const STAGE_LABELS: Record<Stage, string> = {
   registered: '已登记',
@@ -34,10 +37,65 @@ const KIND_LABELS: Record<Evidence['kind'], string> = {
   other: '其他',
 };
 
+function groupDocuments(docs: DocumentInfo[]) {
+  const groups = new Map<string, DocumentInfo[]>();
+  const titleOwners = new Map<string, string>();
+  const duplicateTitles = new Set<string>();
+  for (const doc of docs) {
+    const versions = groups.get(doc.resourceId);
+    if (versions) versions.push(doc);
+    else groups.set(doc.resourceId, [doc]);
+
+    const owner = titleOwners.get(doc.title);
+    if (owner !== undefined && owner !== doc.resourceId) duplicateTitles.add(doc.title);
+    titleOwners.set(doc.title, doc.resourceId);
+  }
+  return { groups, duplicateTitles };
+}
+
+function LibraryGroup({ versions, title, isSelected, renderDocument }: {
+  versions: DocumentInfo[];
+  title: string;
+  isSelected: (doc: DocumentInfo) => boolean;
+  renderDocument: (doc: DocumentInfo, showRevoke: boolean) => ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const current = versions.filter((doc) => doc.current);
+  const history = versions.filter((doc) => !doc.current);
+  const selectedCount = history.filter(isSelected).length;
+  return (
+    <div className="px-lib-group" role="group" aria-label={title}>
+      {current.map((doc, index) => renderDocument(doc, index === 0))}
+      {history.length > 0 && (
+        <>
+          <button
+            type="button"
+            className="px-lib-history-toggle"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            <ChevronRight size={14} aria-hidden="true" />
+            {!current.length && <strong>{title}</strong>}
+            <span>{current.length ? '历史版本' : '仅有历史版本'}（{history.length}）</span>
+            {selectedCount > 0 && <span>已选 {selectedCount} 个参与比较</span>}
+          </button>
+          {expanded && (
+            <div className="px-lib-history">
+              {history.map((doc, index) => renderDocument(doc, !current.length && index === 0))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 export function LibraryPanel() {
   const host = useWorkbenchStore((s) => s.host);
+  const setPage = useWorkbenchStore((s) => s.setSettingsPage);
   const scope = useWorkbenchStore((s) => s.scope);
   const libraryDocs = useWorkbenchStore((s) => s.libraryDocs);
+  const { groups, duplicateTitles } = useMemo(() => groupDocuments(libraryDocs), [libraryDocs]);
   const libraryLoaded = useWorkbenchStore((s) => s.libraryLoaded);
   const libraryLoading = useWorkbenchStore((s) => s.libraryLoading);
   const libraryError = useWorkbenchStore((s) => s.libraryError);
@@ -78,14 +136,162 @@ export function LibraryPanel() {
     }
   }, [host, libraryLoaded, libraryLoading, refreshLibrary]);
 
+  const isSelected = (doc: DocumentInfo) => selectedCompareSources.some(
+    (source) => source.resourceId === doc.resourceId && source.revision === doc.revision,
+  );
+
+  const displayTitle = (name: string, resourceId: string) =>
+    duplicateTitles.has(name) ? `${name} · ${resourceId.slice(0, 8)}` : name;
+
+  const versionLabel = (doc: DocumentInfo) =>
+    doc.current ? '当前版本' : `历史版本 ${doc.revision.slice(0, 8)}`;
+
   const formatSourceLabel = (resourceId: string, revision: string) => {
-    const matched =
-      libraryDocs.find((d) => d.resourceId === resourceId && d.revision === revision) ??
-      libraryDocs.find((d) => d.resourceId === resourceId);
-    const title = matched?.title || resourceId;
-    const revLabel = matched?.current === false ? '历史版本' : '当前版本';
+    const versions = groups.get(resourceId);
+    const matched = versions?.find((doc) => doc.revision === revision);
+    const name = matched?.title || versions?.[0].title || resourceId;
+    const title = displayTitle(name, resourceId);
+    const revLabel = matched ? versionLabel(matched) : `版本 ${revision.slice(0, 8)}`;
     return { title, revLabel };
   };
+
+  function renderDocument(doc: DocumentInfo, showRevoke: boolean) {
+    const inherited = doc.grant === 'domain' && scope.kind !== 'domain';
+    const title = displayTitle(doc.title, doc.resourceId);
+    const revLabel = versionLabel(doc);
+    return (
+      <article
+        key={`${doc.resourceId}@${doc.revision}`}
+        className="px-lib-item"
+        data-stage={doc.stage}
+      >
+        <div className="px-lib-item__head">
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              cursor: 'pointer',
+              minWidth: 0,
+              flex: '1 1 180px',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={isSelected(doc)}
+              aria-label={`选择 ${title} 参与比较${doc.current ? '' : `（${revLabel}）`}`}
+              onChange={() =>
+                toggleCompareSource({ resourceId: doc.resourceId, revision: doc.revision })
+              }
+            />
+            <strong
+              title={title}
+              style={{
+                fontSize: 13.5,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {title}
+            </strong>
+          </label>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <span className="px-stage-pill" data-stage={doc.stage}>
+              {STAGE_LABELS[doc.stage]}
+            </span>
+            {doc.grant && (
+              <span className="px-nav-item__meta" data-grant={doc.grant}>
+                {doc.grant === 'domain' ? (inherited ? '领域共享 · 只读' : '领域共享') : doc.grant === 'project' ? '项目共享' : '仅本对话'}
+              </span>
+            )}
+            <span className="px-nav-item__meta" title={doc.revision}>
+              {revLabel} · {doc.indexedPages}/{doc.pages}页 ·{' '}
+              {doc.format === 'pdf' ? 'PDF' : '文本'}
+            </span>
+          </div>
+        </div>
+
+        {doc.status && (
+          <div
+            style={{
+              fontSize: 12,
+              color: doc.stage === 'failed' ? 'var(--color-danger)' : 'var(--color-ink-soft)',
+            }}
+          >
+            {doc.status}
+          </div>
+        )}
+
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="px-btn px-btn--primary"
+            onClick={() => void openKnownSource(doc, undefined, 'primary')}
+          >
+            <BookOpen size={12} />
+            <span>打开阅读</span>
+          </button>
+          <button
+            type="button"
+            className="px-btn"
+            onClick={() => void openKnownSource(doc, undefined, 'secondary')}
+          >
+            <Columns2 size={12} />
+            <span>右侧并读</span>
+          </button>
+          {host.paperCard && (!inherited || (doc.stage !== 'registered' && doc.stage !== 'indexed')) && (
+            <>
+              <button
+                type="button"
+                className="px-btn"
+                onClick={() =>
+                  void performPaperCardAction(
+                    { resourceId: doc.resourceId, revision: doc.revision },
+                    doc.stage === 'registered' || doc.stage === 'indexed' ? 'initial' : 'read',
+                  )
+                }
+              >
+                <Sparkles size={12} />
+                <span>
+                  {doc.stage === 'registered' || doc.stage === 'indexed' ? '初读建卡' : '查看卡片'}
+                </span>
+              </button>
+              {!inherited && doc.stage === 'deep' && (
+                <button
+                  type="button"
+                  className="px-btn"
+                  disabled={cardLoading}
+                  onClick={() =>
+                    void performPaperCardAction(
+                      { resourceId: doc.resourceId, revision: doc.revision },
+                      'verify',
+                    )
+                  }
+                >
+                  <ShieldCheck size={12} />
+                  <span>核验</span>
+                </button>
+              )}
+            </>
+          )}
+          {host.revokeSource && !inherited && showRevoke && (
+            <button
+              type="button"
+              className="px-btn"
+              disabled={libraryLoading}
+              onClick={() => void revokeLibrarySource(doc.resourceId)}
+              title="撤销对这份资料所有版本的访问授权"
+            >
+              <ShieldOff size={12} />
+              <span>撤销授权{(groups.get(doc.resourceId)?.length ?? 0) > 1 && '（所有版本）'}</span>
+            </button>
+          )}
+        </div>
+      </article>
+    );
+  }
 
   return (
     <div className="px-dialectica">
@@ -101,6 +307,11 @@ export function LibraryPanel() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Layers size={16} style={{ color: 'var(--color-accent-ink)' }} />
           <strong style={{ fontSize: 15 }}>资料库 · 关联知识</strong>
+          {host.agentWorkspace && host.changeAgentWorkspace && (
+            <button type="button" className="px-cite-btn" onClick={() => setPage('workspace')}>
+              <FolderOpen size={13} />工作区
+            </button>
+          )}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -209,9 +420,12 @@ export function LibraryPanel() {
               对比范围：
               {selectedCompareSources.length > 0
                 ? selectedCompareSources
-                    .map((s) => formatSourceLabel(s.resourceId, s.revision).title)
+                    .map((s) => {
+                      const label = formatSourceLabel(s.resourceId, s.revision);
+                      return `${label.title}（${label.revLabel}）`;
+                    })
                     .join('、')
-                : '全部已授权资料'}
+                : '已授权资料的当前版本'}
             </span>
           </div>
 
@@ -299,7 +513,7 @@ export function LibraryPanel() {
                         <td>
                           <div style={{ fontWeight: 600 }}>{label.title}</div>
                           <div style={{ fontSize: 11, color: 'var(--color-ink-muted)' }}>
-                            第 {ev.anchor.page} 页 · {KIND_LABELS[ev.kind] ?? ev.kind}
+                            {label.revLabel} · 第 {ev.anchor.page} 页 · {KIND_LABELS[ev.kind] ?? ev.kind}
                           </div>
                         </td>
                         <td>{ev.metric || '—'}</td>
@@ -334,7 +548,10 @@ export function LibraryPanel() {
       {(activePaperCard || cardError) && (
         <section className="px-dia-card px-dia-card--mine" aria-label="论文卡片">
           <div className="px-dia-card__header">
-            <span>论文概览 · {activePaperCard?.title ?? ''}</span>
+            <span>
+              论文概览 · {activePaperCard && displayTitle(activePaperCard.title, activePaperCard.resourceId)}
+              {activePaperCard && `（${formatSourceLabel(activePaperCard.resourceId, activePaperCard.revision).revLabel}）`}
+            </span>
             {activePaperCard && !inheritedCard && (
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <button
@@ -469,147 +686,25 @@ export function LibraryPanel() {
       )}
 
       {/* Document Library List */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {libraryLoaded && !libraryLoading && libraryDocs.length === 0 && (
+      <div key={conversationId} className="px-lib-list">
+        {libraryLoaded && !libraryLoading && !libraryError && libraryDocs.length === 0 && (
           <div className="px-dia-panel" style={{ padding: 16 }}>
-            当前空间尚无资料。点击上方「导入文件」或「授权目录」添加文献。
+            当前空间尚无资料。{host.importSources && '点击上方「导入文件」或「授权目录」添加文献。'}
           </div>
         )}
-        {libraryDocs.map((doc) => {
-          const inherited = doc.grant === 'domain' && scope.kind !== 'domain';
-          const checked = selectedCompareSources.some(
-            (s) => s.resourceId === doc.resourceId && s.revision === doc.revision,
-          );
+        {groups.size > 0 && (
+          <div className="px-lib-count">{groups.size} 份资料 · 共 {libraryDocs.length} 个版本</div>
+        )}
+        {Array.from(groups, ([resourceId, versions]) => {
+          const lead = versions.find((doc) => doc.current) ?? versions[0];
           return (
-            <article
-              key={`${doc.resourceId}@${doc.revision}`}
-              className="px-lib-item"
-              data-stage={doc.stage}
-            >
-              <div className="px-lib-item__head">
-                <label
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    cursor: 'pointer',
-                    minWidth: 0,
-                    flex: 1,
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    aria-label={`选择 ${doc.title} 参与比较`}
-                    onChange={() =>
-                      toggleCompareSource({ resourceId: doc.resourceId, revision: doc.revision })
-                    }
-                  />
-                  <strong
-                    style={{
-                      fontSize: 13.5,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {doc.title}
-                  </strong>
-                </label>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <span className="px-stage-pill" data-stage={doc.stage}>
-                    {STAGE_LABELS[doc.stage]}
-                  </span>
-                  {doc.grant && (
-                    <span className="px-nav-item__meta" data-grant={doc.grant}>
-                      {doc.grant === 'domain' ? (inherited ? '领域共享 · 只读' : '领域共享') : doc.grant === 'project' ? '项目共享' : '仅本对话'}
-                    </span>
-                  )}
-                  <span className="px-nav-item__meta">
-                    {doc.current ? '当前版本' : '历史版本'} · {doc.indexedPages}/{doc.pages}页 ·{' '}
-                    {doc.format === 'pdf' ? 'PDF' : '文本'}
-                  </span>
-                </div>
-              </div>
-
-              {doc.status && (
-                <div
-                  style={{
-                    fontSize: 12,
-                    color: doc.stage === 'failed' ? 'var(--color-danger)' : 'var(--color-ink-soft)',
-                  }}
-                >
-                  {doc.status}
-                </div>
-              )}
-
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="px-btn px-btn--primary"
-                  onClick={() => void openKnownSource(doc, undefined, 'primary')}
-                >
-                  <BookOpen size={12} />
-                  <span>打开阅读</span>
-                </button>
-                <button
-                  type="button"
-                  className="px-btn"
-                  onClick={() => void openKnownSource(doc, undefined, 'secondary')}
-                >
-                  <Columns2 size={12} />
-                  <span>右侧并读</span>
-                </button>
-                {host.paperCard && (!inherited || (doc.stage !== 'registered' && doc.stage !== 'indexed')) && (
-                  <>
-                    <button
-                      type="button"
-                      className="px-btn"
-                      onClick={() =>
-                        void performPaperCardAction(
-                          { resourceId: doc.resourceId, revision: doc.revision },
-                          doc.stage === 'registered' || doc.stage === 'indexed' ? 'initial' : 'read',
-                        )
-                      }
-                    >
-                      <Sparkles size={12} />
-                      <span>
-                        {doc.stage === 'registered' || doc.stage === 'indexed' ? '初读建卡' : '查看卡片'}
-                      </span>
-                    </button>
-                    {!inherited && doc.stage === 'deep' && (
-                      <button
-                        type="button"
-                        className="px-btn"
-                        disabled={cardLoading}
-                        onClick={() =>
-                          void performPaperCardAction(
-                            { resourceId: doc.resourceId, revision: doc.revision },
-                            'verify',
-                          )
-                        }
-                      >
-                        <ShieldCheck size={12} />
-                        <span>核验</span>
-                      </button>
-                    )}
-                  </>
-                )}
-                {host.revokeSource && !inherited && (
-                  <button
-                    type="button"
-                    className="px-btn"
-                    disabled={libraryLoading}
-                    onClick={() => void revokeLibrarySource(doc.resourceId)}
-                    title="撤销当前空间或对话对该资料的访问授权"
-                  >
-                    <ShieldOff size={12} />
-                    <span>撤销授权</span>
-                  </button>
-                )}
-              </div>
-            </article>
+            <LibraryGroup
+              key={resourceId}
+              versions={versions}
+              title={displayTitle(lead.title, resourceId)}
+              isSelected={isSelected}
+              renderDocument={renderDocument}
+            />
           );
         })}
       </div>

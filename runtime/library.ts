@@ -1,16 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { lstat, mkdir, readdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readdir, readFile, realpath, rmdir, unlink, writeFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import type { LibraryHost, PageRef, SourceRef, DocumentInfo, PaperCard, Evidence, SearchInput, SearchResult } from "../contracts/v02.ts";
 import type { Anchor, SourceInfo, Turn } from "../contracts/v0.ts";
 import type { ModelSettings, RC2Host } from "../contracts/rc2.ts";
+import type { LibraryGrant as Grant } from "../contracts/agent.ts";
 import { buildCard, comparisonContext, retrieve, verifyCard } from "../intelligence/index.ts";
 import type { SourceToolkit } from "./tools.ts";
 import { recognizeImage } from "../services/ocr/index.ts";
 import { PageIndex } from "../services/search/index.ts";
 import type { HistoryStore } from "./history.ts";
 import type { Workspace } from "../services/workspace/index.ts";
+import type { TurnFiles } from "../services/turnFiles/index.ts";
+import { inside } from "../services/turnFiles/scope.ts";
 import type { HostOptions } from "./index.ts";
 import { estimateText, studyProfile } from "./contextBudget.ts";
 
@@ -38,11 +41,15 @@ export interface RecentSourceContext {
 
 const same = (a: SourceRef,b: SourceRef) => a.resourceId === b.resourceId && a.revision === b.revision;
 const format = (title: string) => extname(title).toLowerCase() === ".pdf" ? "pdf" : "text";
+type BindOptions = {
+  check(): void;
+} & ({ files: TurnFiles; scopedPath:string; remote?: never } | { remote: { url: string; bytes: Buffer } });
+const supported = /\.(md|txt|pdf)$/i;
 async function* files(path: string): AsyncGenerator<string> {
   const info = await lstat(path);
   if (info.isSymbolicLink()) return;
   if (info.isFile()) {
-    if (/\.(md|txt|pdf)$/i.test(path)) yield path;
+    if (supported.test(path)) yield path;
     return;
   }
   for (const entry of await readdir(path, {withFileTypes:true})) {
@@ -96,31 +103,54 @@ export function openLibrary(options: HostOptions, store: HistoryStore, workspace
     }
   }
   const revoked=(resource:string)=>!!db.prepare("SELECT 1 FROM revoked_sources WHERE resource=?").get(resource);
-  async function bind(id: string, path: string, refresh: boolean): Promise<DocumentInfo | null> {
-    const info = await lstat(path);
-    if (!info.isFile() || await realpath(path) !== path) throw new Error("资料路径已变化，请重新选择。");
-    const stamp = info.size + ":" + info.mtimeMs;
-    const old = db.prepare("SELECT * FROM editions WHERE conversation=? AND path=? AND current=1").get(id,path);
-    if(old && revoked(String(old.resource))) {
-      if(refresh) return null;
-      db.prepare("UPDATE editions SET current=0 WHERE conversation=? AND path=?").run(id,path);
-      return bind(id,path,false);
+  function importTarget(id: string, grant: Grant) {
+    store.conversation(id);
+    if (grant === "conversation") return id;
+    if (grant !== store.scope(id).kind) throw Error("只能向当前领域或项目的资料库授权。");
+    const target = store.projectLibrary(id, true);
+    if (!target) throw Error("当前空间没有可写的共享资料库。");
+    return target;
+  }
+  async function bind(id: string, input: string, refresh: boolean, batch?: BindOptions): Promise<DocumentInfo | null> {
+    const info = await lstat(input);
+    if (!info.isFile() || await realpath(input) !== input) throw new Error("资料路径已变化，请重新选择。");
+    const path = batch?.remote?.url ?? input;
+    const stamp = batch?.remote ? String(info.size) : info.size + ":" + info.mtimeMs;
+    const current = db.prepare("SELECT * FROM editions WHERE conversation=? AND path=? AND current=1");
+    const original = current.get(id,path);
+    let old = original;
+    if (old && revoked(String(old.resource))) {
+      // Scans and chat imports cannot re-grant a revoked source. The user
+      // can still deliberately select the original through the file picker.
+      if (refresh || batch) return null;
+      old = undefined;
+    }
+    if (!old && (refresh || batch)) {
+      // A file may have disappeared before its historical edition was revoked.
+      const last = db.prepare("SELECT resource FROM editions WHERE conversation=? AND path=? ORDER BY rowid DESC LIMIT 1").get(id,path);
+      if (last && revoked(String(last.resource))) return null;
     }
     const previous: DocumentInfo | undefined = old ? JSON.parse(String(old.info)) : undefined;
     if (previous && old?.stamp === stamp && previous.stage !== "failed") {
-      return refresh ? null : previous;
+      const remote = batch?.remote;
+      if (!remote || remote.bytes.equals(await readFile(join(options.dataDir, "sources",
+        previous.resourceId + "." + previous.revision + ".pdf")))) return refresh ? null : previous;
     }
+    batch?.check();
     const resourceId = old && existsSync(join(options.dataDir,"sources",String(old.resource)+".json"))
       ? String(old.resource) : undefined;
     let doc: DocumentInfo;
     try {
-      const source = await workspace.bind(id,path,resourceId);
+      if (batch && !batch.remote && format(input) === "text") await batch.files.readText(batch.scopedPath, {limit:1});
+      const source = await workspace.bind(id,input,resourceId);
       const blocks = await workspace.blocks(id,source);
       await index.put(id,source,blocks);
       doc = {...source, stage:blocks.length ? "indexed":"registered", format:format(source.title),
         indexedPages:blocks.length, current:true,
         status: blocks.length < source.pages ? `${source.pages-blocks.length} 页无文字层，可在阅读器中识别。` : undefined};
     } catch (error) {
+      batch?.check();
+      if (batch?.remote) throw error;
       const reason = error instanceof Error ? error.message : "登记失败";
       if (previous && previous.stage !== "failed") {
         // A failed refresh is not a new edition. Preserve citations and retry next time.
@@ -133,6 +163,9 @@ export function openLibrary(options: HostOptions, store: HistoryStore, workspace
       doc = {resourceId:resourceId ?? randomUUID(),revision:randomUUID(),title:basename(path),pages:0,format:format(path),stage:"failed",
         status:reason,indexedPages:0,current:true};
     }
+    batch?.check();
+    if (resourceId && revoked(resourceId)) return null;
+    if (current.get(id,path)?.revision !== original?.revision) throw Error("另一个导入已更新此文件，请刷新资料库。");
     db.prepare("UPDATE editions SET current=0 WHERE conversation=? AND path=?").run(id,path);
     db.prepare("INSERT INTO editions VALUES (?,?,?,?,?,?,1)").run(id,doc.resourceId,doc.revision,path,stamp,JSON.stringify(doc));
     return doc;
@@ -142,6 +175,123 @@ export function openLibrary(options: HostOptions, store: HistoryStore, workspace
       if (!allowed.some(source=>same(source,anchor))) throw new Error("证据超出本次授权版本。");
       await workspace.verify(id,anchor);
     }
+  }
+  function importSession(id: string, grant: Grant, signal: AbortSignal) {
+    const scope = store.scope(id);
+    function check() {
+      signal.throwIfAborted();
+      if (store.conversation(id,scope) === "read") throw Error("仅阅读权限下不能导入资料。");
+    }
+    check();
+    const owner = importTarget(id,grant);
+    async function archive(url: URL, bytes: Buffer, title?: string) {
+      check();
+      // The immutable PDF lives alongside its page snapshot in sources/.
+      // Only the download stream needs a temporary path for Workspace.bind.
+      const name = (title || url.pathname.split("/").pop() || url.hostname)
+        .replace(/\.pdf$/i,"").replace(/[<>:"/\\|?*\x00-\x1f]/g,"_").trim().slice(0,96);
+      const dir = await mkdtemp(join(await realpath(options.dataDir),".pdf-"));
+      const path = join(dir, "论文-" + name + ".pdf");
+      try {
+        await writeFile(path, bytes, {flag:"wx", mode:0o600, signal});
+        const doc = await bind(owner,path,false,{check,remote:{url:url.href,bytes}});
+        check();
+        if (!doc || revoked(doc.resourceId)) throw Error("该资料已撤权，未重新授权。");
+        store.touch(id,doc.title);
+        return {...doc,grant};
+      } finally {
+        await unlink(path).catch(() => {});
+        await rmdir(dir);
+      }
+    }
+    async function importPaths(files:TurnFiles, paths:string[], extensions:string[], sync?:{root:string;progress:(detail:string)=>void}) {
+      const documents:DocumentInfo[] = [];
+      const failures:{title:string;reason:string}[] = [];
+      const visited = new Set<string>();
+      let unchanged = 0, skipped = 0, failed = 0, removed = 0;
+      function report() {
+        return "新增或更新 " + (documents.length-unchanged) + " 份，未变 " + unchanged +
+          " 份，跳过 " + skipped + " 份，失败 " + failed + " 份" + (removed ? "，转历史版本 " + removed + " 份" : "");
+      }
+      async function visit(input:string) {
+        check();
+        try {
+          // On Windows, the granted spelling may contain an 8.3 parent.
+          // Use it for the capability; deduplicate on the canonical path.
+          const scopedPath = await files.resolvePath(input,"either");
+          const path = await realpath(scopedPath);
+          if (visited.has(path)) return;
+          visited.add(path);
+          if ((await lstat(path)).isDirectory()) {
+            let offset:number|undefined = 0;
+            do {
+              const page = await files.list(scopedPath,{offset});
+              for (const item of page.entries) {
+                if (item.name.startsWith(".") || item.name==="node_modules" || item.name.toLowerCase()==="parallax.md") continue;
+                if (item.kind==="file" && !supported.test(item.name)) continue;
+                await visit(join(scopedPath,item.name));
+              }
+              offset = page.nextOffset;
+            } while (offset !== undefined);
+            return;
+          }
+          if (!supported.test(path) || !extensions.includes(extname(path).slice(1).toLowerCase())) {
+            skipped++;
+            return;
+          }
+          const before = db.prepare("SELECT revision FROM editions WHERE conversation=? AND path=? AND current=1").get(owner,path);
+          const doc = await bind(owner,path,false,{check,files,scopedPath});
+          if (!doc) skipped++;
+          else if (doc.stage === "failed") throw Error(doc.status ?? "未能导入");
+          else {
+            if (before?.revision === doc.revision) unchanged++;
+            documents.push({...doc,grant});
+          }
+        } catch (error) {
+          check();
+          failed++;
+          if (failures.length < 10) failures.push({title:basename(input),
+            reason:error instanceof Error && !("code" in error) ? error.message : "无法读取，请检查文件和权限。"});
+        }
+        sync?.progress(report());
+      }
+      for (const path of paths) await visit(path);
+      check();
+      if (sync) {
+        // Only a successful scan of a still-authorized directory can retire
+        // missing files. Preserve snapshots and references even after removal.
+        const root = await realpath(await files.resolvePath(sync.root,"directory"));
+        const previous = db.prepare(`SELECT path,resource FROM editions WHERE conversation=? AND current=1
+          AND resource NOT IN (SELECT resource FROM revoked_sources)`).all(owner);
+        for (const row of previous) {
+          const path = String(row.path);
+          if (/^https?:/i.test(path) || !inside(root,path) || visited.has(path)) continue;
+          const missing = await lstat(path).then(() => false, (error:NodeJS.ErrnoException) => error.code === "ENOENT");
+          check();
+          if (missing) removed += Number(db.prepare("UPDATE editions SET current=0 WHERE conversation=? AND resource=? AND current=1")
+            .run(owner,row.resource).changes);
+        }
+      }
+      if (documents.length > unchanged) store.touch(id,documents[0].title);
+      return {documents,unchanged,skipped,failed,failures,detail:report()};
+    }
+    return {archive,importPaths};
+  }
+  async function reindex(id:string, docs:DocumentInfo[], signal:AbortSignal) {
+    const entries = records(id);
+    let indexed = 0, pages = 0;
+    for (const doc of docs) {
+      signal.throwIfAborted();
+      if (store.conversation(id)==="read") throw Error("仅阅读权限下不能刷新索引。");
+      const entry = entries.find(row => same(row.doc,doc));
+      if (!entry) continue;
+      const blocks = await workspace.blocks(id,doc);
+      signal.throwIfAborted();
+      await index.put(entry.ownerId,doc,blocks);
+      indexed++;
+      pages += blocks.length;
+    }
+    return {indexed,pages};
   }
   async function searchSources(id: string, {query,sources}: SearchInput, rankAcrossLibrary = false) {
     const start=performance.now();
@@ -172,12 +322,7 @@ export function openLibrary(options: HostOptions, store: HistoryStore, workspace
   const api: LibraryHost & Pick<RC2Host,"findInSource"|"revokeSource"> = {
     async library(id) { return library(id); },
     async importSources(id,mode,grant="conversation") {
-      store.conversation(id);
-      if (grant !== "conversation" && grant !== store.scope(id).kind) {
-        throw Error("只能向当前领域或项目的资料库授权。");
-      }
-      const target = grant === "conversation" ? id : store.projectLibrary(id,true);
-      if(!target) throw Error("当前空间没有可写的共享资料库。");
+      const target = importTarget(id, grant);
       const shared = sharedGrant(id);
       const roots = mode==="refresh"
         ? db.prepare("SELECT conversation,path FROM roots WHERE conversation IN (?,?)").all(id,store.projectLibrary(id)??null)
@@ -196,7 +341,9 @@ export function openLibrary(options: HostOptions, store: HistoryStore, workspace
       }
       if (mode==="refresh") {
         for (const row of db.prepare("SELECT conversation,path FROM editions WHERE conversation IN (?,?) AND current=1").all(id,store.projectLibrary(id)??null)) {
-          if (!existsSync(String(row.path))) db.prepare("UPDATE editions SET current=0 WHERE conversation=? AND path=?").run(row.conversation,row.path);
+          // A one-shot import (including a downloaded PDF) is a snapshot, not a watched file.
+          if (!/^https?:/i.test(String(row.path)) && roots.some(root => root.ownerId === row.conversation && inside(root.path,String(row.path))) &&
+              !existsSync(String(row.path))) db.prepare("UPDATE editions SET current=0 WHERE conversation=? AND path=?").run(row.conversation,row.path);
         }
       }
       if(changes.length) store.touch(id,changes[0].title);
@@ -477,7 +624,8 @@ export function openLibrary(options: HostOptions, store: HistoryStore, workspace
 
   function sourceToolkit(
     turn: Turn, initial: AuthorizedScope, signal: AbortSignal,
-    emitSource: (anchor: Anchor) => void, initialEvidence: Evidence[] = [],
+    emitSource: (anchor: Anchor) => void, initialEvidence: Evidence[] = [], allowImports = false,
+    vision = false,
   ): SourceToolkit {
     const { conversationId, selection } = turn;
     const seen: Anchor[] = [];
@@ -523,8 +671,26 @@ export function openLibrary(options: HostOptions, store: HistoryStore, workspace
       if (error instanceof Error && error.name === "AbortError") throw error;
       return error instanceof Error ? error.message : "读取失败，请说明尚未查到的依据。";
     }
+    const canImport = allowImports && !initial.explicit;
+    const canViewPdf = vision && !initial.disabled && (canImport || initial.docs.some(doc => doc.format === "pdf"));
     return {
-      available: () => active().length > 0,
+      available: () => canImport || active().length > 0,
+      viewPdfPage: canViewPdf ? async (page, resourceId, revision, region) => {
+        const doc = single(resourceId, revision);
+        if (typeof doc === "string") return doc;
+        if (doc.format !== "pdf") return "这份资料不是 PDF，请用 read_page 查看原文。";
+        const ref = { resourceId: doc.resourceId, revision: doc.revision, page };
+        try {
+          const data = await workspace.pdfImage(conversationId, ref, region, signal);
+          if (!active().includes(doc)) return denied;
+          const anchor = { ...ref, quote: "", ...(region && { region }) };
+          record(anchor);
+          return {
+            text: JSON.stringify({ title: doc.title, pages: doc.pages, ...anchor }),
+            image: { type: "image", mimeType: "image/png", data },
+          };
+        } catch (error) { return failure(error); }
+      } : undefined,
       async readCard(resourceId, depth = "deep", revision) {
         const doc = single(resourceId, revision);
         if (typeof doc === "string") return doc;
@@ -612,7 +778,8 @@ export function openLibrary(options: HostOptions, store: HistoryStore, workspace
     };
   }
 
-  return { api, turnInput, searchTurn, authorizedScope, recentContext, inspectCard, sourceToolkit, close:()=>index.close(), async pick(id:string):Promise<SourceInfo|null> {
+  return { api, dataDir:options.dataDir, importSession, reindex, activeDocs,
+    turnInput, searchTurn, authorizedScope, recentContext, inspectCard, sourceToolkit, close:()=>index.close(), async pick(id:string):Promise<SourceInfo|null> {
     store.conversation(id);
     const path = await options.pickFile();
     if (!path) return null;

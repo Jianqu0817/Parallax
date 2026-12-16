@@ -55,6 +55,8 @@ async function start(){
   page.setDefaultTimeout(12000);
   await input().waitFor();
   await page.locator(".px-brand-splash").waitFor({state:"hidden"});
+  const skipIntro = page.getByRole('button', { name: '跳过引导', exact: true });
+  if (await skipIntro.isVisible()) await skipIntro.click();
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1280,820));
 }
 try{

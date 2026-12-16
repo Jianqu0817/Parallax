@@ -67,6 +67,7 @@ async function exercise(window) {
     await wait("document.querySelector('.px-composer textarea')");
     const clair=await run("!!document.querySelector('.px-sidebar__new') && !!document.querySelector('.px-composer button[title=打开资料]')");
     await wait("!document.querySelector('.px-brand-splash')");
+    await run("document.querySelector('.px-welcome__skip')?.click()");
     if (existsSync(join(data, "status"))) {
       await wait("document.querySelectorAll('[data-turn-status=completed]').length === 2");
       if(clair){

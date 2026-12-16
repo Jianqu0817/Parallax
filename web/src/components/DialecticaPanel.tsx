@@ -11,6 +11,7 @@ import {
 import { useWorkbenchStore } from '../state/WorkbenchContext.tsx';
 import { dialecticaOrigin } from '../state/workbenchStore.ts';
 import { BrandSpinner } from './BrandSpinner.tsx';
+import { CitationButton } from './CitationButton.tsx';
 import { MarkdownText } from './MarkdownText.tsx';
 
 export function DialecticaPanel() {
@@ -20,8 +21,6 @@ export function DialecticaPanel() {
   const activeTurnId = useWorkbenchStore((s) => s.activeTurnId);
   const readingBookmark = useWorkbenchStore((s) => s.readingBookmark);
   const source = useWorkbenchStore((s) => s.source);
-  const documents = useWorkbenchStore((s) => s.libraryDocs);
-  const tabs = useWorkbenchStore((s) => s.openTabs);
 
   const createDialectica = useWorkbenchStore((s) => s.createDialectica);
   const setActiveDialectica = useWorkbenchStore((s) => s.setActiveDialectica);
@@ -47,7 +46,6 @@ export function DialecticaPanel() {
     ['分歧', active.disputedPremises],
     ['支持', active.supportingEvidence.map((record) => record.text)],
     ['反例与边界', active.opposingEvidence.map((record) => record.text)],
-    ['待验证', active.verificationQuestions],
   ] : [];
 
   const handleCreateAndCompare = async (runNow: boolean) => {
@@ -149,6 +147,14 @@ export function DialecticaPanel() {
         </div>
       ) : (
         <>
+          {active.verificationQuestions.length > 0 && (
+            <section className="px-dia-panel" aria-label="待核问题">
+              <strong>待核问题</strong>
+              {active.verificationQuestions.map((question, index) => (
+                <div key={index} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{question}</div>
+              ))}
+            </section>
+          )}
           <div className="px-dia-columns">
             <section className="px-dia-card px-dia-card--mine" aria-label={heading}>
               <div className="px-dia-card__header">
@@ -308,20 +314,12 @@ export function DialecticaPanel() {
               {active.status !== 'comparing' && comparison && comparison.sources.length > 0 && (
                 <section className="px-dia-panel" aria-label="本次对照来源">
                   <h4>本次对照来源</h4>
-                  {comparison.sources.map((anchor, index) => {
-                    const doc = [...documents, ...tabs].find((item) =>
-                      item.resourceId === anchor.resourceId && item.revision === anchor.revision,
-                    );
-                    return (
-                      <div key={index} style={{ overflowWrap: 'anywhere' }}>
-                        <button type="button" className="px-cite-btn" onClick={() => void jumpToCitation(anchor)}>
-                          <BookOpen size={12} />
-                          <span>{doc?.title ?? anchor.resourceId} · 第 {anchor.page} 页</span>
-                        </button>
-                        {anchor.quote && <div>{anchor.quote}</div>}
-                      </div>
-                    );
-                  })}
+                  {comparison.sources.map((anchor, index) => (
+                    <div key={index} style={{ overflowWrap: 'anywhere' }}>
+                      <CitationButton anchor={anchor} />
+                      {anchor.quote && <div>{anchor.quote}</div>}
+                    </div>
+                  ))}
                 </section>
               )}
 

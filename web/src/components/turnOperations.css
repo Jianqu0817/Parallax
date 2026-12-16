@@ -41,6 +41,8 @@
   line-height: 1.55;
 }
 .px-ops .px-approval-card .px-op__detail {
+  max-height: min(42dvh, 360px);
+  font-size: 13px;
   background: var(--color-surface);
   color: var(--color-ink);
   border-radius: var(--radius-xs);

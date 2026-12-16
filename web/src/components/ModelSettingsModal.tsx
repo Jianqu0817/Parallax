@@ -23,6 +23,7 @@ export function ModelSettingsPanel({ close, active }: { close: () => void; activ
   const [searchMode, setSearchMode] = useState<NonNullable<ModelSettings['searchMode']>>('free');
   const [contextProfile, setContextProfile] = useState<ModelSettings['contextProfile']>();
   const [model, setModel] = useState('');
+  const [visionChoice, setVisionChoice] = useState<{ model: string; enabled: boolean }>();
   const [contextWindow, setContextWindow] = useState<string>('');
   const [maxTokens, setMaxTokens] = useState<string>('');
   const [hasKey, setHasKey] = useState(false);
@@ -72,6 +73,9 @@ export function ModelSettingsPanel({ close, active }: { close: () => void; activ
   const officialSearch = searchEndpoint(trimmedBaseUrl);
   const activeSearch = searchMode === 'zai' && !officialSearch ? 'free' : searchMode;
   const trimmedModel = model.trim();
+  const vision = visionChoice?.model === trimmedModel
+    ? visionChoice.enabled
+    : (current?.model === trimmedModel ? current.vision : undefined) ?? supportsStudyProfile(trimmedModel);
   const baseUrlChanged = !!current && trimmedBaseUrl !== current.baseUrl.trim();
   const keyMissingAfterUrlChange = baseUrlChanged && !apiKeyInput.trim();
   const canSave =
@@ -94,6 +98,7 @@ export function ModelSettingsPanel({ close, active }: { close: () => void; activ
         api,
         baseUrl: trimmedBaseUrl,
         searchMode: activeSearch,
+        vision,
         model: trimmedModel,
         ...(Number.isFinite(parsedCtx) && parsedCtx > 0 ? { contextWindow: Math.round(parsedCtx) } : {}),
         ...(Number.isFinite(parsedMax) && parsedMax > 0 ? { maxTokens: Math.round(parsedMax) } : {}),
@@ -221,6 +226,18 @@ export function ModelSettingsPanel({ close, active }: { close: () => void; activ
           <span>检测到接口地址已更改。请填写新地址对应的 API Key，否则旧密钥不会自动延续到新地址。</span>
         </div>
       )}
+
+      <label className="px-pref-row">
+        <span>
+          按需查看 PDF 原图
+          <span id="vision-description" style={{ display: 'block', fontSize: 12, lineHeight: 1.5, color: 'var(--color-ink-soft)' }}>
+            按需将整页或局部发给当前主模型。接口须支持图片。「仅使用选段」不发图。
+          </span>
+        </span>
+        <input type="checkbox" aria-label="按需查看 PDF 原图" aria-describedby="vision-description"
+          checked={vision} disabled={loading || saving || !trimmedModel} style={{ flex: 'none' }}
+          onChange={e => setVisionChoice({ model: trimmedModel, enabled: e.target.checked })} />
+      </label>
 
       {supportsStudyProfile(model) && (
         <div className="px-profile-row" role="group" aria-label="上下文预设">

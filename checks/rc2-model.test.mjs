@@ -18,7 +18,7 @@ export async function messagesFixture(t, reply) {
     for await (const chunk of req) raw += chunk;
     const request = JSON.parse(raw);
     requests.push(request);
-    const { text, tool, stop } = reply(request, requests.length);
+    const { text, tool, stop, name = "math_check" } = reply(request, requests.length);
     res.writeHead(200, { "Content-Type": "text/event-stream" });
     function send(type, fields = {}) {
       res.write("event: " + type + "\ndata: " + JSON.stringify({ type, ...fields }) + "\n\n");
@@ -26,7 +26,7 @@ export async function messagesFixture(t, reply) {
     send("message_start", { message: { id: "msg_" + requests.length, type: "message", role: "assistant",
       model: request.model, content: [], usage: { input_tokens: 1, output_tokens: 0 } } });
     if (tool || text) {
-      const content_block = tool ? { type: "tool_use", id: "check_1", name: "math_check", input: {} }
+      const content_block = tool ? { type: "tool_use", id: "check_1", name, input: {} }
         : { type: "text", text: "" };
       send("content_block_start", { index: 0, content_block });
       const delta = tool ? { type: "input_json_delta", partial_json: JSON.stringify(tool) }
@@ -153,5 +153,63 @@ for (const [contextProfile, contextWindow, reserveTokens, keepRecentTokens] of [
       assert.equal(request.tools?.length ?? 0,0);
       assert.doesNotMatch(JSON.stringify(request), /课堂/);
     }
+  });
+}
+import { createHost } from "../runtime/index.ts";
+import { pdfFixture } from "./pdf.mjs";
+import { randomUUID } from "node:crypto";
+import { startEndpoint } from "./endpoint.mjs";
+
+for (const api of ["anthropic-messages","openai-completions"]) {
+  test(api+": 真实 PDF 像素仅进入当轮，不落盘、不回放，选段与纯文本端点不发送图片",async t=>{
+    const region={x:0.5,y:0,width:0.5,height:1};
+    const name="view_pdf_page";
+    const {requests,dataDir}=api==="anthropic-messages"
+      ?await messagesFixture(t,(_,n)=>n===1?{name,tool:{page:1,region}}:{text:"看到原图。"})
+      :await startEndpoint(({count,tool,text,end})=>{
+        if(count===1)return tool(name,{page:1,region});
+        text("看到原图。");end();
+      }).then(async endpoint=>{
+        const dataDir=await mkdtemp(join(tmpdir(),"parallax-image-"));
+        t.after(async()=>{await endpoint.close();await rm(dataDir,{recursive:true,force:true});});
+        saveModelSettings(dataDir,{api,model:"custom",vision:true,baseUrl:endpoint.baseUrl});
+        return {dataDir,requests:endpoint.requests};
+      });
+    const path=join(dataDir,"图.pdf");
+    await writeFile(path,pdfFixture([{stream:"0.1 0.3 0.9 rg 105 15 54 60 re f\n"}]));
+    const host=await createHost({dataDir,pickFile:async()=>null,pickPaths:async()=>[path]});
+    try {
+      const settings=await host.getModelSettings();
+      assert.equal(settings.vision,true);
+      await host.saveModelSettings({...settings,searchMode:"off",...(api==="anthropic-messages"&&{contextProfile:"study-500k"})});
+      const scope={kind:"free"};
+      const {conversationId}=await host.open(scope);
+      const [{revision,resourceId}]=await host.importSources(conversationId,"files");
+      const primary={revision,resourceId,page:1};
+      const workbench={mode:"沉浸课堂",panel:"原文",primary,secondary:{...primary,resourceId:"unknown-sensitive-id"}};
+      const ask=async (text,props={})=>{
+        const events=await Array.fromAsync(host.run({scope,conversationId,turnId:randomUUID(),activity:"auto",action:"ask",workbench,text,...props}));
+        assert.equal(events.at(-1).status,"completed",events.at(-1).reason);
+        return events;
+      };
+      const events=await ask("右边的标记是什么颜色？");
+      assert.deepEqual(events.find(e=>e.type==="source")?.anchor,{...primary,quote:"",region});
+      const first=JSON.stringify(requests[0].messages);
+      assert.match(first,/沉浸课堂/);
+      assert.ok(first.includes(resourceId)&&first.includes(revision));
+      assert.ok(!first.includes("unknown-sensitive-id"));
+      const wire=JSON.stringify(requests[1].messages);
+      assert.ok(wire.includes("iVBORw0KGgo"),wire.slice(-900));
+      const transcript=await readFile(join(dataDir,"pi","sessions",conversationId+".jsonl"),"utf8");
+      assert.ok(!transcript.includes("iVBORw0KGgo"));
+      await ask("另一问。");
+      assert.ok(!JSON.stringify(requests[2]).includes("iVBORw0KGgo"));
+      await ask("不查资料。",{sources:[]});
+      assert.ok(!JSON.stringify(requests[3].messages).includes(resourceId));
+      assert.ok(!requests[3].tools.some(t=>(t.name??t.function?.name)===name));
+      await host.saveModelSettings({...settings,vision:false});
+      await ask("只读文字。");
+      assert.ok(!requests[4].tools.some(t=>(t.name??t.function?.name)===name));
+    } finally { await host.close(); }
   });
 }

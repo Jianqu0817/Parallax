@@ -1,5 +1,5 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import { estimateContextTokens, estimateTextTokens } from "@earendil-works/pi-ai/utils/estimate";
+import { estimateContextTokens, estimateMessageTokens, estimateTextTokens } from "@earendil-works/pi-ai/utils/estimate";
 import { convertToLlm, shouldCompact } from "@earendil-works/pi-coding-agent";
 import { studyPresets } from "../contracts/rc2.ts";
 
@@ -25,6 +25,11 @@ export function estimateRequest(messages: readonly AgentMessage[]): number {
   return estimateContextTokens(convertToLlm([...messages])).tokens;
 }
 
+// A single turn's removable content excludes usage for the preceding turns.
+export function estimateContent(messages: AgentMessage[]): number {
+  return convertToLlm(messages).reduce((total,message)=>total+estimateMessageTokens(message),0);
+}
+
 export function budgetStage(tokens: number, profile = STUDY_PROFILE): "normal" | "prepare" | "compact" {
   if (shouldCompact(tokens, profile.contextWindow, {enabled:true, reserveTokens:profile.reserveTokens, keepRecentTokens:profile.keepRecentTokens})) return "compact";
   return tokens >= profile.prepareAt ? "prepare" : "normal";
@@ -36,7 +41,7 @@ type ToolResult = Extract<AgentMessage, { role: "toolResult" }>;
 // prefix of a table or a result stripped of its conditions. For other tools
 // the call ID locates the complete receipt in the local Pi transcript.
 function locations(result: ToolResult) {
-  if (!["read_page", "read_card", "search_sources"].includes(result.toolName)) return;
+  if (!["read_page", "view_pdf_page", "read_card", "search_sources"].includes(result.toolName)) return;
   const [block] = result.content;
   if (block?.type !== "text") return;
   let source;
@@ -50,6 +55,7 @@ function locations(result: ToolResult) {
   if (!source) return;
   return {
     ...ref(source),
+    region: result.toolName==="view_pdf_page" ? source.region : undefined,
     quoteWarning: source.quoteWarning,
     evidence: source.evidence?.map(ref),
     gaps: source.gaps?.map(ref),
@@ -65,7 +71,9 @@ export function fitToolResults(messages: AgentMessage[], availableTokens: number
     const text = JSON.stringify({
       toolCallId: message.toolCallId,
       ...locations(message),
-      note: "超出本轮预算，仅保留回查位置。未提供正文，不能据此下结论；请分段核实，不要重复执行操作。",
+      note: message.toolName==="view_pdf_page"
+        ? "超出本轮预算，仅保留回查位置。未提供页图，不能据此判断图像内容。"
+        : "超出本轮预算，仅保留回查位置。未提供正文，不能据此下结论；请分段核实，不要重复执行操作。",
     });
     const receipt: ToolResult = { ...message, content: [{ type: "text", text }] };
     const savings = estimateRequest([message]) - estimateTextTokens(text);

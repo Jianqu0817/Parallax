@@ -110,7 +110,7 @@ export function Composer() {
               <span className="px-chip">
                 <span className="px-chip__text">
                   第 {selectedAnchor.page} 页{selectedAnchor.region ? '框选' : '引文'}：
-                  {selectedAnchor.quote ? `「${selectedAnchor.quote}」` : '图像区域'}
+                  {selectedAnchor.quote ? `「${selectedAnchor.quote}」` : '图像区域定位'}
                 </span>
                 <button
                   type="button"
@@ -188,7 +188,8 @@ export function Composer() {
             {disableAutoRetrieval && (
               <span className="px-chip">
                   <span className="px-chip__text">
-                    {selectedAnchor ? '仅用所选片段，不查整页' : '已关闭资料检索'}
+                    {selectedAnchor?.region ? '仅使用选段，不发图' :
+                      selectedAnchor ? '仅用所选片段，不查整页' : '已关闭资料检索'}
                   </span>
                 <button
                   type="button"

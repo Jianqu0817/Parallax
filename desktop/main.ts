@@ -16,14 +16,18 @@ interface HostModule {
 
 const origin = "parallax://app/";
 const page = origin + "index.html";
-const preview = app.getVersion().includes("-beta.");
-const dataDir = resolve(process.env.PARALLAX_DATA_DIR || join(process.env.LOCALAPPDATA!, preview ? "Parallax-Preview" : "Parallax"));
+const version = app.getVersion();
+const preview = /-(?:beta|rc)\./.test(version);
+// 1.3 continues the former 2.0 beta series without moving the user's preview data.
+const previewName = version.startsWith("1.3.") || version.startsWith("2.")
+  ? "Parallax-v2-Preview" : "Parallax-Preview";
+const dataDir = resolve(process.env.PARALLAX_DATA_DIR || join(process.env.LOCALAPPDATA!, preview ? previewName : "Parallax"));
 const profile = join(dataDir, "browser");
 mkdirSync(profile, { recursive: true });
 app.setPath("userData", profile);
 app.setPath("sessionData", profile);
 // A disposable QA executable must never take over the installed shortcut.
-const appId = process.env.PARALLAX_DATA_DIR ? "Parallax.Isolated" : preview ? "Parallax.Preview" : "Parallax.Desktop";
+const appId = process.env.PARALLAX_DATA_DIR ? "Parallax.Isolated" : preview ? previewName : "Parallax.Desktop";
 app.setAppUserModelId(appId);
 protocol.registerSchemesAsPrivileged([{
   scheme: "parallax",
@@ -168,6 +172,16 @@ async function openWorkbench() {
   let policy: ExitPolicy = "ask";
   host = await createHost({ dataDir, openExternal: url => shell.openExternal(url), pickFile: () => pickFile(workbench),
     setExitPolicy(next) { policy=next; },
+    onAgentChange(id) {
+      if (!contents.isDestroyed() && contents.getURL()===page) contents.send("workspace:changed",id);
+    },
+    async pickWorkspace() {
+      const result = await dialog.showOpenDialog(workbench,{
+        title:"绑定工作区 · 允许在此目录持续读取并按需新建文件",
+        properties:["openDirectory","dontAddToRecent"],
+      });
+      return result.canceled ? null : result.filePaths[0];
+    },
     async pickDirectory(mode) {
       const result = await dialog.showOpenDialog(workbench,{
         title:mode==="export"?"选择导出记忆的位置":"选择包含 Parallax-memory.json 的目录",

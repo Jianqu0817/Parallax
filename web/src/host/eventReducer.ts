@@ -48,7 +48,9 @@ export function createTurnRecord(turn: Turn): TurnRecord {
 }
 
 function sameAnchor(a: Anchor, b: Anchor): boolean {
-  return a.resourceId === b.resourceId && a.revision === b.revision && a.page === b.page && a.quote === b.quote;
+  return a.resourceId === b.resourceId && a.revision === b.revision && a.page === b.page && a.quote === b.quote
+    && a.region?.x === b.region?.x && a.region?.y === b.region?.y
+    && a.region?.width === b.region?.width && a.region?.height === b.region?.height;
 }
 
 export function applyTurnEvent(

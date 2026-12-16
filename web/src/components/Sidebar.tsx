@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { SettingsButton } from './SettingsButton.tsx';
 import { SidebarDirectory } from './SidebarDirectory.tsx';
+import { documentCount } from '../state/workbenchView.ts';
 import { useWorkbenchStore } from '../state/WorkbenchContext.tsx';
 import { XiaoZAvatar } from './XiaoZAvatar.tsx';
 import type { XiaoZResolvedForm } from './XiaoZCompanion.tsx';
@@ -37,6 +38,7 @@ export function Sidebar({ xiaoZForm = 'full', isReadingDense = false }: SidebarP
   const boundSources = useWorkbenchStore((s) => s.boundSources);
   const openTabs = useWorkbenchStore((s) => s.openTabs);
   const libraryDocs = useWorkbenchStore((s) => s.libraryDocs);
+  const librarySize = useMemo(() => documentCount(libraryDocs), [libraryDocs]);
   const source = useWorkbenchStore((s) => s.source);
   const workspaceTab = useWorkbenchStore((s) => s.workspaceTab);
   const xiaoZMode = useWorkbenchStore((s) => s.xiaoZMode);
@@ -105,7 +107,7 @@ export function Sidebar({ xiaoZForm = 'full', isReadingDense = false }: SidebarP
             >
               <Layers size={14} />
               <span className="px-nav-item__text">资料库与跨论文检索</span>
-              <span className="px-nav-item__meta">{libraryDocs.length || ''}</span>
+              <span className="px-nav-item__meta">{librarySize || ''}</span>
             </button>
           )}
           {host.route && (

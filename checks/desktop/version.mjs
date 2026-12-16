@@ -38,6 +38,7 @@ async function exercise(window){
     await wait("document.querySelector('.px-composer textarea')");
     const clair=await run("!!document.querySelector('.px-sidebar__new')");
     await wait("!document.querySelector('.px-brand-splash')");
+    await run("document.querySelector('.px-welcome__skip')?.click()");
     const pageThree=clair?"document.querySelector('.px-pager__input')?.value==='3'":"document.querySelector('[data-testid=reader-page-indicator]')?.innerText.includes('3 / 3')";
     if(version==="v0.2" || version==="live"){
       await click("资料库与跨论文检索");

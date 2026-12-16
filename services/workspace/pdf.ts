@@ -1,6 +1,43 @@
 import type { PageViewport, TextItem, TextStyle } from "unpdf/pdfjs";
 import type { PageView, Region } from "../../contracts/v02.ts";
 
+// 送给模型的整页和局部图均限制长边。局部图从 PDF 重新渲染，不放大阅读器的预览。
+const imageEdge = 1536;
+const cropRenderEdge = 3840;
+
+export async function pdfPixels(bytes: Uint8Array, pageNumber: number, region?: Region, signal?: AbortSignal) {
+  const { getDocumentProxy, renderPageAsImage } = await import("unpdf");
+  const pdf = await getDocumentProxy({ data: bytes, verbosity: 0 });
+  try {
+    const page = await pdf.getPage(pageNumber);
+    const { width, height } = page.getViewport({ scale: 1 });
+    const scale = region
+      ? Math.min(imageEdge / Math.max(width * region.width, height * region.height),
+          cropRenderEdge / Math.max(width, height))
+      : imageEdge / Math.max(width, height);
+    signal?.throwIfAborted();
+    const png = await renderPageAsImage(pdf, pageNumber, {
+      canvasImport: () => import("@napi-rs/canvas"), scale,
+    });
+    signal?.throwIfAborted();
+    if (!region) return Buffer.from(png).toString("base64");
+
+    const { createCanvas, loadImage } = await import("@napi-rs/canvas");
+    const bitmap = await loadImage(Buffer.from(png));
+    // 向框内取整，避免将选区以外的像素发给模型。
+    const left = Math.ceil(bitmap.width * region.x);
+    const top = Math.ceil(bitmap.height * region.y);
+    const cropWidth = Math.floor(bitmap.width * (region.x + region.width)) - left;
+    const cropHeight = Math.floor(bitmap.height * (region.y + region.height)) - top;
+    if (cropWidth < 1 || cropHeight < 1) throw new Error("框选范围太小，请扩大选区。");
+    const crop = createCanvas(cropWidth, cropHeight);
+    crop.getContext("2d").drawImage(bitmap, -left, -top);
+    return (await crop.encode("png")).toString("base64");
+  } finally {
+    await pdf.loadingTask.destroy();
+  }
+}
+
 // PDF 坐标以文字基线为原点。先沿基线取四角，再由同一页的 viewport 处理裁切和旋转。
 function textBox(item: TextItem, style: TextStyle, viewport: PageViewport): Region {
   const [a, b, , , x, y] = item.transform;

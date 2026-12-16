@@ -14,6 +14,11 @@ build/
 *.sqlite*
 .pi/
 .parallax/
+!/examples/工作区试用/.parallax/
+/examples/工作区试用/.parallax/**/*
+!/examples/工作区试用/.parallax/skills/
+!/examples/工作区试用/.parallax/skills/timing-audit/
+!/examples/工作区试用/.parallax/skills/timing-audit/SKILL.md
 .learnharness_data/
 coverage/
 artifacts/

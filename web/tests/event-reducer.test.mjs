@@ -16,6 +16,19 @@ const baseTurn = {
   action: 'ask',
 };
 
+test('同页原图与不同局部各保留一次，重复放大同一框不增加引用', () => {
+  const page = { resourceId: 'a', revision: 'v1', page: 2, quote: '' };
+  const left = { ...page, region: { x: 0, y: 0, width: .5, height: .5 } };
+  const right = { ...left, region: { ...left.region, x: .5 } };
+  let record = createTurnRecord(baseTurn);
+  for (const anchor of [page, left, right, structuredClone(left), page]) {
+    record = applyTurnEvent(record, {
+      turnId: baseTurn.turnId, seq: record.lastSeq + 1, type: 'source', anchor,
+    }).record;
+  }
+  assert.deepEqual(record.sources, [page, left, right]);
+});
+
 test('applies monotonic seq events and ignores duplicates / out-of-order seq', () => {
   let record = createTurnRecord(baseTurn);
 

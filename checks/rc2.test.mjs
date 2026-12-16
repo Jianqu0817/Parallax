@@ -185,7 +185,12 @@ test("对话连续性与话题切换：提供当前授权来源线索，按需�
     const r1=await ask(id,follow);
     assert.ok(r1.messages.includes(prior));
     assert.match(r1.messages,/上一轮涉及的当前授权资料.*Alpha\.md/);
-    assert.deepEqual(r1.req.tools.map(t=>t.function.name).sort(),["board","math_check","read_card","read_page","read_web","save_note","search_sources","web_search"]);
+    assert.deepEqual(r1.req.tools.map(t=>t.function.name).sort(),[
+      "board", "download_pdf", "list_sources", "math_check", "open_document",
+      "organize_spaces", "parallel_review", "read_card", "read_page", "read_web",
+      "refresh_library", "research_desk", "save_note", "search_sources", "study_memory",
+      "study_notebook", "study_route", "update_paper_card", "web_search", "workspace_jobs"
+    ]);
     assert.ok(r1.events.some(e=>e.type==="source" && e.anchor.resourceId===docAlpha.resourceId && e.anchor.quote.includes("excludes queueing")));
   }
 
@@ -345,7 +350,7 @@ test("配置不回显，零正文、部分正文、取消保留板书和文字�
   }
   const reopened=await f.restart();
   const {history}=await reopened.open(f.scope,f.conversationId);
-  assert.deepEqual(history.at(-1).events.map(e=>e.type),["board","delta","end"]);
+  assert.deepEqual(history.at(-1).events.map(e=>e.type),["board","activity","delta","end"]);
   assert.equal(history.at(-1).events.at(-1).status,"cancelled");
   assert.equal(f.requests.length,4);
   assert.doesNotMatch(modelFailure("未知错误"),/429|限流/);

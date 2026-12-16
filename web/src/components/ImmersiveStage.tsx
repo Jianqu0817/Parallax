@@ -14,6 +14,7 @@ import {
   LayoutGrid,
   Maximize2,
   Minimize2,
+  NotebookPen,
   Presentation,
   Route as RouteIcon,
   Scale,
@@ -27,19 +28,17 @@ import {
 } from 'lucide-react';
 import { useWorkbenchStore } from '../state/WorkbenchContext.tsx';
 import type { ImmersiveTab } from '../state/workbenchStore.ts';
+import { classroomLabels, classroomPanel, tabAvailable } from '../state/workbenchView.ts';
 import { BlackboardPanel } from './BlackboardPanel.tsx';
 import { BrandSpinner } from './BrandSpinner.tsx';
+import { CitationButton } from './CitationButton.tsx';
 import { ClassroomHistory } from './ClassroomHistory.tsx';
 import { dialogueBeats } from './dialogueBeats.ts';
 import { ConversationPanel } from './ConversationPanel.tsx';
 import { DiscussionButton } from './DiscussionButton.tsx';
-import { DialecticaPanel } from './DialecticaPanel.tsx';
-import { LibraryPanel } from './LibraryPanel.tsx';
+import { DraftPanels } from './DraftPanels.tsx';
 import { MarkdownText } from './MarkdownText.tsx';
-import { MemoryPanel } from './MemoryPanel.tsx';
 import { PaperReader } from './PaperReader.tsx';
-import { ResearchPanel } from './ResearchPanel.tsx';
-import { RoadmapPanel } from './RoadmapPanel.tsx';
 import { XiaoZAvatar } from './XiaoZAvatar.tsx';
 import { useXiaoZCue } from './useXiaoZCue.ts';
 import { submitTextarea } from './shortcuts.ts';
@@ -53,7 +52,7 @@ export function ImmersiveStage() {
   const disableAutoRetrieval = useWorkbenchStore((s) => s.disableAutoRetrieval);
   const setDisableAutoRetrieval = useWorkbenchStore((s) => s.setDisableAutoRetrieval);
   const boardOrder = useWorkbenchStore((s) => s.boardOrder);
-  const immersiveTab = useWorkbenchStore((s) => s.immersiveTab);
+  const effectiveImmersiveTab = useWorkbenchStore(classroomPanel);
   const scene = useWorkbenchStore((s) => s.scene);
   const access = useWorkbenchStore((s) => s.access);
   const immersiveFraming = useWorkbenchStore((s) => s.immersiveFraming);
@@ -71,7 +70,6 @@ export function ImmersiveStage() {
   const setDraftText = useWorkbenchStore((s) => s.setDraftText);
   const submitTurn = useWorkbenchStore((s) => s.submitTurn);
   const cancelActiveTurn = useWorkbenchStore((s) => s.cancelActiveTurn);
-  const jumpToCitation = useWorkbenchStore((s) => s.jumpToCitation);
   const requestAccess = useWorkbenchStore((s) => s.requestAccess);
 
   const [deskWidthPct, setDeskWidthPct] = useState(64);
@@ -167,20 +165,17 @@ export function ImmersiveStage() {
     window.addEventListener('pointerup', onUp);
   };
 
-  const tabs: { id: ImmersiveTab; label: string; icon: typeof Presentation }[] = [
-    { id: 'board', label: '板书', icon: Presentation },
-    { id: 'reader', label: '原文', icon: BookOpen },
-    ...(host.library ? [{ id: 'library' as const, label: '资料库', icon: Layers }] : []),
-    ...(host.route ? [{ id: 'roadmap' as const, label: '路线', icon: RouteIcon }] : []),
-    ...(host.research ? [{ id: 'research' as const, label: '研究', icon: FlaskConical }] : []),
-    ...(host.memory ? [{ id: 'memory' as const, label: '记忆', icon: History }] : []),
-    { id: 'dialectica', label: '辨析', icon: Scale },
-    { id: 'transcript', label: '对话', icon: LayoutGrid },
+  const tabs: { id: ImmersiveTab; icon: typeof Presentation }[] = [
+    { id: 'board', icon: Presentation },
+    { id: 'reader', icon: BookOpen },
+    { id: 'library', icon: Layers },
+    { id: 'roadmap', icon: RouteIcon },
+    { id: 'research', icon: FlaskConical },
+    { id: 'memory', icon: History },
+    { id: 'dialectica', icon: Scale },
+    { id: 'notes', icon: NotebookPen },
+    { id: 'transcript', icon: LayoutGrid },
   ];
-
-  const effectiveImmersiveTab: ImmersiveTab = tabs.some((t) => t.id === immersiveTab)
-    ? immersiveTab
-    : 'board';
 
   const avatarPointing =
     cue.emotion !== 'thinking' && boardOrder.length > 0 && effectiveImmersiveTab === 'board';
@@ -340,7 +335,7 @@ export function ImmersiveStage() {
         <div className="stage-reading-desk">
           <nav className="stage-desk__toolbar" aria-label="课堂书桌视图切换">
             <div className="stage-desk__tabs" role="tablist">
-              {tabs.map((tab) => {
+              {tabs.filter(tab => tabAvailable(host, tab.id)).map((tab) => {
                 const Icon = tab.icon;
                 const active = effectiveImmersiveTab === tab.id;
                 return (
@@ -352,7 +347,7 @@ export function ImmersiveStage() {
                     onClick={() => setImmersiveTab(tab.id)}
                   >
                     <Icon size={16} />
-                    <span>{tab.label}</span>
+                    <span>{classroomLabels[tab.id]}</span>
                     {tab.id === 'board' && boardOrder.length > 0 && (
                       <small style={{ fontSize: 10 }}>{boardOrder.length}</small>
                     )}
@@ -375,11 +370,7 @@ export function ImmersiveStage() {
           <div className="stage-desk__panel" role="tabpanel">
             {effectiveImmersiveTab === 'board' && <BlackboardPanel />}
             {effectiveImmersiveTab === 'reader' && <PaperReader />}
-            {effectiveImmersiveTab === 'library' && host.library && <LibraryPanel />}
-            {effectiveImmersiveTab === 'roadmap' && host.route && <RoadmapPanel />}
-            {effectiveImmersiveTab === 'research' && host.research && <ResearchPanel />}
-            {effectiveImmersiveTab === 'memory' && host.memory && <MemoryPanel />}
-            {effectiveImmersiveTab === 'dialectica' && <DialecticaPanel />}
+            <DraftPanels tab={effectiveImmersiveTab} />
             {effectiveImmersiveTab === 'transcript' && <ConversationPanel />}
           </div>
 
@@ -468,19 +459,18 @@ export function ImmersiveStage() {
 
             <div className="vn-dock__actions">
               {latestTurn && <ReadAloud record={latestTurn} line={line ?? ''} />}
-              {effectiveImmersiveTab !== 'transcript' && latestTurn?.activities.some(item => item.links?.length) && (
+              {effectiveImmersiveTab !== 'transcript' && !currentOperation && !waiting && !!latestTurn?.activities.length && (
                 <button type="button" className="px-cite-btn"
-                  onClick={() => setImmersiveTab('transcript')}>查看来源</button>
+                  onClick={() => setImmersiveTab('transcript')}>
+                  {latestTurn.activities.some(item => item.links?.length) ? '查看来源' : '查看操作'}
+                </button>
               )}
               <DiscussionButton />
-              {latestTurn?.sources[0] && (
-                <button
-                  type="button"
-                  className="px-cite-btn"
-                  onClick={() => void jumpToCitation(latestTurn.sources[0])}
-                >
+              {latestTurn?.sources.length === 1 && <CitationButton compact anchor={latestTurn.sources[0]} />}
+              {latestTurn && latestTurn.sources.length > 1 && effectiveImmersiveTab !== 'transcript' && (
+                <button type="button" className="px-cite-btn" onClick={() => setImmersiveTab('transcript')}>
                   <BookOpen size={12} />
-                  <span>第 {latestTurn.sources[0].page} 页</span>
+                  <span>查看 {latestTurn.sources.length} 处原文</span>
                 </button>
               )}
               <button
@@ -518,12 +508,12 @@ export function ImmersiveStage() {
             {disableAutoRetrieval && (
               <button type="button" className="px-chip" aria-label="恢复自动检索资料"
                 onClick={() => setDisableAutoRetrieval(false)}>
-                {selectedAnchor ? '仅用选段' : '不检索资料'} <X size={11} />
+                {selectedAnchor?.region ? '仅选段，不发图' : selectedAnchor ? '仅用选段' : '不检索资料'} <X size={11} />
               </button>
             )}
             {selectedAnchor && (
               <span className="px-chip" style={{ flex: 'none' }}>
-                第 {selectedAnchor.page} 页选段
+                第 {selectedAnchor.page} 页{selectedAnchor.region ? '框选' : '选段'}
               </span>
             )}
             <textarea

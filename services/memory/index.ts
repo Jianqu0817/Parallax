@@ -10,7 +10,7 @@ type MemoryService = MemoryHost & {
   refreshLabels(spaceId:string):Promise<void>;
   context(id: string, query: string, budget: number, history?: boolean, questionId?: string): Promise<string>;
   project(id: string, query: string, budget: number, history: boolean, questionId: string | undefined,
-    measure: (text: string) => number, allowSource: AllowSource): Promise<{ context: string; ids: string[]; permitted: Set<string> }>;
+    measure: (text: string) => number, allowSource: AllowSource, excludeTurnId?: string): Promise<{ context: string; ids: string[]; permitted: Set<string> }>;
   permittedIds(id: string, allowSource: AllowSource): Promise<Set<string>>;
 };
 type Observation = Parameters<typeof recallMemory>[0][number];
@@ -62,7 +62,7 @@ export function openMemory(
     if (store.conversation(id) === "read") throw new Error("仅阅读权限下不能更改记忆文件。");
   }
 
-  async function collect(id: string, inspect?: ReturnType<typeof projectionReader>) {
+  async function collect(id: string, inspect?: ReturnType<typeof projectionReader>, excludeTurnId?: string) {
     const { range, owners, inherited } = access(id);
     // Apply the same provenance checks to the memory panel and exports as
     // to model input. A shared note must not reveal a private paper by proxy.
@@ -75,6 +75,7 @@ export function openMemory(
     const now = Date.now();
     for (const ledger of ledgers) {
       for (const entry of ledger.items) {
+        if (excludeTurnId && entry.turnId === excludeTurnId) continue;
         const { conversationId, at, quote, sourceId } = entry;
         // A private or superseded paper must not be opened just to validate
         // a memory on behalf of a conversation that cannot use that paper.
@@ -276,8 +277,8 @@ export function openMemory(
       const { recall } = await collect(id, projectionReader(store, id));
       return recall(query, budget, history, questionId).context;
     },
-    async project(id, query, budget, history, questionId, measure, allowSource) {
-      const { recall, permitted } = await collect(id, projectionReader(store, id, allowSource));
+    async project(id, query, budget, history, questionId, measure, allowSource, excludeTurnId) {
+      const { recall, permitted } = await collect(id, projectionReader(store, id, allowSource), excludeTurnId);
       const { context, records } = recall(query, budget, history, questionId, measure);
       return { context, ids: records.map(record => record.id), permitted };
     },
